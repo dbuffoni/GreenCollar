@@ -21,6 +21,10 @@ var down := false
 var revive := 0.0
 var weapon := 0
 var ammo := {}            # indice arma -> [caricatore, riserva]
+var special := -1         # arma raccolta (una sola); -1 = solo il revolver
+var msg := ""
+var msg_t := 0.0
+var _ask_t := 0.0
 var cooldown := 0.0
 var reloading := 0.0
 var trap_sel := 0
@@ -108,11 +112,59 @@ func _ready() -> void:
 
 
 func refill() -> void:
-	for i in DB.WEAPONS.size():
-		ammo[i] = [DB.WEAPONS[i].mag, DB.WEAPONS[i].reserve]
+	ammo = {0: [DB.WEAPONS[0].mag, -1]}
+	special = -1
+	weapon = 0
+	reloading = 0.0
 	stock.clear()
 	for t in DB.TRAPS:
-		stock.append(t.stock)
+		stock.append(t.start)
+
+
+func trap_count() -> int:
+	return stock.reduce(func(a: int, b: int) -> int: return a + b, 0)
+
+
+func say(t: String) -> void:
+	msg = t
+	msg_t = 2.5
+
+
+## Il server ha confermato la raccolta.
+func got(k: String, type: int, am: Array) -> void:
+	if k == "trap":
+		stock[type] += 1
+		trap_sel = type
+		say("+1 " + DB.TRAPS[type].name)
+		return
+	if type == special:
+		ammo[type][1] += am[0] + am[1]
+		say("Munizioni +%d" % (am[0] + am[1]))
+		return
+	if special > 0:
+		ammo.erase(special)
+	special = type
+	ammo[type] = am.duplicate()
+	weapon = type
+	reloading = 0.0
+	say(DB.WEAPONS[type].name)
+
+
+## Trappole, munizioni e prima arma si prendono passandoci sopra; per scambiare l'arma serve E. True se E è servito a questo.
+func _pickup(use: bool) -> bool:
+	var i := world.item_near(pos)
+	if i < 0 or _ask_t > 0.0:
+		return false
+	var it: Dictionary = world.items[i]
+	if it.kind == "trap":
+		if trap_count() >= DB.MAX_TRAPS:
+			return false
+	elif special > 0 and it.type != special and not use:
+		return false
+	_ask_t = 0.4
+	var swap: bool = it.kind == "weapon" and special > 0 and it.type != special
+	world.rpc_id(1, "sv_take", i, special if swap else -1, ammo[special] if swap else [])
+	return swap
 
 
 static func _freeze(src: Animation, t: float) -> Animation:
@@ -209,11 +261,12 @@ func _human() -> Dictionary:
 		var d := world.mouse_ground(1.38) - pos
 		if d.length() > 0.2:
 			c.aim = atan2(d.x, d.y)
-	for i in DB.WEAPONS.size():
-		if Input.is_action_just_pressed("weapon%d" % (i + 1)):
-			c["weapon"] = i
+	if Input.is_action_just_pressed("weapon1"):
+		c["weapon"] = 0
+	if Input.is_action_just_pressed("weapon2"):
+		c["weapon"] = special
 	if Input.is_action_just_pressed("next_weapon"):
-		c["weapon"] = (weapon + 1) % DB.WEAPONS.size()
+		c["weapon"] = special if weapon == 0 else 0
 	if Input.is_action_just_pressed("next_trap"):
 		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
 	return c
@@ -221,6 +274,8 @@ func _human() -> Dictionary:
 
 func _local(dt: float) -> void:
 	cooldown -= dt
+	_ask_t -= dt
+	msg_t -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
@@ -230,7 +285,7 @@ func _local(dt: float) -> void:
 		return
 	aim_yaw = c.aim
 	using = c.use
-	if c.has("weapon") and c.weapon != weapon:
+	if c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
 		weapon = c.weapon
 		reloading = 0.0
 	if reloading > 0.0:
@@ -242,6 +297,14 @@ func _local(dt: float) -> void:
 				need = mini(need, a[1])
 				a[1] -= need
 			a[0] += need
+	if weapon > 0 and reloading <= 0.0 and ammo[weapon][0] + ammo[weapon][1] <= 0:      # finita: si butta
+		say(DB.WEAPONS[weapon].name + " scarico: torni al revolver")
+		ammo.erase(weapon)
+		special = -1
+		weapon = 0
+		cooldown = 0.25
+	if grab < 0 and _pickup(c.use_just):
+		c.use_just = false
 	hover = world.furn_near(pos, aim_yaw) if grab < 0 else grab
 	if grab >= 0 and not world.room.furn.has(grab):
 		grab = -1

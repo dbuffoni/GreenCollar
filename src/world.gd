@@ -16,6 +16,8 @@ var kills := 0
 var alive_z := 0
 var players := {}
 var traps := {}               # id -> {type,c,charges,cd}
+var items := {}               # id -> {kind,type,pos,ammo}
+var _item_id := 0
 var view := RoomView.new()
 var hview := HordeView.new()
 var fx := Fx.new()
@@ -78,6 +80,7 @@ func _ready() -> void:
 		horde = Horde.new()
 		horde.rng.randomize()
 		horde.died.connect(func(id: int, d: Vector2) -> void: rpc("cl_died", id, d))
+		horde.dropped.connect(_loot)
 		horde.hit_player.connect(_hurt)
 		horde.hit_furn.connect(_hurt_furn)
 		multiplayer.peer_connected.connect(_joined)
@@ -120,6 +123,8 @@ func sv_ready() -> void:
 			rpc_id(id, "cl_open", i)
 	for t in traps:
 		rpc_id(id, "cl_trap", t, traps[t].type, traps[t].c)
+	for t in items:
+		rpc_id(id, "cl_item", t, items[t].kind, items[t].type, items[t].pos, items[t].ammo)
 	rpc_id(id, "cl_phase", phase, phase_t, exit_open)
 
 
@@ -152,7 +157,7 @@ func cl_left(id: int) -> void:
 
 func _start_pos(id: int) -> Vector2:
 	var k := players.keys().find(id)
-	return room.nearest_free(Vector2(room.w, room.h) * Room.CELL * 0.5 + Vector2.from_angle(k * TAU / 4) * 1.0)
+	return room.nearest_free(room.start + Vector2.from_angle(k * TAU / 4) * 1.0)
 
 
 # ---------- stanza e fasi ----------
@@ -163,6 +168,8 @@ func new_room(lvl: int) -> void:
 		v.down = false
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
+	for i in room.items:
+		_new_item(i.kind, i.type, i.pos, [])
 	rpc("cl_phase", P.PREP, 0.0, false)
 	for i in room.entries.size():
 		for k in 4:
@@ -182,6 +189,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 		for f in fs:
 			room.add_furn(f)
 	traps.clear()
+	items.clear()
 	_busy.clear()
 	kills = 0
 	_hl = -1
@@ -190,11 +198,14 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	view.build(room)
 	for q in players:
 		players[q].teleport(_start_pos(q))
-		players[q].refill()
+		if lvl == 1:                              # tra un piano e l'altro armi e trappole restano
+			players[q].refill()
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_phase(p: int, t: float, ex: bool) -> void:
+	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
+		print("ESITO %s piano=%d t=%.0f uccisi=%d" % ["superato" if p == P.CLEAR else "morti", level, t, kills])
 	phase = p as P
 	phase_t = t
 	if ex and not exit_open:
@@ -216,7 +227,7 @@ func _server_phase(dt: float) -> void:
 				rpc("cl_open", 0)
 		P.SIEGE:
 			for i in room.entries.size():
-				if not room.entries[i].open and phase_t > i * 9.0:
+				if not room.entries[i].open and phase_t > i * 7.0:
 					rpc("cl_open", i)
 			_spawner(dt)
 			if not exit_open and phase_t >= DB.TIERS[0].time:
@@ -250,8 +261,8 @@ func _spawner(dt: float) -> void:
 				break
 		return
 	var pf := 1.0 + 0.55 * (players.size() - 1)
-	var cap := minf(26.0 + phase_t * 0.55 + level * 6, 130.0) * pf
-	_spawn += dt * (0.75 + phase_t * 0.017 + level * 0.12) * pf
+	var cap := minf(20.0 + phase_t * 0.5 + level * 6, 130.0) * pf
+	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf
 	while _spawn >= 1.0:
 		_spawn -= 1.0
 		if horde.list.size() < cap:
@@ -482,7 +493,65 @@ func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: Packe
 			fx.blood(Vector3(e.x, 1.2, e.y), dirs[i])
 			hview.flash_at(e)
 	if p.local:
-		fx.shake = maxf(fx.shake, 0.025 if wpn != 1 else 0.09)
+		fx.shake = maxf(fx.shake, 0.09 if dirs.size() > 1 else 0.025)
+
+
+func _new_item(k: String, type: int, p: Vector2, ammo: Array) -> void:
+	if ammo.is_empty() and k == "weapon":
+		ammo = [DB.WEAPONS[type].mag, DB.WEAPONS[type].reserve]
+	_item_id += 1
+	rpc("cl_item", _item_id, k, type, p, ammo)
+
+
+## Uno zombie ogni tanto lascia qualcosa: resistere rende.
+func _loot(p: Vector2) -> void:
+	if horde.rng.randf() < DB.DROP_CHANCE and room.kind_at(p) == Room.FREE:
+		if horde.rng.randf() < 0.55:
+			_new_item("weapon", horde.rng.randi_range(1, DB.WEAPONS.size() - 1), p, [])
+		else:
+			_new_item("trap", horde.rng.randi_range(0, DB.TRAPS.size() - 1), p, [])
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_item(id: int, k: String, type: int, p: Vector2, ammo: Array) -> void:
+	items[id] = {"kind": k, "type": type, "pos": p, "ammo": ammo}
+	view.add_item(id, k, type, p)
+
+
+## Il primo che arriva prende; drop = arma lasciata a terra in cambio, con le sue munizioni.
+@rpc("any_peer", "call_local", "reliable")
+func sv_take(id: int, drop: int, drop_ammo: Array) -> void:
+	var q := _caller()
+	if not items.has(id) or not players.has(q) or _vit[q].down or players[q].pos.distance_to(items[id].pos) > 2.0:
+		return
+	var it: Dictionary = items[id]
+	rpc("cl_item_gone", id)
+	rpc_id(q, "cl_got", it.kind, it.type, it.ammo)
+	if drop > 0 and drop < DB.WEAPONS.size() and it.kind == "weapon" and drop_ammo.size() == 2:
+		_new_item("weapon", drop, it.pos, drop_ammo)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_item_gone(id: int) -> void:
+	items.erase(id)
+	view.remove_item(id)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_got(k: String, type: int, ammo: Array) -> void:
+	if me():
+		me().got(k, type, ammo)
+
+
+func item_near(p: Vector2) -> int:
+	var best := -1
+	var bd := 0.85
+	for i in items:
+		var d: float = items[i].pos.distance_to(p)
+		if d < bd:
+			bd = d
+			best = i
+	return best
 
 
 func trap_ok(type: int, c: Vector2i) -> bool:
@@ -601,7 +670,7 @@ func _physics_process(dt: float) -> void:
 
 ## Test: i client mandano l'impronta del loro stato; deve combaciare con uno stato recente del server.
 func _print_of() -> int:
-	return hash([level, room.kind, room.furn.keys(), traps.keys(), room.entries.map(func(e: Dictionary) -> bool: return e.open)])
+	return hash([level, room.kind, room.furn.keys(), traps.keys(), items.keys(), room.entries.map(func(e: Dictionary) -> bool: return e.open)])
 
 
 func _sync_check(dt: float) -> void:
@@ -684,7 +753,7 @@ func _process(dt: float) -> void:
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
 	cam.look_at_from_position(focus + off * 40.0 + jit, focus + jit, Vector3.UP)
-	view.cutaway(Vector2(sin(cam_target), cos(cam_target)))
+	view.cutaway(Vector2(sin(cam_target), cos(cam_target)), m.pos, dt)
 	view.floor_mat.set_shader_parameter("grid", 1.0 if m.grab >= 0 else (0.35 if phase == P.PREP else 0.0))
 	if _hl != m.hover:
 		view.highlight(_hl, false)

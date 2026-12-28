@@ -3,6 +3,7 @@ extends RefCounted
 ## Simulazione dell'orda, solo sul server. Dati puri: niente nodi, niente motore fisico.
 
 signal died(id: int, dir: Vector2)
+signal dropped(pos: Vector2)
 signal hit_player(peer: int, dmg: float)
 signal hit_furn(id: int, dmg: float)
 
@@ -25,6 +26,12 @@ class Z:
 	var target := 0
 	var speed := 1.0
 	var struck := false
+	var age := 0.0                 # orologio personale: nessuno barcolla allo stesso ritmo
+	var sway := 1.0                # ampiezza del barcollamento
+	var freq := 1.0
+	var pause := 0.0               # si ferma un attimo, poi riparte
+	var next_pause := 0.0
+	var burst := 0.0               # scatto improvviso
 
 var room: Room
 var list: Array[Z] = []
@@ -56,11 +63,15 @@ func spawn(type: int, entry: int) -> Z:
 	_next_id = _next_id % 60000 + 1
 	z.type = type
 	z.hp = DB.ZOMBIES[type].hp * hp_scale
-	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.85, 1.15)
+	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.65, 1.4)
+	z.age = rng.randf_range(0.0, 60.0)
+	z.sway = rng.randf_range(0.25, 0.85)
+	z.freq = rng.randf_range(0.6, 1.9)
+	z.next_pause = rng.randf_range(0.5, 6.0)
 	z.entry = entry
 	z.lat = rng.randf_range(-0.5, 0.5)
 	var e := room.entries[entry]
-	z.pos = e.pos - e.dir * rng.randf_range(0.5, 4.0) + Vector2(-e.dir.y, e.dir.x) * z.lat
+	z.pos = e.pos - e.dir * rng.randf_range(0.5, 6.0) + Vector2(-e.dir.y, e.dir.x) * z.lat
 	z.state = S.ENTER if e.open else S.BANG
 	z.yaw = atan2(e.dir.x, e.dir.y)
 	list.append(z)
@@ -103,7 +114,7 @@ func _step(z: Z, dt: float) -> void:
 		else:
 			z.state = S.ENTER
 			var inner: Vector2 = z.pos + e.dir * maxf(0.3, 0.25 - depth)
-			if depth > -0.45 and room.kind_at(inner) == Room.HIGH:
+			if depth > -0.45 and room.kind_at(inner) >= Room.HIGH:
 				_break(z, room.owner_id[room.idx(Room.cell_of(inner))])
 			else:
 				want = e.dir * z.speed
@@ -111,7 +122,7 @@ func _step(z: Z, dt: float) -> void:
 		z.stun -= dt
 		z.state = S.STUN
 	else:
-		want = _think(z)
+		want = _stagger(z, _think(z), dt)
 	if z.stun <= 0.0 and want != Vector2.ZERO:
 		z.yaw = lerp_angle(z.yaw, atan2(want.x, want.y), minf(1.0, dt * 9.0))
 	_move(z, want, dt)
@@ -144,7 +155,7 @@ func _think(z: Z) -> Vector2:
 	if not room.inside(c):
 		return Vector2.ZERO
 	var i := room.idx(c)
-	if room.kind[i] == Room.HIGH:                      # un mobile gli è stato spinto addosso
+	if room.kind[i] >= Room.HIGH:                      # un mobile gli è stato spinto addosso
 		z.pos = room.nearest_free(z.pos)
 		return Vector2.ZERO
 	var j := room.next[i]
@@ -161,12 +172,55 @@ func _think(z: Z) -> Vector2:
 	var j2 := room.next[j]                             # guarda due celle avanti: curve più morbide
 	var goal := j
 	if j2 >= 0 and not (room.kind[i] | room.kind[j] | room.kind[j2]):
-		goal = j2
+		goal = _own_way(z, c, i, j)
 	var v := Room.center(Vector2i(goal % room.w, goal / room.w)) - z.pos
 	var sp := z.speed
 	if room.kind[i] == Room.LOW or room.kind[j] == Room.LOW:
 		sp = minf(sp * 0.45, 0.9)                        # scavalcare è lento
 	return v.normalized() * sp
+
+
+## Ognuno preferisce celle diverse a parità (quasi) di percorso: il gruppo si sparpaglia invece di marciare in fila.
+func _own_way(z: Z, c: Vector2i, i: int, j: int) -> int:
+	var best := j
+	var bs := 1 << 30
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var q := c + Vector2i(dx, dy)
+			if (dx == 0 and dy == 0) or not room.inside(q):
+				continue
+			var k := room.idx(q)
+			if room.kind[k] | room.kind[c.y * room.w + q.x] | room.kind[q.y * room.w + c.x]:
+				continue
+			var s := room.dist[k] + ((z.id * 7919 + k * 104729) >> 3) % 17
+			if room.dist[k] < room.dist[i] and s < bs:
+				bs = s
+				best = k
+	return best
+
+
+## Barcollamento, pause e scatti individuali.
+func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
+	z.age += dt
+	if want == Vector2.ZERO or z.state != S.CHASE:
+		return want
+	z.next_pause -= dt
+	if z.next_pause <= 0.0:
+		z.next_pause = rng.randf_range(2.0, 8.0)
+		if rng.randf() < 0.6:
+			z.pause = rng.randf_range(0.2, 0.9) * (0.4 if z.type == 1 else 1.0)
+		else:
+			z.burst = rng.randf_range(0.4, 1.2)
+	if z.pause > 0.0:
+		z.pause -= dt
+		return want * 0.08
+	var k := 1.0
+	if z.burst > 0.0:
+		z.burst -= dt
+		k = 1.6
+	var a := sin(z.age * z.freq * 2.1) * 0.65 + sin(z.age * z.freq * 0.83 + z.id) * 0.6
+	k *= 0.8 + 0.35 * sin(z.age * z.freq * 3.7 + z.id * 1.7)
+	return want.rotated(a * z.sway) * k
 
 
 func _break(z: Z, fid: int) -> void:
@@ -195,7 +249,7 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 						q = d.length_squared()
 					var m := sqrt(q)
 					sep += d / m * (0.55 - m)
-	var v := (want + sep * 7.0).limit_length(maxf(z.speed, 2.0)) + z.kb
+	var v := (want + sep * 7.0).limit_length(maxf(z.speed * 1.7, 2.0)) + z.kb
 	z.kb = z.kb.move_toward(Vector2.ZERO, dt * 16.0)
 	var step := v * dt
 	if z.entry >= 0:
@@ -209,9 +263,9 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 			depth = minf(depth, -0.3)
 		z.pos = e.pos + e.dir * depth + lat * clampf(r.dot(lat), -0.5, 0.5)
 		return
-	if step.x != 0.0 and room.kind_at(z.pos + Vector2(step.x + signf(step.x) * 0.18, 0)) != Room.HIGH:
+	if step.x != 0.0 and room.kind_at(z.pos + Vector2(step.x + signf(step.x) * 0.18, 0)) < Room.HIGH:
 		z.pos.x += step.x
-	if step.y != 0.0 and room.kind_at(z.pos + Vector2(0, step.y + signf(step.y) * 0.18)) != Room.HIGH:
+	if step.y != 0.0 and room.kind_at(z.pos + Vector2(0, step.y + signf(step.y) * 0.18)) < Room.HIGH:
 		z.pos.y += step.y
 
 
@@ -224,6 +278,8 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 	if z.hp <= 0.0:
 		list.erase(z)
 		died.emit(z.id, dir)
+		if z.entry < 0:
+			dropped.emit(z.pos)
 		return true
 	return false
 

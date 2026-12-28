@@ -1,9 +1,10 @@
 class_name Room
 extends RefCounted
-## Stanza come dati puri: griglia, mobili, ingressi e campo dei percorsi. Nessun nodo: identica su ogni peer dallo stesso seme.
+## Piano dell'edificio come dati puri: stanze, griglia, mobili, ingressi, oggetti e campo dei percorsi. Nessun nodo: identica su ogni peer dallo stesso seme.
 
 const CELL := 0.5
-enum { FREE, LOW, HIGH }
+enum { FREE, LOW, HIGH, WALL }          # WALL: muro interno, non si sfonda
+const MIN_ROOM := 13
 const DIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 const UNREACHED := 1 << 29
 
@@ -16,6 +17,12 @@ var reserved := PackedByteArray()      # celle dell'uscita: niente mobili
 var furn := {}                         # id -> {id,type,c:Vector2i,rot,toppled,hp}
 var entries: Array[Dictionary] = []    # {side,at:int,pos:Vector2,dir:Vector2,type,open}
 var exit := {}
+var rooms: Array[Rect2i] = []
+var themes := PackedInt32Array()       # tema di ogni stanza
+var walls: Array[Dictionary] = []      # muri interni {vert, at, a, b, doors:[prima cella del varco]}
+var items: Array[Dictionary] = []      # oggetti iniziali {kind, type, pos}
+var start := Vector2.ZERO
+var _clear: Array[Rect2i] = []         # zone senza mobili all'inizio (varchi)
 var dist := PackedInt32Array()
 var next := PackedInt32Array()
 
@@ -32,8 +39,8 @@ func generate(seed_value: int, lvl: int) -> void:
 
 
 func _layout(rng: RandomNumberGenerator) -> void:
-	w = rng.randi_range(30, 38)
-	h = rng.randi_range(22, 28)
+	w = rng.randi_range(50, 58)
+	h = rng.randi_range(36, 42)
 	var n := w * h
 	for a in [kind, reserved]:
 		a.resize(n)
@@ -42,67 +49,165 @@ func _layout(rng: RandomNumberGenerator) -> void:
 	owner_id.fill(-1)
 	furn.clear()
 	entries.clear()
-	var sides := [0, 1, 2, 3]
-	for i in range(3, 0, -1):          # mescola con il generatore della stanza (Array.shuffle non è deterministico)
-		var j := rng.randi_range(0, i)
-		var t: int = sides[i]
-		sides[i] = sides[j]
-		sides[j] = t
-	exit = _opening(rng, sides[0], "exit", [])
-	var count := mini(3 + (level - 1) / 2, 6)
-	for i in count:
-		var s: int = sides[1 + i % 3]
-		entries.append(_opening(rng, s, "door" if rng.randf() < 0.6 else "window", entries))
+	items.clear()
+	_split(rng, rng.randi_range(4, 5))
+	# uscita in una stanza, ingressi degli zombie distribuiti nelle altre
+	var order := _shuffled(rng, rooms.size())
+	exit = {}
+	exit = _opening(rng, order[0], "exit")
+	if exit.is_empty():
+		return
+	for i in mini(4 + (level - 1) / 2, 7):
+		var e := _opening(rng, order[(i + 1) % rooms.size()], "door" if rng.randf() < 0.6 else "window")
+		if not e.is_empty():
+			entries.append(e)
 	for c in _front_cells(exit, 3):
 		reserved[idx(c)] = 1
-	# isole di scrivanie
 	var id := 1
-	for gx in range(6, w - 8, 9):
-		for gy in range(5, h - 7, 8):
-			if rng.randf() < 0.22:
-				continue
-			var o := Vector2i(gx + rng.randi_range(-1, 1), gy + rng.randi_range(-1, 1))
-			id = _try(id, "desk", o, 0)
-			id = _try(id, "chair", o + Vector2i(1, 2), 2)
-			if rng.randf() < 0.6:
-				id = _try(id, "partition", o + Vector2i(0, -1), 0)
-				id = _try(id, "desk", o + Vector2i(0, -3), 2)
-				id = _try(id, "chair", o + Vector2i(1, -4), 0)
-	# mobili alti lungo le pareti
-	for i in 40:
-		var t: String = ["cabinet", "bookshelf", "cabinet", "copier"][rng.randi_range(0, 3)]
-		var s := rng.randi_range(0, 3)
-		var rot: int = [0, 3, 2, 1][s]
-		var sz := footprint(t, rot, false)
-		var c := Vector2i(rng.randi_range(1, w - 5), rng.randi_range(1, h - 5))
-		match s:
-			0: c.y = 0
-			1: c.x = w - sz.x
-			2: c.y = h - sz.y
-			3: c.x = 0
-		if furn.size() < 26:
-			id = _try(id, t, c, rot)
-	for i in 14:
-		var t: String = ["plant", "sofa", "chair", "copier", "plant", "partition"][rng.randi_range(0, 5)]
-		if furn.size() < 34:
-			id = _try(id, t, Vector2i(rng.randi_range(1, w - 5), rng.randi_range(1, h - 4)), rng.randi_range(0, 3))
+	themes.clear()
+	var th := _shuffled(rng, DB.THEMES.size())
+	for i in rooms.size():
+		themes.append(th[i % th.size()])
+		id = _furnish(rng, id, rooms[i], DB.THEMES[themes[i]])
+	start = nearest_free(Vector2(rooms[order[1]].get_center()) * CELL)
+	# oggetti: un'arma in quasi ogni stanza, trappole sparse
+	for i in rooms.size():
+		if i != order[1]:
+			_item(rng, rooms[i], "weapon", rng.randi_range(1, DB.WEAPONS.size() - 1))
+		if rng.randf() < 0.7:
+			_item(rng, rooms[i], "trap", rng.randi_range(0, DB.TRAPS.size() - 1))
 
 
-func _opening(rng: RandomNumberGenerator, side: int, type: String, others: Array) -> Dictionary:
-	var length := w if side % 2 == 0 else h
-	var at := 0
-	for k in 30:
-		at = rng.randi_range(3, length - 4)
-		var ok := true
-		for o in others:
-			if o.side == side and absi(o.at - at) < 6:
-				ok = false
-		if ok:
+func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle non userebbe il seme del piano
+	var a := range(n)
+	for i in range(n - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: int = a[i]
+		a[i] = a[j]
+		a[j] = t
+	return a
+
+
+## Divide il piano in stanze con muri di una cella e varchi da 1,5 m, che si possono barricare.
+func _split(rng: RandomNumberGenerator, count: int) -> void:
+	rooms.assign([Rect2i(0, 0, w, h)])
+	walls.clear()
+	_clear.clear()
+	while rooms.size() < count:
+		var best := -1
+		for i in rooms.size():
+			if maxi(rooms[i].size.x, rooms[i].size.y) >= MIN_ROOM * 2 + 1 and (best < 0 or rooms[i].get_area() > rooms[best].get_area()):
+				best = i
+		if best < 0:
 			break
-	var along := (at + 0.5) * CELL
-	var p: Vector2 = [Vector2(along, 0), Vector2(w * CELL, along), Vector2(along, h * CELL), Vector2(0, along)][side]
-	var d: Vector2 = [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)][side]
-	return {"side": side, "at": at, "pos": p, "dir": d, "type": type, "open": false}
+		var r := rooms[best]
+		var vert := r.size.x >= r.size.y
+		var length := r.size.x if vert else r.size.y
+		var cut := clampi(roundi(length * rng.randf_range(0.4, 0.6)), MIN_ROOM, length - MIN_ROOM - 1)
+		if vert:
+			rooms[best] = Rect2i(r.position, Vector2i(cut, r.size.y))
+			rooms.append(Rect2i(r.position + Vector2i(cut + 1, 0), Vector2i(r.size.x - cut - 1, r.size.y)))
+			walls.append({"vert": true, "at": r.position.x + cut, "a": r.position.y, "b": r.end.y, "doors": []})
+		else:
+			rooms[best] = Rect2i(r.position, Vector2i(r.size.x, cut))
+			rooms.append(Rect2i(r.position + Vector2i(0, cut + 1), Vector2i(r.size.x, r.size.y - cut - 1)))
+			walls.append({"vert": false, "at": r.position.y + cut, "a": r.position.x, "b": r.end.x, "doors": []})
+	for m in walls:
+		for t in range(m.a, m.b):
+			var i := idx(_wc(m, 0, t))
+			kind[i] = WALL
+			owner_id[i] = -2
+	for m in walls:                         # muri lunghi: due varchi, così ci sono giri e vie di fuga
+		for k in (2 if m.b - m.a >= 24 else 1):
+			for attempt in 40:
+				var t := rng.randi_range(m.a + 2, m.b - 5)
+				var good := true
+				for d in m.doors:
+					if absi(d - t) < 8:
+						good = false
+				for u in range(t - 1, t + 4):          # non dove un altro muro si innesta
+					if kind[idx(_wc(m, -1, u))] == WALL or kind[idx(_wc(m, 1, u))] == WALL:
+						good = false
+				if good:
+					m.doors.append(t)
+					break
+		for d in m.doors:
+			for u in range(d, d + 3):
+				var i := idx(_wc(m, 0, u))
+				kind[i] = FREE
+				owner_id[i] = -1
+			var c := _wc(m, -2, d)
+			_clear.append(Rect2i(c, Vector2i(5, 3) if m.vert else Vector2i(3, 5)))
+
+
+func _wc(m: Dictionary, off: int, t: int) -> Vector2i:
+	return Vector2i(m.at + off, t) if m.vert else Vector2i(t, m.at + off)
+
+
+func _furnish(rng: RandomNumberGenerator, id: int, r: Rect2i, th: Dictionary) -> int:
+	if th.desks:
+		for gx in range(r.position.x + 3, r.end.x - 6, 8):
+			for gy in range(r.position.y + 5, r.end.y - 4, 8):
+				var o := Vector2i(gx + rng.randi_range(-1, 1), gy)
+				id = _try(id, "desk", o, 0)
+				id = _try(id, "chair", o + Vector2i(1, 2), 2)
+				if rng.randf() < 0.7:
+					id = _try(id, "partition", o + Vector2i(0, -1), 0)
+					id = _try(id, "desk", o + Vector2i(0, -3), 2)
+					id = _try(id, "chair", o + Vector2i(1, -4), 0)
+	for it in th.items:
+		for k in it[1]:
+			for attempt in 12:
+				var tall: bool = DB.FURN[it[0]].h == DB.H.HIGH and it[0] != "partition"
+				var s := rng.randi_range(0, 3)
+				var rot: int = [0, 3, 2, 1][s]
+				var sz := footprint(it[0], rot, false)
+				var c := Vector2i(rng.randi_range(r.position.x + 1, r.end.x - sz.x - 1), rng.randi_range(r.position.y + 1, r.end.y - sz.y - 1))
+				if tall:                              # i mobili alti stanno contro le pareti
+					match s:
+						0: c.y = r.position.y
+						1: c.x = r.end.x - sz.x
+						2: c.y = r.end.y - sz.y
+						3: c.x = r.position.x
+				var before := id
+				id = _try(id, it[0], c, rot)
+				if id != before:
+					break
+	return id
+
+
+func _item(rng: RandomNumberGenerator, r: Rect2i, k: String, type: int) -> void:
+	for attempt in 30:
+		var c := Vector2i(rng.randi_range(r.position.x + 1, r.end.x - 2), rng.randi_range(r.position.y + 1, r.end.y - 2))
+		if kind[idx(c)] == FREE and not reserved[idx(c)]:
+			items.append({"kind": k, "type": type, "pos": center(c)})
+			return
+
+
+## Apertura sul perimetro esterno, in corrispondenza della stanza data. {} se non c'è posto.
+func _opening(rng: RandomNumberGenerator, ri: int, type: String) -> Dictionary:
+	var r := rooms[ri]
+	var sides := []
+	if r.position.y == 0: sides.append(0)
+	if r.end.x == w: sides.append(1)
+	if r.end.y == h: sides.append(2)
+	if r.position.x == 0: sides.append(3)
+	if sides.is_empty():
+		return {}
+	for k in 40:
+		var side: int = sides[rng.randi_range(0, sides.size() - 1)]
+		var at := rng.randi_range(r.position.x + 2, r.end.x - 3) if side % 2 == 0 else rng.randi_range(r.position.y + 2, r.end.y - 3)
+		var good := true
+		for o in entries + ([exit] if not exit.is_empty() and type != "exit" else []):
+			if o.side == side and absi(o.at - at) < 6:
+				good = false
+		if not good:
+			continue
+		var along := (at + 0.5) * CELL
+		var p: Vector2 = [Vector2(along, 0), Vector2(w * CELL, along), Vector2(along, h * CELL), Vector2(0, along)][side]
+		var d: Vector2 = [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)][side]
+		return {"side": side, "at": at, "pos": p, "dir": d, "type": type, "open": false}
+	return {}
 
 
 func _front_cells(o: Dictionary, depth: int) -> Array[Vector2i]:
@@ -118,6 +223,9 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 	if not can_place(-1, type, c, rot, false):
 		return id
 	var sz := footprint(type, rot, false)
+	for z in _clear:
+		if z.intersects(Rect2i(c, sz)):
+			return id
 	for o in entries + [exit]:            # la mappa iniziale non blocca gli ingressi
 		for f in _front_cells(o, 3):
 			if Rect2i(c, sz).has_point(f):
@@ -126,12 +234,31 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 	return id + 1
 
 
+## Dall'uscita si raggiunge ogni ingresso, ogni stanza e ogni oggetto senza spostare né sfondare nulla.
 func _playable() -> bool:
+	if exit.is_empty() or entries.size() < 3 or rooms.size() < 4 or furn.size() < 14:
+		return false
 	compute_flow([cell_of(exit.pos + exit.dir * 0.75)])
-	for e in entries:
-		if dist[idx(cell_of(e.pos + e.dir * 0.25))] > 10 * (w + h) * 2:
+	var pts: Array = [start]
+	for e in entries: pts.append(e.pos + e.dir * 0.25)
+	for r in rooms: pts.append(nearest_free(Vector2(r.get_center()) * CELL))
+	for i in items: pts.append(i.pos)
+	for p: Vector2 in pts:
+		var c := idx(cell_of(p))
+		if dist[c] >= UNREACHED:
 			return false
-	return furn.size() >= 12
+		while next[c] >= 0:
+			c = next[c]
+			if kind[c] >= HIGH:
+				return false
+	return true
+
+
+func room_at(p: Vector2) -> int:
+	for i in rooms.size():
+		if rooms[i].has_point(cell_of(p)):
+			return i
+	return -1
 
 
 # ---------- griglia ----------
@@ -296,6 +423,8 @@ func compute_flow(targets: Array) -> void:
 					if (dx == 0 and dy == 0) or x < 0 or y < 0 or x >= w or y >= h:
 						continue
 					var j := y * w + x
+					if kind[j] == WALL:
+						continue
 					var c := 10
 					if dx != 0 and dy != 0:
 						if kind[i] | kind[j] | kind[cy * w + x] | kind[y * w + cx]:
@@ -327,7 +456,7 @@ func ray(o: Vector2, d: Vector2, maxd: float) -> float:
 		if not inside(c):
 			if not _near_open(p):
 				return t
-		elif kind[c.y * w + c.x] == HIGH:
+		elif kind[c.y * w + c.x] >= HIGH:
 			return t
 		t += 0.12
 	return maxd

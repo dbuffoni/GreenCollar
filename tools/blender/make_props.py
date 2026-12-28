@@ -145,6 +145,16 @@ def window_frame():
     box((0, 0, .78), (1.7, .3, .08), "white"); box((0, 0, 2.2), (1.7, .26, .1), "white"); box((0, 0, .37), (1.6, .2, .74), "white")
 
 # ---------- armi ----------
+def doorway():   # telaio dei varchi interni, largo 1,5 m, spesso come il muro
+    for s in (-1, 1): box((s * .78, 0, 1.12), (.07, .56, 2.24), "wood2")
+    box((0, 0, 2.24), (1.63, .56, .08), "wood2")
+
+# (sotto: armi)
+def revolver():
+    box((0, -.012, -.035), (.028, .046, .115), "wood2", .011, (-16, 0, 0)); box((0, .055, .045), (.026, .12, .06), "steel", .006)
+    cyl((0, .055, .045), .024, .052, "gun", "Y", 6, bev=.003); cyl((0, .185, .058), .0105, .17, "steel", "Y"); box((0, .18, .038), (.012, .15, .018), "steel", .003)
+    box((0, -.018, .08), (.01, .025, .03), "gun", .003, (30, 0, 0)); box((0, .262, .074), (.004, .016, .012), "gun", 0); box((0, .045, -.004), (.008, .05, .006), "steel", 0)
+
 def shotgun():
     box((0, -.005, -.03), (.032, .045, .12), "wood2", .01, (-18, 0, 0)); box((0, .08, .045), (.042, .24, .07), "gun", .008)
     cyl((0, .46, .062), .013, .56, "gun", "Y"); cyl((0, .42, .03), .014, .46, "gun", "Y")
@@ -169,7 +179,7 @@ def mine():      # 1x1: spillatrice esplosiva
     cyl((-.075, .02, .05), .03, .22, "yellow", "Y"); cyl((.075, .02, .05), .03, .22, "yellow", "Y")
     box((0, .05, .05), (.2, .03, .07), "black", .004); box((0, -.02, .125), (.03, .03, .015), "redglow", 0, (10, 0, 0))
 
-ALL = [desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, shotgun, rifle, electric, mine]
+ALL = [desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:
     if ONLY and f.__name__ not in ONLY: continue

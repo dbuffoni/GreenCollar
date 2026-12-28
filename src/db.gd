@@ -17,19 +17,25 @@ const FURN := {
 const TOPPLED_HEIGHT := 0.5
 const TOPPLED_LEN := 4      # celle occupate da un mobile alto quando è a terra
 
+## La prima è l'arma di partenza: riserva infinita (-1). Le altre si raccolgono, una alla volta, e finiscono.
 const WEAPONS: Array[Dictionary] = [
-	{"id": "pistol", "name": "Pistola", "dmg": 26.0, "rate": 0.22, "auto": false, "mag": 12, "reload": 1.1, "reserve": -1,
-		"pellets": 1, "spread": 1.2, "range": 16.0, "pierce": 0, "kb": 1.2, "muzzle": 0.2},
-	{"id": "shotgun", "name": "Fucile a pompa", "dmg": 15.0, "rate": 0.75, "auto": false, "mag": 6, "reload": 2.2, "reserve": 48,
+	{"id": "revolver", "name": "Revolver", "dmg": 40.0, "rate": 0.34, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
+		"pellets": 1, "spread": 1.0, "range": 16.0, "pierce": 0, "kb": 2.0, "muzzle": 0.28},
+	{"id": "pistol", "name": "Pistola", "dmg": 28.0, "rate": 0.16, "auto": false, "mag": 14, "reload": 1.0, "reserve": 70,
+		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 1.2, "muzzle": 0.2},
+	{"id": "shotgun", "name": "Fucile a pompa", "dmg": 15.0, "rate": 0.75, "auto": false, "mag": 6, "reload": 2.2, "reserve": 24,
 		"pellets": 8, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 3.2, "muzzle": 0.75},
-	{"id": "rifle", "name": "Fucile d'assalto", "dmg": 21.0, "rate": 0.11, "auto": true, "mag": 30, "reload": 1.8, "reserve": 240,
+	{"id": "rifle", "name": "Fucile d'assalto", "dmg": 21.0, "rate": 0.11, "auto": true, "mag": 30, "reload": 1.8, "reserve": 120,
 		"pellets": 1, "spread": 2.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68},
 ]
 
+const MAX_TRAPS := 3        # trappole trasportabili in tutto
+## start: quante se ne hanno all'inizio della partita
 const TRAPS: Array[Dictionary] = [
-	{"id": "electric", "name": "Pavimento elettrico", "size": Vector2i(2, 2), "stock": 3, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8},
-	{"id": "mine", "name": "Mina-graffettatrice", "size": Vector2i(1, 1), "stock": 3, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0},
+	{"id": "electric", "name": "Pavimento elettrico", "size": Vector2i(2, 2), "start": 1, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8},
+	{"id": "mine", "name": "Mina-graffettatrice", "size": Vector2i(1, 1), "start": 1, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0},
 ]
+const DROP_CHANCE := 0.03   # probabilità che uno zombie lasci qualcosa
 
 const ZOMBIES: Array[Dictionary] = [
 	{"id": "walker", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "tint": Color(1, 1, 1)},
@@ -42,7 +48,16 @@ const TIERS: Array[Dictionary] = [
 	{"name": "Oro", "time": 115.0, "color": Color(1.0, 0.8, 0.2)},
 	{"name": "Platino", "time": 165.0, "color": Color(0.5, 0.95, 1.0)},
 ]
-const PREP_TIME := 28.0
+const PREP_TIME := 40.0
+
+## Temi delle stanze: colore del pavimento, luce, mobili [tipo, quantità]. "desks" = isole di scrivanie.
+const THEMES: Array[Dictionary] = [
+	{"name": "Open space", "floor": Color(0.10, 0.115, 0.14), "light": Color(1.0, 0.86, 0.66), "desks": true, "items": [["cabinet", 2], ["copier", 1], ["plant", 1]]},
+	{"name": "Archivio", "floor": Color(0.115, 0.10, 0.085), "light": Color(0.95, 0.8, 0.5), "desks": false, "items": [["cabinet", 5], ["bookshelf", 4], ["desk", 1], ["chair", 1]]},
+	{"name": "Sala relax", "floor": Color(0.13, 0.09, 0.08), "light": Color(1.0, 0.72, 0.45), "desks": false, "items": [["sofa", 3], ["plant", 4], ["bookshelf", 1], ["desk", 1], ["chair", 3]]},
+	{"name": "Copisteria", "floor": Color(0.085, 0.12, 0.115), "light": Color(0.75, 0.95, 1.0), "desks": false, "items": [["copier", 4], ["cabinet", 2], ["desk", 2], ["partition", 2]]},
+	{"name": "Direzione", "floor": Color(0.12, 0.075, 0.07), "light": Color(1.0, 0.8, 0.55), "desks": false, "items": [["desk", 2], ["chair", 3], ["sofa", 1], ["bookshelf", 3], ["plant", 2]]},
+]
 
 
 static func tier_for(t: float) -> int:

@@ -81,7 +81,8 @@ func _inputs() -> void:
 	_key("trap", [KEY_G, MOUSE_BUTTON_RIGHT, [JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_key("next_trap", [KEY_T, str(JOY_BUTTON_DPAD_DOWN)])
 	_key("next_weapon", [KEY_TAB, str(JOY_BUTTON_B)])
-	for i in 3:
+	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
+	for i in 2:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
 	_key("cam_left", [KEY_Q, str(JOY_BUTTON_LEFT_SHOULDER)]); _key("cam_right", [KEY_C, str(JOY_BUTTON_RIGHT_SHOULDER)])
 	_key("zoom_in", [MOUSE_BUTTON_WHEEL_UP]); _key("zoom_out", [MOUSE_BUTTON_WHEEL_DOWN])
@@ -116,7 +117,7 @@ func _menu() -> void:
 		b.pressed.connect(d[1])
 		v.add_child(b)
 	status = Label.new()
-	status.text = "WASD muovi, mouse mira e spara, Shift corri\nE afferra o rianima, R ruota o ricarica, F ribalta\nG piazza trappola, T cambia, 1-3 armi, Q/C vista, Esc menu"
+	status.text = "In partita premi H per i comandi"
 	v.add_child(status)
 
 

@@ -7,6 +7,8 @@ var room: Room
 var furn := {}        # id -> Node3D
 var sides: Array[Node3D] = []
 var entry_nodes: Array[Dictionary] = []
+var inner: Array[Dictionary] = []
+var items := {}
 var traps := {}
 var floor_mat: ShaderMaterial
 var exit_light: OmniLight3D
@@ -21,7 +23,7 @@ func build(r: Room) -> void:
 	room = r
 	for c in get_children():
 		c.queue_free()
-	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear()
+	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear()
 	var size := Vector2(r.w, r.h) * Room.CELL
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -73,15 +75,57 @@ func build(r: Room) -> void:
 		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "bang": 0.0, "open": false})
 	for f in r.furn.values():
 		add_furn(f)
-	for p in [Vector2(0.25, 0.3), Vector2(0.75, 0.3), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
-		var l := OmniLight3D.new()
-		l.position = Vector3(size.x * p.x, 2.7, size.y * p.y)
-		l.light_color = Color(1.0, 0.86, 0.66)
-		l.light_energy = 2.2
-		l.omni_range = 7.5
-		l.omni_attenuation = 1.2
-		add_child(l)
-		_flicker.append(l)
+	for i in r.rooms.size():
+		var c := Vector2(r.rooms[i].position) * Room.CELL
+		var s := Vector2(r.rooms[i].size) * Room.CELL
+		for k in 2:                              # due plafoniere lungo il lato maggiore
+			var l := OmniLight3D.new()
+			var t := 0.27 + 0.46 * k
+			l.position = Vector3(c.x + s.x * (t if s.x >= s.y else 0.5), 2.7, c.y + s.y * (0.5 if s.x >= s.y else t))
+			l.light_color = DB.THEMES[r.themes[i]].light
+			l.light_energy = 2.0
+			l.omni_range = 6.5
+			l.omni_attenuation = 1.2
+			add_child(l)
+			_flicker.append(l)
+	_inner_walls(wm)
+	var img := Image.create(r.w, r.h, false, Image.FORMAT_RGBAF)
+	img.fill(Color(0.1, 0.1, 0.11))
+	for i in r.rooms.size():
+		img.fill_rect(r.rooms[i], DB.THEMES[r.themes[i]].floor)
+	floor_mat.set_shader_parameter("tint", ImageTexture.create_from_image(img))
+
+
+## Muri interni: un nodo per muro, alto o ribassato a seconda di dove si trova il giocatore.
+func _inner_walls(m: Material) -> void:
+	for wl in room.walls:
+		var n := Node3D.new()
+		add_child(n)
+		inner.append({"node": n, "vert": wl.vert, "pos": (wl.at + 0.5) * Room.CELL})
+		var ds: Array = wl.doors.duplicate()
+		ds.sort()
+		var a: int = wl.a
+		for d: int in ds + [wl.b]:
+			if d > a:
+				_block(n, wl, a * Room.CELL, d * Room.CELL, m)
+			if d < wl.b:
+				var f := prop("doorway")
+				var t: float = (d + 1.5) * Room.CELL
+				f.position = Vector3(inner[-1].pos, 0, t) if wl.vert else Vector3(t, 0, inner[-1].pos)
+				f.rotation.y = PI / 2 if wl.vert else 0.0
+				n.add_child(f)
+			a = d + 3
+
+
+func _block(n: Node3D, wl: Dictionary, a: float, b: float, m: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.5, WALL_H, b - a) if wl.vert else Vector3(b - a, WALL_H, 0.5)
+	mi.mesh = bm
+	mi.material_override = m
+	var p: float = (wl.at + 0.5) * Room.CELL
+	mi.position = Vector3(p, WALL_H / 2, (a + b) / 2) if wl.vert else Vector3((a + b) / 2, WALL_H / 2, p)
+	n.add_child(mi)
 
 
 func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material) -> void:
@@ -99,7 +143,10 @@ func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material)
 
 
 ## I muri tra camera e stanza si abbassano.
-func cutaway(cam_dir: Vector2) -> void:
+func cutaway(cam_dir: Vector2, p: Vector2, dt: float) -> void:
+	for i in inner:
+		var side: float = (i.pos - p.x) * cam_dir.x if i.vert else (i.pos - p.y) * cam_dir.y
+		i.node.scale.y = lerpf(i.node.scale.y, 0.16 if side > -0.2 else 1.0, 1.0 - exp(-dt * 9.0))
 	var inward := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
 	for s in sides.size():
 		sides[s].scale.y = 0.1 if inward[s].dot(cam_dir) < -0.1 else 1.0
@@ -193,6 +240,40 @@ func add_trap(id: int, type: int, c: Vector2i) -> void:
 	traps[id] = n
 
 
+func add_item(id: int, k: String, type: int, p: Vector2) -> void:
+	var n := Node3D.new()
+	n.position = Vector3(p.x, 0, p.y)
+	var m := prop(DB.WEAPONS[type].id if k == "weapon" else DB.TRAPS[type].id)
+	m.name = "M"
+	m.scale = Vector3.ONE * (1.7 if k == "weapon" else (0.5 if DB.TRAPS[type].size.x > 1 else 1.4))
+	m.position.y = 0.75
+	n.add_child(m)
+	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.3, 0.85, 1.0)
+	var d := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.30
+	tm.outer_radius = 0.36
+	d.mesh = tm
+	d.scale.y = 0.15
+	d.position.y = 0.03
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.5
+	d.material_override = mat
+	n.add_child(d)
+	add_child(n)
+	items[id] = n
+
+
+func remove_item(id: int) -> void:
+	if items.has(id):
+		items[id].queue_free()
+		items.erase(id)
+
+
 func remove_trap(id: int) -> void:
 	if traps.has(id):
 		traps[id].queue_free()
@@ -201,8 +282,12 @@ func remove_trap(id: int) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	for n in items.values():
+		var m: Node3D = n.get_node("M")
+		m.rotation.y = _t * 1.6
+		m.position.y = 0.75 + sin(_t * 2.5 + n.position.x) * 0.06
 	if _flicker.size() > 2:
-		_flicker[2].light_energy = 2.2 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
+		_flicker[2].light_energy = 2.0 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
 	for i in entry_nodes.size() - 1:
 		var e := entry_nodes[i]
 		if not e.open:                         # la porta trema: preavviso di dove entreranno

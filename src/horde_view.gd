@@ -26,6 +26,9 @@ class V:
 	var flash := 0.0
 	var vel: Vector2
 	var tint := Color.WHITE
+	var rate := 1.0          # ritmo personale delle animazioni
+	var size := 1.0
+	var ph := 0.0
 
 var height_fn: Callable
 var items := {}
@@ -151,7 +154,10 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.type = type
 		v.pos = pos
 		v.yaw = yaw
-		v.t = fmod(id * 0.37, 2.0)
+		v.ph = fmod(id * 0.7548, 1.0) * 50.0
+		v.t = v.ph
+		v.rate = 0.75 + 0.55 * fmod(id * 0.5698, 1.0)
+		v.size = 0.93 + 0.13 * fmod(id * 0.3247, 1.0)
 		var g := 0.8 + 0.25 * fmod(id * 0.618, 1.0)
 		v.tint = DB.ZOMBIES[type].tint * Color(g, g * (0.94 + 0.1 * fmod(id * 0.41, 1.0)), g)
 		items[id] = v
@@ -198,8 +204,8 @@ func _set_clip(v: V, c: String) -> void:
 		v.prev = _frame(v)
 		v.blend = 1.0
 		v.clip = c
-		if c == "attack":
-			v.t = 0.0
+		if c == "attack":          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
+			v.t = 0.0 if v.state == Horde.S.ATTACK else v.ph
 
 
 func _process(dt: float) -> void:
@@ -218,18 +224,21 @@ func _process(dt: float) -> void:
 		var sp := 1.0
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, "attack"); sp = 2.0
-			Horde.S.BANG, Horde.S.BREAK: _set_clip(v, "attack"); sp = 1.5
+			Horde.S.BANG, Horde.S.BREAK:           # alterna colpi e attese, ognuno coi suoi tempi
+				var busy := v.state == Horde.S.BREAK or sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.35
+				_set_clip(v, "attack" if busy else "idle")
+				sp = 1.4 * v.rate
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
 			_:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
-				if real < 0.25: _set_clip(v, "idle")
+				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
 					_set_clip(v, d.clip)
 					sp = clampf(real / d.clip_speed, 0.5, 2.2)
 		v.t += dt * sp
 		v.y = lerpf(v.y, height_fn.call(v.pos), 1.0 - exp(-dt * 10.0))
 		if n < CAP:
-			_write(n, v, d.scale)
+			_write(n, v, d.scale * v.size)
 			n += 1
 		v.blend = maxf(0.0, v.blend - dt * 6.0)
 		v.flash = maxf(0.0, v.flash - dt * 5.0)
@@ -244,7 +253,7 @@ func _process(dt: float) -> void:
 		if v.dead > 11.0:
 			corpses.remove_at(i)
 		elif n < CAP:
-			_write(n, v, DB.ZOMBIES[v.type].scale)
+			_write(n, v, DB.ZOMBIES[v.type].scale * v.size)
 			n += 1
 	if n > 0:
 		multimesh.buffer = _buf

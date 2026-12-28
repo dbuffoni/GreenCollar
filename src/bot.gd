@@ -66,13 +66,16 @@ func think(dt: float) -> Dictionary:
 			tgt = v.pos
 	if tgt != Vector2.INF:
 		c.aim = atan2(tgt.x - p.pos.x, tgt.y - p.pos.y)
-		if near < 12.0:
+		if near < DB.WEAPONS[p.weapon].range * 0.75:
 			c.fire = true
 			c.fire_just = _click <= 0.0
 			if c.fire_just:
 				_click = 0.24
-	c["weapon"] = 1 if near < 3.5 and p.ammo[1][0] > 0 else (2 if p.ammo[2][0] + p.ammo[2][1] > 0 else 0)
-	var to := Vector2(w.room.w, w.room.h) * Room.CELL * 0.5
+	c["weapon"] = p.special if p.special > 0 else 0
+	var to := w.room.start
+	var loot := _want()
+	if loot >= 0 and near > 2.5:
+		to = w.items[loot].pos
 	if fallen and near > 1.5:
 		to = fallen.pos
 		c.use = p.pos.distance_to(to) < 1.3
@@ -81,7 +84,7 @@ func think(dt: float) -> Dictionary:
 	if _plan_t <= 0.0:
 		_plan_t = 0.4
 		_route(to)
-	var mv := _go() if p.pos.distance_to(to) > 0.5 else Vector2.ZERO
+	var mv := _go() if p.pos.distance_to(to) > 0.4 else Vector2.ZERO
 	if c.use:
 		mv = Vector2.ZERO
 	elif near < 3.0:
@@ -90,12 +93,35 @@ func think(dt: float) -> Dictionary:
 	return c
 
 
+## Oggetto utile più vicino: un'arma se ho solo il revolver, trappole se ho posto.
+func _want() -> int:
+	var best := -1
+	var bd := 14.0
+	for i in p.world.items:
+		var it: Dictionary = p.world.items[i]
+		if (it.kind == "weapon" and p.special < 0) or (it.kind == "trap" and p.trap_count() < DB.MAX_TRAPS):
+			var d: float = it.pos.distance_to(p.pos)
+			if d < bd:
+				bd = d
+				best = i
+	return best
+
+
 ## Preparazione: porta un mobile verso un ingresso, poi piazza trappole davanti.
 func _prep(c: Dictionary) -> void:
 	var w := p.world
 	var e: Dictionary = w.room.entries[(p.peer + _did) % w.room.entries.size()]
 	var front: Vector2 = e.pos + e.dir * 1.6
-	if w.phase_t < 12.0:
+	var loot := _want()
+	if w.phase_t < 14.0 and loot >= 0 and p.grab < 0:
+		if _plan_t <= 0.0:
+			_plan_t = 0.5
+			_route(w.items[loot].pos)
+		c.move = _go()
+		if c.move == Vector2.ZERO:
+			c.move = (w.items[loot].pos - p.pos).normalized()
+		return
+	if w.phase_t < 24.0:
 		if p.grab >= 0:
 			var d := front - p.pos
 			c.move = d.normalized() if d.length() > 1.0 else Vector2.ZERO

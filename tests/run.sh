@@ -2,7 +2,7 @@
 # Tutti i test senza grafica, in parallelo. Uso: tests/run.sh
 cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
-for s in rooms logic perf; do
+for s in rooms1 rooms2 logic chaos perf; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
 timeout 60 "$GODOT" --headless --path . -s res://tests/test_human.gd >"$D/human" 2>&1 & pids+=($!)

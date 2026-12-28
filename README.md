@@ -16,7 +16,8 @@ alle orde; più si resta, migliore è il bottino. Godot 4.8 (GDScript) + Blender
 | ruota (mobile afferrato) o ricarica | R |
 | ribalta uno schedario o una libreria | F |
 | piazza / cambia trappola | G / T |
-| armi, vista, zoom | 1-3, Q e C, rotella |
+| revolver / arma raccolta, vista, zoom | 1 / 2, Q e C, rotella |
+| aiuto in gioco | H |
 
 ## Codice (`src/`)
 - `db.gd` dati di armi, trappole, zombie, mobili e bottino: **i contenuti si aggiungono qui**.

@@ -20,23 +20,27 @@ func put(r: Room, id: int, t: String, c: Vector2i, rot := 0) -> void:
 ## Sezioni indipendenti, eseguibili in parallelo: -- rooms|logic|perf (nessun argomento = tutte)
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
-	if a.is_empty() or "rooms" in a: t_rooms()
+	if a.is_empty() or "rooms1" in a: t_rooms(0)
+	if a.is_empty() or "rooms2" in a: t_rooms(150)
 	if a.is_empty() or "logic" in a: t_logic()
+	if a.is_empty() or "chaos" in a: t_chaos()
 	if a.is_empty() or "perf" in a: t_perf()
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	quit(fails)
 
-func t_rooms() -> void:
+func t_rooms(from: int) -> void:
 	print("stanze")
 	var bad := 0
 	var t0 := Time.get_ticks_msec()
-	for s in 300:
+	var counts := {}
+	for s in range(from, from + 150):
 		var a := Room.new(); a.generate(s, 1 + s % 8)
 		if not a._playable(): bad += 1
-		if s < 20:
+		counts[a.rooms.size()] = counts.get(a.rooms.size(), 0) + 1
+		if s < from + 15:
 			var b := Room.new(); b.generate(s, 1 + s % 8)
-			if a.kind != b.kind or str(a.entries) != str(b.entries): bad += 1
-	ok(bad == 0, "300 semi giocabili e deterministici (%d ms)" % (Time.get_ticks_msec() - t0))
+			if a.kind != b.kind or str(a.items) != str(b.items) or str(a.entries) != str(b.entries): bad += 1
+	ok(bad == 0, "150 piani giocabili e deterministici, stanze: %s (%d ms)" % [counts, Time.get_ticks_msec() - t0])
 
 func t_logic() -> void:
 	print("mobili")
@@ -94,8 +98,32 @@ func t_logic() -> void:
 	h.setup(free, 1); h.players = {1: Vector2(14, 5.2)}
 	for i in 5:
 		var z := h.spawn(0, 0); z.entry = -1; z.pos = Vector2(4 + i * 0.6, 5.25)
-	var res := h.shoot(Vector2(2, 5.25), Vector2(1, 0), DB.WEAPONS[2])
+	var res := h.shoot(Vector2(2, 5.25), Vector2(1, 0), DB.WEAPONS[3])
 	ok(res.hits == 3, "il fucile d'assalto attraversa 3 zombie")
+
+## Disordine: camminatori in campo aperto. Prima delle modifiche marciavano allineati e a passo uguale.
+func t_chaos() -> void:
+	print("disordine")
+	var r := empty(60, 40)
+	var h := Horde.new(); h.rng.seed = 3; h.setup(r, 1); h.players = {1: Vector2(29, 10)}
+	for i in 40:
+		var z := h.spawn(0, 0); z.entry = -1; z.pos = Vector2(1 + i % 5 * 0.7, 6 + i / 5 * 0.9)
+	var align := 0.0; var cv := 0.0; var n := 0
+	for k in 240:
+		var old := h.list.map(func(z): return z.pos)
+		h.tick(1.0 / 30)
+		if k < 60: continue
+		var sum := Vector2.ZERO; var sp := []; var mean := 0.0
+		for i in h.list.size():
+			var v: Vector2 = (h.list[i].pos - old[i]) * 30.0
+			sum += v.normalized(); sp.append(v.length()); mean += v.length()
+		mean /= sp.size()
+		var vr := 0.0
+		for x in sp: vr += (x - mean) * (x - mean)
+		align += sum.length() / sp.size(); cv += sqrt(vr / sp.size()) / mean; n += 1
+	ok(align / n < 0.93, "direzioni varie: allineamento %.2f (1 = marcia)" % (align / n))
+	ok(cv / n > 0.35, "velocità varie: variazione %.0f%%" % (cv / n * 100))
+	ok(h.list.filter(func(z): return z.pos.x > 7.0).size() > 30, "avanzano comunque verso il giocatore")
 
 func t_perf() -> void:
 	print("prestazioni CPU")

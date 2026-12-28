@@ -26,6 +26,7 @@ var _leech := {}
 var _furn_id := 10000
 var view := RoomView.new()
 var hview := HordeView.new()
+var staff := Staff.new()
 var fx := Fx.new()
 var horde: Horde
 var cam := Camera3D.new()
@@ -69,7 +70,9 @@ const TRAP_SOUND := {"mine": "explosion", "copybomb": "explosion", "electric": "
 
 func _ready() -> void:
 	server = multiplayer.is_server()
-	for n in [view, hview, fx, cam]:
+	staff.name = "Staff"
+	staff.w = self
+	for n in [view, hview, fx, cam, staff]:
 		add_child(n)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
@@ -109,7 +112,8 @@ func _ready() -> void:
 				_goal(1))
 		horde.dropped.connect(_loot)
 		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
-		horde.screamed.connect(func(p: Vector2) -> void: rpc("cl_scream", p))
+		horde.acted.connect(staff.acted)
+		horde.gripped.connect(func(q: int, id: int) -> void: staff.rpc("cl_held", q, id))
 		horde.hit_player.connect(_hurt)
 		horde.hit_furn.connect(_hurt_furn)
 		horde.kicked.connect(_kicked)
@@ -233,6 +237,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	combo_best = 0
 	_hl = -1
 	hview.clear()
+	staff.clear()
 	fx.clear()
 	fx.room = room
 	hview.room = room
@@ -435,7 +440,7 @@ func cl_boom(p: Vector2) -> void:
 @rpc("authority", "call_local", "unreliable")
 func cl_scream(p: Vector2) -> void:
 	fx.flash(Vector3(p.x, 1.8, p.y), Color(0.8, 0.4, 1.0), 7.0, 0.7)
-	Sfx.at2("boss" if hview.items.values().any(func(v: HordeView.V) -> bool: return v.type == DB.BOSS and v.pos.distance_to(p) < 1.5) else "scream", p)
+	Sfx.at2("boss" if hview.items.values().any(func(v: HordeView.V) -> bool: return DB.ZOMBIES[v.type].id == "ceo" and v.pos.distance_to(p) < 1.5) else "scream", p)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -811,6 +816,11 @@ func cl_died(id: int, dir: Vector2) -> void:
 
 
 # ---------- mobili ----------
+func furn_at(p: Vector2) -> int:
+	var c := Room.cell_of(p)
+	return room.owner_id[room.idx(c)] if room.inside(c) and room.kind[room.idx(c)] in [Room.LOW, Room.HIGH] else -1
+
+
 func furn_near(p: Vector2, yaw: float) -> int:
 	for d in [0.4, 0.65, 0.9, 0.25]:
 		var c := Room.cell_of(p + Vector2(sin(yaw), cos(yaw)) * d)
@@ -1257,6 +1267,10 @@ func _server_traps(dt: float) -> void:
 							for z in horde.in_rect(_trap_area(w)):
 								if not on.has(z):
 									on.append(z)
+					for z in staff.wired(area):              # e anche il pavimento lavato dall'addetta
+						if not on.has(z):
+							on.append(z)
+				on = on.filter(func(z: Horde.Z) -> bool: return DB.ZOMBIES[z.type].id != "developer")      # sa dove mettere i piedi
 				if on.is_empty():
 					continue
 				t.cd = d.period
@@ -1408,8 +1422,16 @@ func _physics_process(dt: float) -> void:
 		for id in traps:
 			if DB.TRAPS[traps[id].type].kind == "decoy":
 				horde.players[-id] = _trap_area(traps[id]).get_center()
+	horde.gear.clear()
+	if phase == P.SIEGE:
+		for id in traps:
+			if DB.TRAPS[traps[id].type].id not in ["water", "oil"]:
+				horde.gear[id] = _trap_area(traps[id]).get_center()
+		for id in turrets:
+			horde.gear[id] = turrets[id].pos
 	if phase <= P.SIEGE:
 		horde.tick(dt)
+		staff.tick(dt)
 		_server_traps(dt)
 		_by = ""
 		_server_turrets(dt)
@@ -1529,7 +1551,7 @@ func _voices(dt: float, m: Player) -> void:
 		Sfx.at2("door_bang", v.pos)
 	elif randf() < 0.25 + 0.5 / (1.0 + n * 0.1):
 		var d: Dictionary = DB.ZOMBIES[v.type]
-		Sfx.at2("brute" if d.id in ["brute", "boss"] else ("snarl" if d.id == "runner" else "groan"), v.pos, 0.0, 1.0 / (d.scale * v.size))
+		Sfx.at2("brute" if d.id in ["janitor", "ceo", "manager"] else ("snarl" if d.id == "junior" else "groan"), v.pos, 0.0, 1.0 / (d.scale * v.size))
 
 
 func _process(dt: float) -> void:

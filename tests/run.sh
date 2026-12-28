@@ -2,16 +2,20 @@
 # Tutti i test senza grafica, in parallelo. Uso: tests/run.sh
 cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
-for s in rooms1 rooms2 logic perks chaos perf; do
+for s in rooms1 rooms2 logic perks chaos; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
 for t in human run arsenal menu sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
 timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd >"$D/stance" 2>&1 & pids+=($!)
+for g in "junior janitor manager director ceo" "guard developer accountant cleaner clerk"; do
+  timeout 60 "$GODOT" --headless --path . -s res://tests/test_staff.gd -- $g >"$D/staff_${g%% *}" 2>&1 & pids+=($!)
+done
 for a in a b; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_solid.gd -- $a >"$D/solid_$a" 2>&1 & pids+=($!); done
 for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table"; do
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- x $g >"$D/hold_${g// /_}" 2>&1 & pids+=($!)
 done
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
+timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- perf >"$D/perf" 2>&1 || rc=1      # da solo: misura i tempi
 cat "$D"/* | grep -v '^Godot Engine\|^$'
 if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi
 [ $rc = 0 ] && echo 'TUTTI I TEST OK' || echo 'TEST FALLITI'; exit $rc

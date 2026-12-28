@@ -15,6 +15,10 @@ var local := false
 var bot: Bot
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
+var _ring: StandardMaterial3D
+var _ring_col := Color.WHITE
+var held := 0                # zombie che lo tiene stretto
+var sacked := 0.0             # secondi in cui l'orda cerca solo lui
 var aim_yaw := 0.0
 var body_yaw := 0.0
 var hp := 100.0
@@ -130,6 +134,8 @@ func _ready() -> void:
 	var rc: Color = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)][idx]
 	rm.albedo_color = Color(rc, 0.75)
 	ring.material_override = rm
+	_ring = rm
+	_ring_col = rm.albedo_color
 	add_child(ring)
 	var torch := SpotLight3D.new()
 	torch.position = Vector3(0, 1.5, 0.35)
@@ -455,7 +461,7 @@ func _local(dt: float) -> void:
 	if grab < 0 and _pickup(c.use_just):
 		c.use_just = false
 	hover = world.furn_near(pos, aim_yaw) if grab < 0 else grab
-	if grab >= 0 and not world.room.furn.has(grab):
+	if grab >= 0 and (held != 0 or not world.room.furn.has(grab)):
 		grab = -1
 	if c.use_just and world.downed_near(self) == null:
 		if grab >= 0:
@@ -478,7 +484,11 @@ func _local(dt: float) -> void:
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
 		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if adren > 0.0 else 1.0)
-		vel = _around_zombies(c.move * sp, dt)
+		var go := _around_zombies(c.move * sp, dt)
+		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # sul bagnato si scivola
+		if held != 0:
+			vel = Vector2.ZERO
+			_dash = 0.0
 		if _dash > 0.0:
 			_dash -= dt
 			vel = _dash_dir * 15.0
@@ -796,6 +806,8 @@ func net_state(p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> 
 func _process(dt: float) -> void:
 	if world.room == null:
 		return
+	sacked -= dt
+	_ring.albedo_color = Color(1.0, 0.12, 0.08) if held != 0 or sacked > 0.0 and fmod(sacked, 0.5) > 0.2 else _ring_col      # si vede chi è nei guai
 	if local:
 		_local(dt)
 		_follow(dt)
@@ -869,7 +881,8 @@ func _animate(dt: float) -> void:
 		world.fx.dump_shells(DB.WEAPONS[weapon].id, muzzle() - Vector3(sin(aim_yaw), 0.15, cos(aim_yaw)) * 0.3)
 		act("reload")
 		if DB.WEAPONS[weapon].get("mode", "") != "melee":
-			Sfx.at2({"revolver": "reload_revolver", "shotgun": "reload_shell", "dbarrel": "reload_shell", "launcher": "reload_shell"}.get(DB.WEAPONS[weapon].id, "reload_mag"), pos, -7.0)
+			Sfx.at({"revolver": "reload_revolver", "shotgun": "reload_shell", "dbarrel": "reload_shell", "launcher": "reload_shell"}.get(DB.WEAPONS[weapon].id, "reload_mag"),
+				Vector3(pos.x, 1.0, pos.y), -7.0, clampf(3.6 / reloading, 1.0, 1.3), reloading)       # finisce col gesto
 		_tree.set("parameters/rts/scale", _reload_len["two" if _two_handed() else "one"] / maxf(reloading, 0.3))
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif reloading <= 0.0 and _reload_on:

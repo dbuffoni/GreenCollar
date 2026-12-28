@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="shock_1.wav" id="1_002st"]
+[ext_resource type="AudioStream" path="shock_2.wav" id="2_qwgpe"]
+[ext_resource type="AudioStream" path="shock_3.wav" id="3_56lpp"]
+[ext_resource type="AudioStream" path="shock_4.wav" id="4_qg1ps"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_002st")
+stream_1/stream = ExtResource("2_qwgpe")
+stream_2/stream = ExtResource("3_56lpp")
+stream_3/stream = ExtResource("4_qg1ps")

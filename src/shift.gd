@@ -24,7 +24,7 @@ const STREAK := [[10, "EFFICIENTE", "+10 salute a tutti"], [25, "SINERGIA!", "Ab
 
 
 static func memo(s: int, lvl: int) -> Dictionary:
-	if lvl < 2 or lvl % DB.BOSS_EVERY == 0:            # il primo piano insegna, quello del Direttore basta a sé
+	if lvl < 2 or lvl % DB.BOSS_EVERY == 0:            # il primo piano insegna, quello dell'Amministratore basta a sé
 		return MEMOS[0]
 	var pool := MEMOS.filter(func(m: Dictionary) -> bool: return lvl >= m.get("lvl", 99))
 	return pool[absi(hash([s, lvl, "circolare"])) % pool.size()]

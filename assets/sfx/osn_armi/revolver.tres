@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="revolver_1.wav" id="1_f3udy"]
+[ext_resource type="AudioStream" path="revolver_2.wav" id="2_iddoh"]
+[ext_resource type="AudioStream" path="revolver_3.wav" id="3_enivo"]
+[ext_resource type="AudioStream" path="revolver_4.wav" id="4_bayec"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_f3udy")
+stream_1/stream = ExtResource("2_iddoh")
+stream_2/stream = ExtResource("3_enivo")
+stream_3/stream = ExtResource("4_bayec")

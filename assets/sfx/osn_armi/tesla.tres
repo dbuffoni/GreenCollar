@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="tesla_1.wav" id="1_hx7ng"]
+[ext_resource type="AudioStream" path="tesla_2.wav" id="2_0c4xs"]
+[ext_resource type="AudioStream" path="tesla_3.wav" id="3_478oa"]
+[ext_resource type="AudioStream" path="tesla_4.wav" id="4_knj1y"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_hx7ng")
+stream_1/stream = ExtResource("2_0c4xs")
+stream_2/stream = ExtResource("3_478oa")
+stream_3/stream = ExtResource("4_knj1y")

@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="lmg_1.wav" id="1_4uxh1"]
+[ext_resource type="AudioStream" path="lmg_2.wav" id="2_rw8bd"]
+[ext_resource type="AudioStream" path="lmg_3.wav" id="3_mplgy"]
+[ext_resource type="AudioStream" path="lmg_4.wav" id="4_mc1wt"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_4uxh1")
+stream_1/stream = ExtResource("2_rw8bd")
+stream_2/stream = ExtResource("3_mplgy")
+stream_3/stream = ExtResource("4_mc1wt")

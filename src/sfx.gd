@@ -2,7 +2,7 @@ class_name Sfx
 extends Node3D
 ## Suoni del gioco. Sfx.at() in un punto, Sfx.ui() senza posizione, Sfx.hold() continuo: dura finché qualcuno lo richiama.
 ## Un suono che manca in assets/sfx tace e basta. I suoni vengono da AssetPipeline (build_sfx.py), vedi README.
-const GROUPS := ["osn_armi", "osn_zombi", "osn_mondo"]
+const GROUPS := ["osn_armi", "osn_zombi", "osn_mondo", "osn_staff"]
 const VOICES := 40
 ## suono -> [volume in dB, distanza minima fra due partenze in s, voci insieme]. Gli altri: DEFAULT.
 const DEFAULT := [0.0, 0.05, 4]
@@ -17,6 +17,7 @@ const MIX := {
 	"break_wood": [2.0, 0.1, 3], "break_metal": [2.0, 0.1, 3], "break_plastic": [0.0, 0.1, 3], "topple": [4.0, 0.1, 2],
 	"step": [-17.0, 0.1, 4], "pickup": [-8.0, 0.1, 2], "place": [-7.0, 0.1, 2], "tacks": [-9.0, 0.15, 2], "splash": [-12.0, 0.2, 2],
 	"shock": [-4.0, 0.15, 3], "blades": [-6.0, 0.2, 2], "laser": [-7.0, 0.12, 3], "decoy": [-3.0, 0.5, 2], "hurt": [-4.0, 0.4, 2],
+	"retch": [-1.0, 0.3, 2], "vomit": [0.0, 0.1, 2], "leap": [-4.0, 0.15, 3], "sabotage": [-3.0, 0.3, 2], "cut": [0.0, 0.1, 2], "grab": [1.0, 0.1, 2], "lift": [0.0, 0.1, 2],
 	"click": [-8.0, 0.03, 2], "card": [-6.0, 0.03, 2], "alarm": [-5.0, 1.0, 1], "elevator": [-6.0, 1.0, 1], "exit": [-3.0, 1.0, 1],
 }
 ## Suoni continui, in dB. Gli stessi che nel pacchetto sono .ogg.
@@ -100,9 +101,10 @@ func stream(n: String) -> AudioStream:
 	return _streams[n]
 
 
-static func at(n: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
+## secs: se indicato, il suono sfuma e finisce entro quel tempo.
+static func at(n: String, p: Vector3, db := 0.0, pitch := 1.0, secs := 0.0) -> void:
 	if me:
-		me._at(n, p, db, pitch)
+		me._at(n, p, db, pitch, secs)
 
 
 static func at2(n: String, p: Vector2, db := 0.0, pitch := 1.0) -> void:
@@ -124,7 +126,7 @@ func _ok(n: String) -> bool:
 	return stream(n) != null
 
 
-func _at(n: String, p: Vector3, db: float, pitch: float) -> void:
+func _at(n: String, p: Vector3, db: float, pitch: float, secs: float) -> void:
 	if p.distance_to(_ear.position) > 45.0 or not _ok(n):
 		return
 	var m: Array = MIX.get(n, DEFAULT)
@@ -146,6 +148,7 @@ func _at(n: String, p: Vector3, db: float, pitch: float) -> void:
 	free.pitch_scale = pitch
 	free.set_meta("n", n)
 	free.set_meta("t", _now)
+	free.set_meta("end", _now + secs if secs > 0.0 else INF)
 	free.play()
 
 
@@ -192,6 +195,11 @@ static func listen(p: Vector3, yaw: float) -> void:
 func _process(dt: float) -> void:
 	_now += dt
 	_hold("office", "office", _ear.position, 0.0, 0.5)
+	for v in _voices:
+		if v.playing and _now > v.get_meta("end", INF) - 0.12:
+			v.volume_db -= dt * 300.0
+			if _now > v.get_meta("end"):
+				v.stop()
 	for k: String in _held.keys():
 		var h: Dictionary = _held[k]
 		var on: bool = _now < h.until

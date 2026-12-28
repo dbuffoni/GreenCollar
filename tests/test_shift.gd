@@ -15,7 +15,7 @@ func _initialize() -> void:
 		seen[Shift.memo(s, 4).id] = true
 		goals[Shift.goal(s, 4).id] = true
 	ok(seen.size() == Shift.MEMOS.size() - 1 and goals.size() == Shift.GOALS.size(), "escono tutte le circolari e tutti gli obiettivi")
-	ok(Shift.memo(5, 1).id == "" and Shift.memo(5, DB.BOSS_EVERY).id == "", "niente circolare al primo piano e col Direttore")
+	ok(Shift.memo(5, 1).id == "" and Shift.memo(5, DB.BOSS_EVERY).id == "", "niente circolare al primo piano e con l'Amministratore")
 	var m: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(m)
 	await process_frame

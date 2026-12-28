@@ -74,7 +74,7 @@ func _initialize() -> void:
 	ok(b.hp < 20.0, "lo zombie gonfio esplode e ferisce i vicini")
 	w.new_room(5); await wait(0.2)
 	w.phase_t = DB.PREP_TIME; await wait(0.3)
-	ok(w._boss_z != null and w.boss > 0.99, "piano 5: arriva il Direttore")
+	ok(w._boss_z != null and w.boss > 0.99, "piano 5: arriva l'Amministratore")
 	w._spawn = -9999.0; w.phase_t = 60.0; await wait(0.2)
 	ok(not w.exit_open, "finché è vivo l'uscita resta chiusa")
 	w.horde.damage(w._boss_z, 1e6, Vector2.RIGHT, 0.0); await wait(0.2)

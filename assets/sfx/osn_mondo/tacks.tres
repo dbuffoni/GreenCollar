@@ -1,0 +1,13 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="tacks_1.wav" id="1_dmqbu"]
+[ext_resource type="AudioStream" path="tacks_2.wav" id="2_cyuui"]
+[ext_resource type="AudioStream" path="tacks_3.wav" id="3_wcpo6"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 3
+stream_0/stream = ExtResource("1_dmqbu")
+stream_1/stream = ExtResource("2_cyuui")
+stream_2/stream = ExtResource("3_wcpo6")

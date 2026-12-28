@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="laser_1.wav" id="1_pwa4n"]
+[ext_resource type="AudioStream" path="laser_2.wav" id="2_rploi"]
+[ext_resource type="AudioStream" path="laser_3.wav" id="3_tncas"]
+[ext_resource type="AudioStream" path="laser_4.wav" id="4_1mw72"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_pwa4n")
+stream_1/stream = ExtResource("2_rploi")
+stream_2/stream = ExtResource("3_tncas")
+stream_3/stream = ExtResource("4_1mw72")

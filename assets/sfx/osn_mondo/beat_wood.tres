@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="beat_wood_1.wav" id="1_imvnk"]
+[ext_resource type="AudioStream" path="beat_wood_2.wav" id="2_yc0yp"]
+[ext_resource type="AudioStream" path="beat_wood_3.wav" id="3_xbvkk"]
+[ext_resource type="AudioStream" path="beat_wood_4.wav" id="4_dvyg7"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_imvnk")
+stream_1/stream = ExtResource("2_yc0yp")
+stream_2/stream = ExtResource("3_xbvkk")
+stream_3/stream = ExtResource("4_dvyg7")

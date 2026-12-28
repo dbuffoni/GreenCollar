@@ -1,0 +1,13 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="burst_1.wav" id="1_msfji"]
+[ext_resource type="AudioStream" path="burst_2.wav" id="2_do6kg"]
+[ext_resource type="AudioStream" path="burst_3.wav" id="3_dxo8q"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 3
+stream_0/stream = ExtResource("1_msfji")
+stream_1/stream = ExtResource("2_do6kg")
+stream_2/stream = ExtResource("3_dxo8q")

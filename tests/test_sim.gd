@@ -116,9 +116,9 @@ func t_perks() -> void:
 	ok(rare[1] > rare[0] * 2, "col platino più rare che col bronzo (%d contro %d)" % [rare[1], rare[0]])
 	var h := Horde.new(); h.rng.seed = 2; var seen := {}
 	for k in 3000: seen[h.pick_type(1, 60)] = 1
-	ok(seen.size() == 2, "piano 1: solo camminatori e corridori")
+	ok(seen.size() == 2, "piano 1: solo impiegati e junior")
 	for k in 3000: seen[h.pick_type(6, 60)] = 1
-	ok(seen.size() == 6 and not seen.has(DB.BOSS), "piano 6: tutti i tipi, boss escluso")
+	ok(seen.size() == DB.ZOMBIES.size() - 1 and not seen.has(DB.BOSS), "piano 6: tutti i tipi, boss escluso")
 
 func t_chaos() -> void:
 	print("disordine")

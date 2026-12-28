@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 			var k := DB.tier_for(t)
 			top.text = "ASSEDIO  %d:%02d   uccisi %d" % [int(t) / 60, int(t) % 60, world.kills]
 			var nxt := "" if k + 1 >= DB.TIERS.size() else "%s tra %d s" % [DB.TIERS[k + 1].name, ceili(DB.TIERS[k + 1].time - t)]
-			sub.text = ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else ("Elimina il DIRETTORE per aprire l'uscita" if not world.exit_open else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt])
+			sub.text = ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else ("Elimina l'AMMINISTRATORE per aprire l'uscita" if not world.exit_open else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt])
 			sub.modulate = Color.WHITE if k < 0 else DB.TIERS[k].color
 		World.P.CLEAR:
 			top.text = "PIANO %d SUPERATO" % world.level
@@ -109,7 +109,7 @@ func _process(dt: float) -> void:
 		var c := "ff5544" if p.hp < 35 else "aaffaa"
 		var n := clampi(int(p.hp / 5.0), 0, 20)
 		s += "%s [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % ["TU" if p.local else "Collega", c, "|".repeat(n), "|".repeat(20 - n),
-			("A TERRA %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp))]
+			("A TERRA %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp)) + ("  [color=#ff5544]AFFERRATO[/color]" if p.held != 0 else "") + ("  [color=#ff5544]LICENZIATO %d s[/color]" % ceili(p.sacked) if p.sacked > 0.0 else "")]
 	left.text = s
 	var w: Dictionary = DB.WEAPONS[m.weapon]
 	var a: Array = m.ammo[m.weapon]

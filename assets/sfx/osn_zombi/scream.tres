@@ -1,0 +1,15 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="scream_1.wav" id="1_k3da6"]
+[ext_resource type="AudioStream" path="scream_2.wav" id="2_krj1f"]
+[ext_resource type="AudioStream" path="scream_3.wav" id="3_j5avp"]
+[ext_resource type="AudioStream" path="scream_4.wav" id="4_gcgub"]
+
+[resource]
+random_pitch = 1.0412621
+random_volume_offset_db = 1.0
+streams_count = 4
+stream_0/stream = ExtResource("1_k3da6")
+stream_1/stream = ExtResource("2_krj1f")
+stream_2/stream = ExtResource("3_j5avp")
+stream_3/stream = ExtResource("4_gcgub")

@@ -59,7 +59,7 @@ func _init() -> void:
 			for z in h.list: old[z.id] = z.pos
 			h.tick(1.0 / 30)
 			for z in h.list:
-				if z.entry >= 0 or not old.has(z.id): continue
+				if z.entry >= 0 or not old.has(z.id) or (h.has_method("leaping") and h.call("leaping", z)): continue      # chi salta passa sopra
 				n += 1
 				if crosses(r, old[z.id], z.pos): cross += 1
 				if depth(r, z.pos, true) > 0.03: inwall += 1

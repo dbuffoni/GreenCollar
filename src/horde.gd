@@ -5,13 +5,15 @@ extends RefCounted
 signal died(id: int, dir: Vector2)
 signal dropped(pos: Vector2)
 signal exploded(pos: Vector2, radius: float)
-signal screamed(pos: Vector2)
+signal acted(z: Z, what: String)              # azione speciale: "begin", "hit", "shot", "empty", "rage", "cancel"
+signal gripped(peer: int, id: int)            # id 0: libero
 signal hit_player(peer: int, dmg: float)
 signal hit_furn(id: int, dmg: float)
 signal kicked(id: int, dir: Vector2)          # sedia o vaso travolto
 
 enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED e FALLEN: stordito, ma si vede diverso
-	BREAK_LOW, TRIP, TRIP_FALL }                                       # mobile basso; inciampa e si riprende; inciampa e cade
+	BREAK_LOW, TRIP, TRIP_FALL,
+	ACT, ACT2 }                                       # mobile basso; inciampa e si riprende; inciampa e cade; azione sua; seconda azione
 const RADIUS := Room.BODY
 const MAX := 220
 
@@ -36,7 +38,19 @@ class Z:
 	var pause := 0.0               # si ferma un attimo, poi riparte
 	var next_pause := 0.0
 	var burst := 0.0               # scatto improvviso
-	var scream := 3.0
+	var act := 0.0                 # secondi che mancano alla fine dell'azione speciale
+	var act_len := 1.0
+	var act_cd := 0.0
+	var hit := false               # l'azione ha già fatto effetto
+	var from := Vector2.ZERO
+	var at := Vector2.ZERO         # dove salta, vomita, lancia
+	var job := 0                   # trappola da staccare o mobile da lanciare
+	var held := 0                  # chi tiene stretto
+	var grip := 0.0
+	var ammo := 0
+	var shots := 0
+	var max_hp := 1.0
+	var raged := false
 	var burn := 0.0
 	var stun_as := S.STUN
 	var slow := 0.0
@@ -51,6 +65,10 @@ var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
 var players := {}              # peer -> Vector2, solo chi è in piedi
 var hp_scale := 1.0
 var memo := {}                 # circolare del piano (Shift)
+var gear := {}                 # trappole posate: id -> centro (per la Developer)
+var slick: Array[Vector3] = [] # pavimenti bagnati: x, y, raggio
+var focus := 0                 # il giocatore "licenziato": l'orda segue solo lui
+var focus_t := 0.0
 var _next_id := 1
 var _hash := {}
 var _flow_t := 0.0
@@ -62,6 +80,9 @@ func setup(r: Room, level: int) -> void:
 	room = r
 	list.clear()
 	bodies.clear()
+	gear.clear()
+	slick.clear()
+	focus_t = 0.0
 	hp_scale = 1.0 + 0.12 * (level - 1)
 	_dirty = true
 
@@ -78,6 +99,9 @@ func spawn(type: int, entry: int) -> Z:
 	_next_id = _next_id % 60000 + 1
 	z.type = type
 	z.hp = DB.ZOMBIES[type].hp * hp_scale * memo.get("hp", 1.0)
+	z.max_hp = z.hp
+	z.act_cd = rng.randf_range(1.0, 4.0)
+	z.ammo = DB.GUARD_AMMO if DB.ZOMBIES[type].id == "guard" else 0
 	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.65, 1.4) * memo.get("speed", 1.0)
 	z.age = rng.randf_range(0.0, 60.0)
 	z.sway = rng.randf_range(0.25, 0.85)
@@ -95,12 +119,15 @@ func spawn(type: int, entry: int) -> Z:
 
 func tick(dt: float) -> void:
 	_flow_t -= dt
+	focus_t -= dt
 	if _flow_t <= 0.0 or _dirty:
 		_flow_t = 0.25
 		_dirty = false
 		var t := []
-		for p in players.values():
-			t.append(Room.cell_of(p))
+		var only := focus_t > 0.0 and players.has(focus)
+		for p in players:
+			if not only or p == focus or p < 0:              # le esche distraggono comunque
+				t.append(Room.cell_of(players[p]))
 		room.compute_flow(t)
 	_hash.clear()
 	for z in list:
@@ -109,8 +136,9 @@ func tick(dt: float) -> void:
 			_hash[k].append(z)
 		else:
 			_hash[k] = [z]
-	for z in list:
-		_step(z, dt)
+	for z: Z in list.duplicate():                      # una guardia può uccidere mentre si scorre
+		if z.hp > 0.0:
+			_step(z, dt)
 	for z in list.filter(func(o: Z) -> bool: return o.burn > 0.0):
 		z.burn -= dt
 		damage(z, 22.0 * dt, Vector2.ZERO, 0.0)
@@ -143,6 +171,7 @@ func _step(z: Z, dt: float) -> void:
 			else:
 				want = e.dir * z.speed
 	elif z.stun > 0.0:
+		stop_act(z)
 		z.stun -= dt
 		z.state = z.stun_as
 		if z.stun <= 0.0:
@@ -152,14 +181,10 @@ func _step(z: Z, dt: float) -> void:
 		want = z.go
 		z.go = z.go.move_toward(Vector2.ZERO, dt * (3.5 if z.state == S.TRIP_FALL else 1.2))
 	else:
-		if DB.ZOMBIES[z.type].has("scream"):
-			z.scream -= dt
-			if z.scream <= 0.0:
-				z.scream = DB.ZOMBIES[z.type].scream
-				screamed.emit(z.pos)
-				for o in in_radius(z.pos, 5.5):         # aizza chi gli sta attorno
-					o.burst = 2.5
-					o.pause = 0.0
+		z.act_cd -= dt
+		if z.act > 0.0 or (z.act_cd <= 0.0 and _special(z)):
+			_acting(z, dt)
+			return
 		want = _stagger(z, _think(z), dt)
 		if z.slow > 0.0:
 			z.slow -= dt
@@ -167,6 +192,249 @@ func _step(z: Z, dt: float) -> void:
 	if z.stun <= 0.0 and want != Vector2.ZERO:
 		z.yaw = lerp_angle(z.yaw, atan2(want.x, want.y), minf(1.0, dt * 9.0))
 	_move(z, want, dt)
+
+
+# ---------- azioni speciali ----------
+func leaping(z: Z) -> bool:
+	return z.act > 0.0 and DB.ZOMBIES[z.type].id == "junior"
+
+
+func _begin(z: Z, state := S.ACT, secs := 0.0) -> bool:
+	z.state = state
+	z.act_len = secs if secs > 0.0 else DB.ZOMBIES[z.type].act[0]
+	z.act = z.act_len
+	z.act_cd = DB.ZOMBIES[z.type].act[1] * rng.randf_range(0.8, 1.4)
+	z.hit = false
+	z.from = z.pos
+	return true
+
+
+## Interrotto o morto: molla la presa, il mobile, il cavo.
+func stop_act(z: Z) -> void:
+	if z.held != 0:
+		gripped.emit(z.held, 0)
+		z.held = 0
+	if z.act > 0.0:
+		z.act = 0.0
+		if not z.hit:
+			z.hit = true
+			acted.emit(z, "cancel")
+
+
+## Il giocatore in piedi più vicino che vede davvero (niente muri né mobili alti di mezzo). Le esche no.
+func _seen(z: Z, near: float, far: float) -> int:
+	var best := 0
+	for p: int in players:
+		var v: Vector2 = players[p] - z.pos
+		var d := v.length()
+		if p > 0 and d >= near and d < far and room.ray(z.pos, v / maxf(d, 0.01), d) >= d - 0.05 and not room.walled(z.pos, players[p]):
+			far = d
+			best = p
+	return best
+
+
+func _trap_near(z: Z) -> int:
+	if DB.ZOMBIES[z.type].id != "developer":
+		return 0
+	var best := 0
+	var bd := 6.0
+	for k: int in gear:
+		var v: Vector2 = gear[k] - z.pos
+		var d := v.length()
+		if d < bd and room.gap(z.pos, v / maxf(d, 0.01), d) >= d - 0.6 and not room.walled(z.pos, gear[k]):
+			bd = d
+			best = k
+	return best
+
+
+## È il momento della sua azione? Se sì la comincia.
+func _special(z: Z) -> bool:
+	var d: Dictionary = DB.ZOMBIES[z.type]
+	if not d.has("act") or z.state == S.ATTACK and z.timer > 0.0 and d.id != "accountant":
+		return false
+	z.act_cd = rng.randf_range(0.3, 0.45)              # se non è il momento, ci ripensa fra poco
+	var who := 0
+	match d.id:
+		"junior":
+			var to := _landing(z)
+			if to == Vector2.INF:
+				return false
+			z.at = to
+			z.yaw = atan2(to.x - z.pos.x, to.y - z.pos.y)
+			return _begin(z)
+		"janitor":
+			who = _seen(z, 2.0, 9.0)
+			z.job = _liftable(z) if who else -1
+			if z.job < 0:
+				return false
+			z.at = players[who]
+		"manager":
+			who = _seen(z, 1.1, 3.3)
+			if who == 0:
+				return false
+			z.at = z.pos + (players[who] - z.pos).limit_length(1.9)
+		"cleaner":
+			who = _seen(z, 1.2, 5.0)
+			if who == 0:
+				return false
+			z.at = z.pos + (players[who] - z.pos).limit_length(2.6)
+		"director":
+			if in_radius(z.pos, 7.0).size() < 4:
+				return false
+		"ceo":
+			if not z.raged and z.hp < z.max_hp * 0.5:
+				z.raged = true
+				_begin(z, S.ACT2, 1.8)
+				acted.emit(z, "begin")
+				return true
+			var up := players.keys().filter(func(p: int) -> bool: return p > 0)
+			if up.is_empty():
+				return false
+			who = up[rng.randi() % up.size()]
+			z.job = who
+			z.at = players[who]
+		"guard":
+			if z.ammo <= 0:
+				z.act_cd = INF
+				return false
+			who = _seen(z, 1.4, 11.0)
+			if who == 0:
+				return false
+			z.shots = mini(rng.randi_range(1, 3), z.ammo)
+			z.at = Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(2.0, 5.0))      # dove guarda e quanto oscilla: non mira
+			z.yaw = atan2(players[who].x - z.pos.x, players[who].y - z.pos.y) + z.at.x
+			_begin(z)
+			acted.emit(z, "begin")
+			return true
+		"developer":
+			z.job = _trap_near(z)
+			if z.job == 0 or gear[z.job].distance_to(z.pos) > 1.0:
+				return false
+			z.at = gear[z.job]
+		"accountant":
+			who = _seen(z, 0.0, 1.25)
+			if who == 0:
+				return false
+			z.job = who
+			z.at = players[who]
+	_begin(z)
+	if z.at.distance_to(z.pos) > 0.05 and d.id != "director":
+		z.yaw = atan2(z.at.x - z.pos.x, z.at.y - z.pos.y)
+	acted.emit(z, "begin")
+	return true
+
+
+func _acting(z: Z, dt: float) -> void:
+	var d: Dictionary = DB.ZOMBIES[z.type]
+	z.act -= dt
+	var u := 1.0 - z.act / z.act_len
+	match d.id:
+		"junior":
+			z.hit = true
+			z.pos = z.from.lerp(z.at, smoothstep(0.18, 0.82, u))
+			if z.act <= 0.0:
+				if not room.fits(z.pos, RADIUS - 0.02):          # nel frattempo ci hanno messo un mobile
+					z.pos = room.settle(room.nearest_free(z.pos), RADIUS)
+				z.state = S.CHASE
+			return
+		"guard":
+			if z.state == S.ACT:
+				z.yaw += sin(u * TAU * z.at.y * 0.5 + z.id) * 2.2 * dt
+				var due := 0.72 - 0.2 * (z.shots - 1)                   # fino a tre colpi distanziati
+				if z.shots > 0 and u > due:
+					z.shots -= 1
+					z.ammo -= 1
+					acted.emit(z, "shot")
+				z.hit = true
+				if z.act <= 0.0 and z.ammo <= 0:
+					_begin(z, S.ACT2, 1.7)
+					acted.emit(z, "empty")
+					z.hit = true
+					return
+		"accountant":
+			if z.held != 0:
+				if not players.has(z.held) or players[z.held].distance_to(z.pos) > 1.6:
+					stop_act(z)
+				else:
+					z.timer -= dt
+					z.yaw = atan2(players[z.held].x - z.pos.x, players[z.held].y - z.pos.y)
+					if z.timer <= 0.0:
+						z.timer = 0.5
+						hit_player.emit(z.held, DB.HOLD.dps * 0.5)
+				if z.act <= 0.0 and z.held != 0:
+					gripped.emit(z.held, 0)
+					z.held = 0
+			elif not z.hit and u > d.act[2]:
+				z.hit = true
+				if players.has(z.job) and players[z.job].distance_to(z.pos) < 1.3 and not list.any(func(o: Z) -> bool: return o.held == z.job):
+					z.held = z.job
+					z.grip = DB.HOLD.grip
+					z.timer = 0.5
+					_begin(z, S.ACT2, DB.HOLD.secs)
+					z.hit = true
+					gripped.emit(z.held, z.id)
+		_:
+			if z.state == S.ACT2:
+				if not z.hit and u > 0.35:
+					z.hit = true
+					z.speed *= 1.35
+					acted.emit(z, "rage")
+			elif not z.hit and u > d.act[2] - 0.001:
+				z.hit = true
+				acted.emit(z, "hit")
+	if z.act <= 0.0:
+		z.state = S.CHASE
+	_move(z, Vector2.ZERO, dt)
+
+
+## Un salto utile: verso il giocatore, sopra un mobile basso, fino a un punto libero e più vicino a lui.
+func _landing(z: Z) -> Vector2:
+	var c := Room.cell_of(z.pos)
+	if not room.inside(c):
+		return Vector2.INF
+	var goal := Vector2.INF
+	for p in players:
+		if goal == Vector2.INF or z.pos.distance_to(players[p]) < z.pos.distance_to(goal):
+			goal = players[p]
+	if goal == Vector2.INF or z.pos.distance_to(goal) < 1.2:
+		return Vector2.INF
+	var now := room.dist[room.idx(c)]
+	for a: float in [0.0, 0.5, -0.5]:
+		var dir := (goal - z.pos).normalized().rotated(a)
+		var over := false
+		var t := 0.25
+		while t < 3.1:
+			var q := z.pos + dir * t
+			t += 0.25
+			var k := room.kind_at(q)
+			if not room.inside(Room.cell_of(q)) or room.walled(z.pos, q):
+				break
+			if k != Room.FREE:
+				var fid := room.owner_id[room.idx(Room.cell_of(q))]
+				if fid < 0 or t > 1.3 and not over or not (room.furn[fid].toppled or DB.FURN[room.furn[fid].type].h == DB.H.LOW):
+					break
+				over = true
+			elif over and room.fits(q, RADIUS):
+				if room.dist[room.idx(Room.cell_of(q))] < now - 10:
+					return q
+				break
+	return Vector2.INF
+
+
+## Il mobile più vicino che può alzare da solo.
+func _liftable(z: Z) -> int:
+	var best := -1
+	var bd := 0.75
+	for id: int in room.furn:
+		var f: Dictionary = room.furn[id]
+		if not f.type in ["chair", "plant", "partition", "cabinet"]:
+			continue
+		var a := room.area_of(f)
+		var q := z.pos.clamp(a.position, a.end)
+		if q.distance_to(z.pos) < bd and not room.walled(z.pos, a.get_center()):
+			bd = q.distance_to(z.pos)
+			best = id
+	return best
 
 
 func _think(z: Z) -> Vector2:
@@ -192,6 +460,9 @@ func _think(z: Z) -> Vector2:
 		z.yaw = atan2(d.x, d.y)
 		return Vector2.ZERO
 	z.state = S.CHASE
+	var trap := _trap_near(z)
+	if trap != 0:
+		return (gear[trap] - z.pos).normalized() * z.speed
 	var c := Room.cell_of(z.pos)
 	if not room.inside(c):
 		return Vector2.ZERO
@@ -246,7 +517,7 @@ func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
 	if z.next_pause <= 0.0:
 		z.next_pause = rng.randf_range(2.0, 8.0)
 		if rng.randf() < 0.6:
-			z.pause = rng.randf_range(0.2, 0.9) * (0.4 if z.type == 1 else 1.0)
+			z.pause = rng.randf_range(0.2, 0.9) * (0.4 if DB.ZOMBIES[z.type].id == "junior" else 1.0)
 		else:
 			z.burst = rng.randf_range(0.4, 1.2)
 	if z.pause > 0.0:
@@ -300,12 +571,16 @@ func trip(z: Z, dir: Vector2) -> void:
 
 
 func _trip_on_bodies(z: Z) -> void:
-	if z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "boss"]:
+	if z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "ceo"]:
 		return
 	z.look = 0.3
 	if memo.get("id", "") == "wet" and rng.randf() < 0.05:
 		trip(z, Vector2(sin(z.yaw), cos(z.yaw)))
 		return
+	for w in slick:
+		if Vector2(w.x, w.y).distance_to(z.pos) < w.z and rng.randf() < 0.12 and DB.ZOMBIES[z.type].id != "cleaner":
+			trip(z, Vector2(sin(z.yaw), cos(z.yaw)))
+			return
 	for b in bodies:
 		if b.distance_squared_to(z.pos) < 0.2:
 			if rng.randf() < 0.14:
@@ -321,7 +596,7 @@ func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool
 	var old := [f.c, f.rot, f.toppled]
 	var moved := []
 	for z in list:
-		if z.entry < 0 and z.pos.distance_squared_to(z.pos.clamp(area.position, area.end)) < RADIUS * RADIUS:
+		if z.entry < 0 and not leaping(z) and z.pos.distance_squared_to(z.pos.clamp(area.position, area.end)) < RADIUS * RADIUS:
 			moved.append(z)
 	if moved.is_empty():
 		return true
@@ -391,7 +666,12 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 	var heavy: float = DB.ZOMBIES[z.type].get("kb", 1.0)
 	z.kb += dir * kb * heavy
 	z.stun = maxf(z.stun, stun * heavy)
+	if z.held != 0:
+		z.grip -= dmg
+		if z.grip <= 0.0 and z.hp > 0.0:
+			z.stun = maxf(z.stun, 1.2)
 	if z.hp <= 0.0:
+		stop_act(z)
 		list.erase(z)
 		bodies.append(z.pos)
 		if bodies.size() > 40:

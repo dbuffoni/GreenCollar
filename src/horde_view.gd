@@ -1,26 +1,10 @@
 class_name HordeView
-extends MultiMeshInstance3D
-## Disegna tutta l'orda con un MultiMesh. Riceve bersagli (dal server locale o dalla rete) e interpola.
+extends Node3D
+## Disegna tutta l'orda con un MultiMesh per corpo (HordeBody). Riceve bersagli (dal server locale o dalla rete) e interpola.
 
-const CAP := 320
-## clip -> [animazione, inizio, fine, loop, fotogrammi di sutura]. Con sutura la coda sfuma nell'inizio.
-## Gli attacchi durano 1 s di gioco e colpiscono al 45%, come decide il server. Se una "x/" manca, la variante non si usa.
-const CLIPS := {
-	"idle": ["idle", 0.0, -1.0, true, 0], "walk": ["walk", 0.0, -1.0, true, 0], "sprint": ["sprint", 0.0, -1.0, true, 0],
-	"attack": ["attack", 0.7, 2.7, true, 0], "stun": ["reaction", 0.0, 1.6, true, 0], "death": ["m/death", 0.0, -1.0, false, 0],
-	"walk_limp": ["x/walk_limp", 0.0, -1.0, true, 0], "walk_arms": ["x/walk_arms", 0.0, -1.0, true, 0],
-	"walk_lurch": ["x/walk_lurch", 0.0, -1.0, true, 0], "run_hunched": ["x/run_hunched", 0.0, -1.0, true, 0],
-	"crawl": ["x/crawl", 0.0, -1.0, true, 0],
-	"attack_swipe": ["x/attack_swipe", 0.6, 2.6, true, 8], "attack_bite": ["x/attack_bite", 1.2, 3.2, true, 10],
-	"bang_fists": ["x/bang_fists", 0.0, -1.0, true, 10], "bang_claw": ["x/bang_claw", 0.0, -1.0, true, 10],
-	"bang_shoulder": ["x/bang_shoulder", 0.0, -1.0, true, 10],
-	"slam_high": ["x/slam_high", 0.0, -1.0, true, 10], "ram": ["x/ram", 0.0, -1.0, true, 10], "shove": ["x/shove", 0.0, -1.0, true, 10],
-	"slam_low": ["x/slam_low", 0.0, -1.0, true, 10], "reach_over": ["x/reach_over", 0.0, -1.0, true, 10], "kick": ["x/kick", 2.1, 3.6, true, 10],
-	"trip": ["x/trip", 1.1, 3.4, false, 0], "trip_fall": ["x/trip_fall", 0.6, -1.0, false, 0],
-	"shocked": ["x/electrocuted", 0.0, -1.0, true, 8], "fallen": ["x/knockdown", 0.15, -1.0, false, 0],
-	"death_back": ["x/death_back", 0.7, -1.0, false, 0], "death_crumple": ["x/death_crumple", 0.2, -1.0, false, 0],
-	"death_spin": ["x/death_spin", 0.6, -1.0, false, 0],
-}
+const CAP := 200              # per corpo
+const AREA := AABB(Vector3(-10, -2, -10), Vector3(60, 8, 60))
+const SHIRTS: Array[Color] = [Color(1, 1, 1), Color(0.78, 0.86, 1.1), Color(1.12, 0.86, 0.76), Color(0.82, 1.04, 0.80), Color(0.72, 0.70, 0.74), Color(1.12, 1.06, 0.88)]      # gli impiegati sono tanti: abiti diversi
 const WALKS := ["walk", "walk_limp", "walk_arms", "walk_lurch"]
 const RUNS := ["sprint", "run_hunched"]
 const BITES := ["attack", "attack_swipe", "attack_bite"]
@@ -31,7 +15,20 @@ const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # contro sc
 const FURY := ["bang_fists", "bang_claw", "slam_high", "shove", "slam_low", "reach_over"]      # ci si butta anche con la testa
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
+const ACT_SOUND := {"junior": "leap", "janitor": "brute", "manager": "retch", "ceo2": "boss", "developer": "sabotage", "accountant": "snarl", "cleaner": "groan", "guard2": "dry"}
+
+class Body:
+	var clips := {}
+	var hand := PackedFloat32Array()
+	var view: MultiMeshInstance3D
+	var shadow: MultiMeshInstance3D
+	var buf := PackedFloat32Array()
+	var n := 0
+
 class V:
+	var body: Body
+	var acting := 0.0        # da quanto fa la sua azione speciale
+	var armed := false       # guardia che ha ancora la pistola
 	var type := 0
 	var pos: Vector2
 	var tpos: Vector2
@@ -58,46 +55,76 @@ class V:
 	var high := "attack"
 	var low := "attack"
 
-## Osso -> spessore del corpo davanti a quel punto, in metri.
-const REACH := {"Head": 0.13, "Chest": 0.15, "Spine2": 0.15, "LeftHandMiddle1": 0.09, "RightHandMiddle1": 0.09, "LeftForeArm": 0.06, "RightForeArm": 0.06,
-	"LeftShin": 0.08, "RightShin": 0.08, "LeftToeBase": 0.09, "RightToeBase": 0.09}
-
 var room: Room
 var items := {}
 var tris := []
 var corpses: Array[V] = []
-var _range := {}       # clip -> [primo fotogramma, durata s, loop]
-var _buf := PackedFloat32Array()
+var bodies := {}       # nome del corpo -> Body
+var _names := []
+var _guns: MultiMeshInstance3D
+var _gun_xf := Transform3D.IDENTITY
+var _gbuf := PackedFloat32Array()
 var time := 0.0
-var _shadow: MultiMeshInstance3D      # copia molto semplificata, solo per le ombre
 
 
 func _ready() -> void:
-	var scene: Node3D = load("res://assets/characters/infected.glb").instantiate()
-	add_child(scene)
-	var mi: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
-	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
-	ap.add_animation_library("m", load("res://assets/characters/marine_animations.tres"))
-	ap.add_animation_library("x", load("res://assets/characters/infected_extra.res"))
+	for t in DB.ZOMBIES.size():
+		var n: String = DB.ZOMBIES[t].body
+		if n != "" and not bodies.has(n):
+			var f := "res://assets/characters/staff/" + n
+			bodies[n] = _body(load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
+	_names = bodies.keys()
+	var gun: Mesh = _gun_mesh()
+	_guns = MultiMeshInstance3D.new()
+	_guns.multimesh = MultiMesh.new()
+	_guns.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_guns.multimesh.mesh = gun
+	_guns.multimesh.instance_count = 60
+	_guns.multimesh.visible_instance_count = 0
+	_guns.custom_aabb = AREA
+	add_child(_guns)
+
+
+func _body(b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
+	var o := Body.new()
+	o.clips = b.clips
+	o.hand = b.hand
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/horde.gdshader")
-	var src: BaseMaterial3D = mi.get_active_material(0)
-	mat.set_shader_parameter("albedo_tex", src.albedo_texture)
-	mat.set_shader_parameter("normal_tex", src.normal_texture)
-	mat.set_shader_parameter("bones", _bake(scene, sk, ap, mi.skin))
-	multimesh = _multi(_static_mesh(mi.mesh, 3600))
-	material_override = mat
-	custom_aabb = AABB(Vector3(-10, -2, -10), Vector3(60, 8, 60))
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shadow = MultiMeshInstance3D.new()
-	_shadow.multimesh = _multi(_static_mesh(mi.mesh, 1100))
-	_shadow.material_override = mat
-	_shadow.custom_aabb = custom_aabb
-	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(_shadow)
-	_buf.resize(CAP * 20)
-	scene.queue_free()
+	mat.set_shader_parameter("albedo_tex", albedo)
+	if normal:
+		mat.set_shader_parameter("normal_tex", normal)
+	mat.set_shader_parameter("bones", b.bones)
+	for sh in [false, true]:
+		var m := MultiMeshInstance3D.new()
+		m.multimesh = _multi(b.shadow if sh else b.mesh)
+		m.material_override = mat
+		m.custom_aabb = AREA
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		if sh:
+			o.shadow = m
+		else:
+			o.view = m
+	o.buf.resize(CAP * 20)
+	tris.append(b.mesh.surface_get_array_index_len(0) / 3)
+	return o
+
+
+## La pistola delle guardie: una mesh sola, disegnata nella mano di ognuna.
+func _gun_mesh() -> Mesh:
+	var n := RoomView.prop("pistol")
+	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	var m := mi.mesh
+	var x := Transform3D.IDENTITY
+	var q: Node = mi
+	while q is Node3D:
+		x = (q as Node3D).transform * x
+		q = q.get_parent()
+	_gun_xf = x
+	m = HordeBaker.light(m, 1400)
+	n.free()
+	return m
 
 
 func _multi(m: Mesh) -> MultiMesh:
@@ -109,107 +136,6 @@ func _multi(m: Mesh) -> MultiMesh:
 	mm.instance_count = CAP
 	mm.visible_instance_count = 0
 	return mm
-
-
-## Mesh senza scheletro (ossa e pesi in CUSTOM0/1), ridotta al primo livello sotto max_tris.
-func _static_mesh(m: Mesh, max_tris: int) -> ArrayMesh:
-	var a := m.surface_get_arrays(0)
-	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
-	im.generate_lods(60.0, 0.0, [])
-	var pick: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	for l in im.get_surface_lod_count(0):
-		if pick.size() / 3 > max_tris:
-			pick = im.get_surface_lod_indices(0, l)
-	a[Mesh.ARRAY_INDEX] = pick
-	tris.append(pick.size() / 3)
-	var n: int = a[Mesh.ARRAY_VERTEX].size()
-	var per: int = a[Mesh.ARRAY_BONES].size() / n
-	var b := PackedFloat32Array()
-	var w := PackedFloat32Array()
-	b.resize(n * 4)
-	w.resize(n * 4)
-	for i in n:
-		for k in 4:
-			b[i * 4 + k] = a[Mesh.ARRAY_BONES][i * per + k]
-			w[i * 4 + k] = a[Mesh.ARRAY_WEIGHTS][i * per + k]
-	a[Mesh.ARRAY_BONES] = null
-	a[Mesh.ARRAY_WEIGHTS] = null
-	a[Mesh.ARRAY_CUSTOM0] = b
-	a[Mesh.ARRAY_CUSTOM1] = w
-	var out := ArrayMesh.new()
-	var f := Mesh.ARRAY_CUSTOM_RGBA_FLOAT
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (f << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (f << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	return out
-
-
-func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> ImageTexture:
-	var rel := root.global_transform.affine_inverse() * sk.global_transform
-	var bn := skin.get_bind_count()
-	var bone_of := PackedInt32Array()
-	for i in bn:
-		var b := skin.get_bind_bone(i)
-		bone_of.append(b if b >= 0 else sk.find_bone(skin.get_bind_name(i)))
-	var data := PackedFloat32Array()
-	var row := 0
-	for c in CLIPS:
-		var d: Array = CLIPS[c]
-		if not ap.has_animation(d[0]):
-			continue
-		var an := ap.get_animation(d[0])
-		var end: float = d[2] if d[2] > 0.0 else an.length
-		var frames := int(round((end - d[1]) * 30.0))
-		_range[c] = [row, frames / 30.0, d[3], an.get_meta("speed", 0.0)]
-		var first := row * bn * 12
-		ap.play(d[0])
-		var hips := sk.find_bone("Hips")
-		var far := 0.0                             # quanto si sporge in avanti, tutto il corpo e solo sotto il metro scarso
-		var far_low := 0.0
-		for f in frames + 2:                       # due righe in più: interpolazione e chiusura del loop
-			var ff := f % frames if d[3] else mini(f, frames - 1)
-			ap.seek(minf(d[1] + ff / 30.0, an.length - 0.01), true)
-			if c in FURY:
-				_rage(sk, float(ff) / frames * maxf(1.0, round(frames / 30.0 / 1.15)), c in LOWS)
-			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
-			var hp0 := rel * sk.get_bone_global_pose(hips).origin
-			var fix := Transform3D.IDENTITY       # attacco e stordimento restano sul posto: la posizione la decide il server
-			if c in ["stun", "shocked"] or c.begins_with("attack") or c in SMASH:
-				fix.origin = Vector3(-hp0.x, 0, -hp0.z)
-			if c in SMASH:
-				for b: String in REACH:
-					var bi := sk.find_bone(b)
-					if bi >= 0:
-						var o := (fix * rel * sk.get_bone_global_pose(bi)).origin
-						far = maxf(far, o.z + REACH[b])
-						if o.y < 0.85:
-							far_low = maxf(far_low, o.z + REACH[b])
-			for i in bn:
-				var x := fix * rel * sk.get_bone_global_pose(bone_of[i]) * skin.get_bind_pose(i)
-				for r in 3:
-					var q := [x.basis.x[r], x.basis.y[r], x.basis.z[r], x.origin[r]]
-					if mix > 0.0:
-						for j in 4:
-							q[j] = lerpf(q[j], data[first + (i * 3 + r) * 4 + j], mix)
-					data.append_array(q)
-			row += 1
-		_range[c].append_array([far, far_low])
-	return ImageTexture.create_from_image(Image.create_from_data(bn * 3, row, false, Image.FORMAT_RGBAF, data.to_byte_array()))
-
-
-## Rabbia: busto e testa caricano indietro e si scagliano sull'ostacolo insieme alle mani. beat: colpi trascorsi, frazione compresa.
-func _rage(sk: Skeleton3D, beat: float, low: bool) -> void:
-	var u := fposmod(beat, 1.0)
-	var k := -0.75 * smoothstep(0.0, 0.5, u) if u < 0.5 else (lerpf(-0.75, 1.0, smoothstep(0.5, 0.66, u)) if u < 0.66 else 1.0 - smoothstep(0.66, 1.0, u))
-	var shake := sin(beat * TAU * 3.0) * 0.10                            # la testa si agita fra un colpo e l'altro
-	for b: Array in [["Spine1", 0.10], ["Spine2", 0.12], ["Chest", 0.10], ["Neck1", 0.20], ["Head", 0.24]]:
-		var i := sk.find_bone(b[0])
-		if i < 0:
-			continue
-		var pb := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.get_rotation_quaternion()
-		var add := Quaternion(Vector3.RIGHT, k * b[1] * (1.25 if low else 1.0))
-		if b[0] in ["Neck1", "Head"]:
-			add = Quaternion(Vector3.UP, shake * (1.0 - maxf(k, 0.0))) * add
-		sk.set_bone_pose_rotation(i, pb.inverse() * add * pb * sk.get_bone_pose_rotation(i))
 
 
 func clear() -> void:
@@ -229,8 +155,14 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.rate = 0.75 + 0.55 * fmod(id * 0.5698, 1.0)
 		v.size = 0.93 + 0.13 * fmod(id * 0.3247, 1.0)
 		var g := 0.8 + 0.25 * fmod(id * 0.618, 1.0)
-		v.tint = DB.ZOMBIES[type].tint * Color(g, g * (0.94 + 0.1 * fmod(id * 0.41, 1.0)), g)
-		v.move = "crawl" if DB.ZOMBIES[type].id == "crawler" and _range.has("crawl") else _pick(RUNS if DB.ZOMBIES[type].clip == "sprint" else WALKS, id)
+		var z: Dictionary = DB.ZOMBIES[type]
+		v.body = bodies[z.body if z.body != "" else _names[(id * 7 + id / 10) % _names.size()]]      # striscia chiunque
+		v.tint = Color(g, g * (0.94 + 0.1 * fmod(id * 0.41, 1.0)), g)
+		if type == 0:
+			v.tint *= SHIRTS[(id * 5 + id / 6) % SHIRTS.size()]
+			v.size = 0.90 + 0.17 * fmod(id * 0.3247, 1.0)
+		v.armed = z.id == "guard"
+		v.move = "crawl" if z.id == "crawler" else ("walk_own" if v.body.clips.has("walk_own") else _pick(RUNS if z.clip == "sprint" else WALKS, id))
 		v.bite = _pick(BITES, id / 3)
 		v.bang = _pick(BANGS, id / 5)
 		v.high = _pick(HIGHS, id / 2)
@@ -240,6 +172,13 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 	v.tyaw = yaw
 	if state == Horde.S.ATTACK and v.state != state:
 		Sfx.at2("attack", pos, 0.0, 1.0 / DB.ZOMBIES[type].scale)
+	if state != v.state:
+		v.acting = 0.0
+		if state in [Horde.S.ACT, Horde.S.ACT2]:
+			v.t = 0.0
+			var snd: String = ACT_SOUND.get(DB.ZOMBIES[type].id + ("2" if state == Horde.S.ACT2 else ""), "")
+			if snd != "":
+				Sfx.at2(snd, pos)
 	v.state = state
 	v.seen = time
 
@@ -250,10 +189,9 @@ func _swap(v: V, from: Array, own: String) -> String:
 	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
 
 
-## Una variante fra quelle disponibili, sempre la stessa per lo stesso zombie.
+## Una variante, sempre la stessa per lo stesso zombie.
 func _pick(from: Array, k: int) -> String:
-	var have := from.filter(func(c: String) -> bool: return _range.has(c))
-	return have[(k * 7 + k / 4) % have.size()]
+	return from[(k * 7 + k / 4) % from.size()]
 
 
 func apply_snapshot(b: PackedByteArray) -> void:
@@ -284,7 +222,7 @@ func flash_at(p: Vector2) -> void:
 
 
 func _frame(v: V) -> float:
-	var r: Array = _range[v.clip]
+	var r: Array = v.body.clips[v.clip]
 	return r[0] + (fmod(v.t, r[1]) if r[2] else minf(v.t, r[1] - 0.04)) * 30.0
 
 
@@ -303,7 +241,9 @@ func _set_clip(v: V, c: String) -> void:
 
 func _process(dt: float) -> void:
 	time += dt
-	var n := 0
+	for b: Body in bodies.values():
+		b.n = 0
+	_gbuf.clear()
 	var k := 1.0 - exp(-dt * 14.0)
 	for id in items.keys():
 		var v: V = items[id]
@@ -315,35 +255,47 @@ func _process(dt: float) -> void:
 		v.yaw = lerp_angle(v.yaw, v.tyaw, k)
 		var d: Dictionary = DB.ZOMBIES[v.type]
 		var sp := 1.0
+		var lift := 0.0
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
 			Horde.S.BREAK: _set_clip(v, _swap(v, HIGHS, v.high)); sp = 1.75 * v.rate
 			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low)); sp = 1.75 * v.rate
-			Horde.S.TRIP: _set_clip(v, "trip" if _range.has("trip") else "stun"); sp = 2.2
-			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall" if _range.has("trip_fall") else "stun"); sp = 1.4
+			Horde.S.TRIP: _set_clip(v, "trip"); sp = 2.2
+			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall"); sp = 1.4
 			Horde.S.BANG:                          # alterna colpi e attese, ognuno coi suoi tempi
 				var busy := sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
 				_set_clip(v, _swap(v, HIGHS, v.bang) if busy else "idle")
 				sp = 1.75 * v.rate
+			Horde.S.ACT, Horde.S.ACT2:
+				var own := "act" if v.state == Horde.S.ACT else "act2"
+				if v.body.clips.has(own) and d.has("act"):
+					_set_clip(v, own)
+					sp = 1.0 if v.body.clips[own][2] else v.body.clips[own][1] / (d.act[0] if own == "act" else 1.75)
+				if v.acting == 0.0:
+					v.t = 0.0
+				v.acting += dt
+				if d.id == "junior":
+					lift = sin(clampf((v.acting / d.act[0] - 0.12) / 0.76, 0.0, 1.0) * PI) * 0.25          # il resto dello stacco è già nell'animazione
+				if d.id == "guard" and own == "act2" and v.acting > 1.3:
+					v.armed = false
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
-			Horde.S.SHOCKED: _set_clip(v, "shocked" if _range.has("shocked") else "stun"); sp = 1.2 * v.rate
-			Horde.S.FALLEN: _set_clip(v, "fallen" if _range.has("fallen") else "stun"); sp = 1.7 + 0.5 * v.rate
+			Horde.S.SHOCKED: _set_clip(v, "shocked"); sp = 1.2 * v.rate
+			Horde.S.FALLEN: _set_clip(v, "fallen"); sp = 1.7 + 0.5 * v.rate
 			_:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
 					var c := v.move
 					_set_clip(v, c)
-					var cs: float = _range[c][3] if _range[c][3] > 0.0 else d.clip_speed
+					var cs: float = v.body.clips[c][3] if v.body.clips[c][3] > 0.0 else d.clip_speed
 					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
 		v.t += dt * sp
 		var lean := 0.0
-		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and _range[v.clip].size() > 5:
-			lean = clampf(_range[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - Horde.RADIUS - 0.03, 0.0, 0.65)
+		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and v.body.clips[v.clip].size() > 5:
+			lean = clampf(v.body.clips[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - Horde.RADIUS - 0.03, 0.0, 0.65)
 		v.back = lerpf(v.back, lean, 1.0 - exp(-dt * 8.0))
-		if n < CAP:
-			_write(n, v, d.scale * v.size)
-			n += 1
+		v.y = lift
+		_write(v, d.scale * v.size)
 		v.blend = maxf(0.0, v.blend - dt * 6.0)
 		v.flash = maxf(0.0, v.flash - dt * 5.0)
 	for i in range(corpses.size() - 1, -1, -1):
@@ -356,18 +308,57 @@ func _process(dt: float) -> void:
 		v.blend = maxf(0.0, v.blend - dt * 6.0)
 		if v.dead > 11.0:
 			corpses.remove_at(i)
-		elif n < CAP:
-			_write(n, v, DB.ZOMBIES[v.type].scale * v.size)
-			n += 1
-	if n > 0:
-		multimesh.buffer = _buf
-		_shadow.multimesh.buffer = _buf
-	multimesh.visible_instance_count = n
-	_shadow.multimesh.visible_instance_count = n
+		else:
+			_write(v, DB.ZOMBIES[v.type].scale * v.size)
+	for b: Body in bodies.values():
+		if b.n > 0:
+			b.view.multimesh.buffer = b.buf
+			b.shadow.multimesh.buffer = b.buf
+		b.view.multimesh.visible_instance_count = b.n
+		b.shadow.multimesh.visible_instance_count = b.n
+	var g := mini(_gbuf.size() / 12, _guns.multimesh.instance_count)
+	if g > 0:
+		_gbuf.resize(_guns.multimesh.instance_count * 12)
+		_guns.multimesh.buffer = _gbuf
+	_guns.multimesh.visible_instance_count = g
 
 
-func _write(i: int, v: V, s: float) -> void:
-	var o := i * 20
+## Mano destra nel mondo, com'è in questo momento.
+func hand(v: V) -> Transform3D:
+	var o := int(_frame(v)) * 12
+	var h := v.body.hand
+	var m := Transform3D(Vector3(h[o], h[o + 4], h[o + 8]), Vector3(h[o + 1], h[o + 5], h[o + 9]), Vector3(h[o + 2], h[o + 6], h[o + 10]), Vector3(h[o + 3], h[o + 7], h[o + 11]))
+	var s: float = DB.ZOMBIES[v.type].scale * v.size
+	return Transform3D(Basis(Vector3.UP, v.yaw).scaled(Vector3.ONE * s), Vector3(v.pos.x, v.y, v.pos.y)) * m
+
+
+## Dove punta la pistola rispetto al corpo (radianti), e la volata.
+func arm_yaw(id: int) -> float:
+	var v: V = items.get(id)
+	if v == null:
+		return 0.0
+	var d := -hand(v).basis.z.normalized()           # -Z del socket: la canna
+	return angle_difference(v.yaw, atan2(d.x, d.z)) if Vector2(d.x, d.z).length() > 0.25 else 0.0
+
+
+func muzzle(id: int) -> Vector3:
+	var v: V = items.get(id)
+	if v == null:
+		return Vector3.INF
+	var h := hand(v)
+	return h.origin - h.basis.z.normalized() * 0.2 + h.basis.y.normalized() * 0.07
+
+
+func _write(v: V, s: float) -> void:
+	if v.body.n >= CAP:
+		return
+	var o := v.body.n * 20
+	v.body.n += 1
+	if v.armed:
+		var x := hand(v) * _gun_xf
+		for r in 3:
+			_gbuf.append_array([x.basis.x[r], x.basis.y[r], x.basis.z[r], x.origin[r]])
+	var _buf := v.body.buf
 	var c := cos(v.yaw) * s
 	var z := sin(v.yaw) * s
 	_buf[o] = c; _buf[o + 1] = 0.0; _buf[o + 2] = z; _buf[o + 3] = v.pos.x - sin(v.yaw) * v.back

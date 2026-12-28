@@ -1,8 +1,8 @@
 # Office Scary Nights
 
 Rogue-lite cooperativo (1-4 giocatori) in un grattacielo di uffici: si spostano i mobili per creare kill zone e si resiste
-alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Direttore da battere ai piani 5 e 10.
-Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **suoni in arrivo**: il codice c'è (`sfx.gd`), i file si generano con AssetPipeline e vanno in `assets/sfx/`.
+alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Amministratore da battere ai piani 5 e 10.
+Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengono da AssetPipeline (`work/sfx/osn_armi`, `osn_zombi`, `osn_mondo`, `osn_staff`): dopo `--only package` si copia `packages/sfx/<gruppo>/godot/<gruppo>` in `assets/sfx/`.
 
     source ~/Dev/AssetPipeline/env.sh
     $GODOT --path .                      # menu: da solo, ospita, entra (porta UDP 27800)
@@ -31,7 +31,8 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **suoni in arrivo**: 
 - `room.gd` stanza come dati puri (griglia 0,5 m, generazione da seme, percorsi); `horde.gd` simulazione sul server.
 - `world.gd` partita e rete: chi ospita decide zombie, mobili, trappole e danni.
 - `perks.gd` le 24 carte premio; `save.gd` primati e titolo (solo estetici), in `user://`.
-- `horde_view.gd` + `horde.gdshader` orda in un solo MultiMesh, con animazioni cotte in una texture.
+- `horde_view.gd` + `horde.gdshader` orda: un MultiMesh per corpo, con animazioni cotte in una texture (`horde_body.gd`).
+- `staff.gd` effetti delle azioni speciali: pozze, mobili lanciati, presa, licenziamento, spari della guardia.
 - `grip_modifier.gd` mani sulla presa del mobile (e schiena piegata se serve); `fx.gd` + `debris.gd` effetti e rottami.
 - `stance_modifier.gd` impugnatura di ogni arma (`STANCES`); `shift.gd` circolari, obiettivi e serie; `sfx.gd` suoni.
 - `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
@@ -41,6 +42,24 @@ Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/mak
 Le animazioni nuove nascono in `AssetPipeline/work/osn_infected` e `osn_marine` (Kimodo): si sceglie il campione in
 `animations/selection.json` e si importa con `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` ne fa il
 foglio di controllo. I due pacchetti approvati non vengono toccati.
+
+### Zombie (`assets/characters/staff/<corpo>.res`)
+Nascono dalle foto `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manager --to lods`, poi `tools/anims/bake_staff.sh z03_manager`
+porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/osn_staff`, i tagli in `HordeBaker.OWN`, il carattere in
+`DB.ZOMBIES`, la logica in `Horde._special`. Prova: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
+
+| zombie | azione che fa solo lui |
+|---|---|
+| Impiegato | nessuna: è lo zombie comune |
+| Junior developer | corre e salta scrivanie e barricate basse |
+| Addetto pulizie | solleva un mobile e lo lancia |
+| Manager | vomita acido, ed esplode quando muore |
+| Direttrice | richiama e aizza chi le sta vicino |
+| Amministratore (piani 5 e 10) | licenzia un giocatore: tutta l'orda va su di lui |
+| Guardia | spara a caso con la pistola, colpendo anche gli altri zombie |
+| Developer | disattiva le trappole |
+| Contabile | afferra e trattiene finché non le si spara |
+| Addetta pulizie | bagna il pavimento: si scivola, ma conduce la corrente |
 
 ## Regole di gioco decise
 Si parte col revolver (munizioni infinite); si porta una sola altra arma, che si scambia con E e si butta quando è scarica.

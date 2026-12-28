@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Tutti i test senza grafica, in parallelo. Uso: tests/run.sh
+cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
+D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
+for s in rooms logic perf; do
+  timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
+done
+rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
+cat "$D"/* | grep -v '^Godot Engine\|^$'
+if grep -q 'SCRIPT ERROR\|Parse Error' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi
+[ $rc = 0 ] && echo 'TUTTI I TEST OK' || echo 'TEST FALLITI'; exit $rc

@@ -1,0 +1,4 @@
+.godot/
+.claude/settings.local.json
+build/
+*.blend1

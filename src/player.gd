@@ -1,0 +1,417 @@
+class_name Player
+extends Node3D
+## Giocatore. Quello locale legge comandi (o bot) e decide il proprio movimento; gli altri sono interpolati.
+
+const Props := preload("res://assets/characters/props.gd")
+const SPEED := 3.3
+const SPRINT := 4.8
+const R := 0.24
+const COLORS: Array[Color] = [Color(1, 1, 1), Color(0.65, 0.8, 1.25), Color(1.3, 0.75, 0.65), Color(1.2, 1.15, 0.6)]
+
+var world: World
+var peer := 1
+var local := false
+var bot: Bot
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var aim_yaw := 0.0
+var body_yaw := 0.0
+var hp := 100.0
+var down := false
+var revive := 0.0
+var weapon := 0
+var ammo := {}            # indice arma -> [caricatore, riserva]
+var cooldown := 0.0
+var reloading := 0.0
+var trap_sel := 0
+var stock: Array[int] = []
+var grab := -1
+var using := false
+var sprinting := false
+var hover := -1
+var stats := {"shots": 0, "moves": 0}
+var _next_push := 0.0
+var _alt := false
+var _slide := Vector2.ZERO
+var _slide_t := 0.0
+var _tpos := Vector2.ZERO
+var _y := 0.0
+var _tree: AnimationTree
+var _aim: AimModifier
+var _model: Node3D
+var _gun: Node3D
+var _gun_id := -1
+var _upper := 1.0
+var _send := 0.0
+var _anim := ""
+var ghost: MeshInstance3D
+
+
+func _ready() -> void:
+	refill()
+	_model = load("res://assets/characters/marine.glb").instantiate()
+	add_child(_model)
+	var ap: AnimationPlayer = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	for l in ap.get_animation_library_list():
+		ap.remove_animation_library(l)
+	var lib: AnimationLibrary = load("res://assets/characters/marine_animations.tres").duplicate()
+	lib.add_animation("aim", _freeze(lib.get_animation("pistol_shoot"), 1.6))
+	ap.add_animation_library("", lib)
+	_build_tree(ap)
+	var sk: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
+	_aim = AimModifier.new()
+	_aim.socket = _model.find_child("socket_hand_r", true, false)
+	sk.add_child(_aim)
+	var idx := maxi(0, world.players.size() - 1) % COLORS.size()
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		var m: StandardMaterial3D = mi.get_active_material(0).duplicate()
+		m.albedo_color = COLORS[idx]
+		mi.material_override = m
+	var ring := MeshInstance3D.new()           # visibile anche attraverso la calca
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.40
+	tm.outer_radius = 0.46
+	tm.ring_segments = 4
+	ring.mesh = tm
+	ring.scale.y = 0.1
+	ring.position.y = 0.03
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.no_depth_test = true
+	var rc: Color = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)][idx]
+	rm.albedo_color = Color(rc, 0.75)
+	ring.material_override = rm
+	add_child(ring)
+	var torch := SpotLight3D.new()
+	torch.position = Vector3(0, 1.5, 0.35)
+	torch.rotation = Vector3(-0.16, PI, 0)
+	torch.spot_range = 13.0
+	torch.spot_angle = 30.0
+	torch.light_energy = 5.0
+	torch.light_color = Color(1.0, 0.95, 0.85)
+	torch.shadow_enabled = true
+	torch.name = "Torch"
+	add_child(torch)
+	if local:
+		ghost = MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1, 0.04, 1)
+		ghost.mesh = bm
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghost.material_override = gm
+		ghost.top_level = true
+		add_child(ghost)
+
+
+func refill() -> void:
+	for i in DB.WEAPONS.size():
+		ammo[i] = [DB.WEAPONS[i].mag, DB.WEAPONS[i].reserve]
+	stock.clear()
+	for t in DB.TRAPS:
+		stock.append(t.stock)
+
+
+static func _freeze(src: Animation, t: float) -> Animation:
+	var a := Animation.new()
+	a.length = 1.0
+	a.loop_mode = Animation.LOOP_LINEAR
+	for i in src.get_track_count():
+		var ty := src.track_get_type(i)
+		if ty != Animation.TYPE_ROTATION_3D:
+			continue
+		var k := a.add_track(ty)
+		a.track_set_path(k, src.track_get_path(i))
+		a.rotation_track_insert_key(k, 0.0, src.rotation_track_interpolate(i, t))
+	return a
+
+
+func _build_tree(ap: AnimationPlayer) -> void:
+	var bt := AnimationNodeBlendTree.new()
+	var loco := AnimationNodeTransition.new()
+	var names := ["pistol_idle", "walk", "run"]
+	loco.input_count = names.size()
+	loco.xfade_time = 0.18
+	bt.add_node("loco", loco)
+	for i in names.size():
+		loco.set_input_name(i, names[i])
+		var an := AnimationNodeAnimation.new()
+		an.animation = names[i]
+		bt.add_node(names[i], an)
+		bt.connect_node("loco", i, names[i])
+	bt.add_node("ts", AnimationNodeTimeScale.new())
+	bt.connect_node("ts", 0, "loco")
+	var aim := AnimationNodeAnimation.new()
+	aim.animation = "aim"
+	bt.add_node("aim", aim)
+	var up := AnimationNodeBlend2.new()
+	up.filter_enabled = true
+	var src := ap.get_animation("aim")
+	for i in src.get_track_count():
+		var p := src.track_get_path(i)
+		var b := String(p.get_concatenated_subnames())
+		if not (b in ["Hips", "Root"] or b.ends_with("Leg") or b.ends_with("Shin") or b.contains("Foot") or b.contains("Toe")):
+			up.set_filter_path(p, true)
+	bt.add_node("up", up)
+	bt.connect_node("up", 0, "ts")
+	bt.connect_node("up", 1, "aim")
+	var full := AnimationNodeTransition.new()
+	full.input_count = 2
+	full.set_input_name(0, "alive")
+	full.set_input_name(1, "down")
+	full.xfade_time = 0.25
+	bt.add_node("full", full)
+	var death := AnimationNodeAnimation.new()
+	death.animation = "death"
+	bt.add_node("death", death)
+	bt.add_node("dts", AnimationNodeTimeScale.new())
+	bt.connect_node("dts", 0, "death")
+	bt.connect_node("full", 0, "up")
+	bt.connect_node("full", 1, "dts")
+	bt.connect_node("output", 0, "full")
+	_tree = AnimationTree.new()
+	_tree.tree_root = bt
+	_model.add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(ap)
+	_tree.active = true
+	_tree.set("parameters/dts/scale", 1.8)
+
+
+func teleport(p: Vector2) -> void:
+	pos = p
+	_tpos = p
+	grab = -1
+	_slide_t = 0.0
+
+
+func muzzle() -> Vector3:
+	var a := Vector3(sin(aim_yaw), 0, cos(aim_yaw))
+	return global_position + Vector3(0, 1.38, 0) + a * (0.55 + DB.WEAPONS[weapon].muzzle)
+
+
+# ---------- giocatore locale ----------
+func _human() -> Dictionary:
+	var basis2 := world.cam_axes()
+	var mv := Input.get_vector("left", "right", "up", "down")
+	var c := {"move": (basis2[0] * mv.x + basis2[1] * mv.y).limit_length(1.0), "fire": Input.is_action_pressed("fire"),
+		"fire_just": Input.is_action_just_pressed("fire"), "sprint": Input.is_action_pressed("sprint"),
+		"use": Input.is_action_pressed("use"), "use_just": Input.is_action_just_pressed("use"),
+		"rotate": Input.is_action_just_pressed("rotate"), "topple": Input.is_action_just_pressed("topple"),
+		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_pressed("trap"), "aim": aim_yaw}
+	var st := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	if st.length() > 0.35:
+		var d: Vector2 = basis2[0] * st.x + basis2[1] * st.y
+		c.aim = atan2(d.x, d.y)
+	elif world.mouse_active:
+		var d := world.mouse_ground(1.38) - pos
+		if d.length() > 0.2:
+			c.aim = atan2(d.x, d.y)
+	for i in DB.WEAPONS.size():
+		if Input.is_action_just_pressed("weapon%d" % (i + 1)):
+			c["weapon"] = i
+	if Input.is_action_just_pressed("next_weapon"):
+		c["weapon"] = (weapon + 1) % DB.WEAPONS.size()
+	if Input.is_action_just_pressed("next_trap"):
+		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
+	return c
+
+
+func _local(dt: float) -> void:
+	cooldown -= dt
+	var c: Dictionary = bot.think(dt) if bot else _human()
+	if down or world.phase >= World.P.CLEAR:
+		grab = -1
+		vel = Vector2.ZERO
+		using = false
+		ghost.visible = false
+		return
+	aim_yaw = c.aim
+	using = c.use
+	if c.has("weapon") and c.weapon != weapon:
+		weapon = c.weapon
+		reloading = 0.0
+	if reloading > 0.0:
+		reloading -= dt
+		if reloading <= 0.0:
+			var a: Array = ammo[weapon]
+			var need: int = DB.WEAPONS[weapon].mag - a[0]
+			if a[1] >= 0:
+				need = mini(need, a[1])
+				a[1] -= need
+			a[0] += need
+	hover = world.furn_near(pos, aim_yaw) if grab < 0 else grab
+	if grab >= 0 and not world.room.furn.has(grab):
+		grab = -1
+	if c.use_just and world.downed_near(self) == null:
+		grab = -1 if grab >= 0 else hover
+	if grab >= 0:
+		_push(c.move)
+		if c.rotate:
+			world.rpc_id(1, "sv_rotate", grab)
+		if c.topple:
+			world.rpc_id(1, "sv_topple", grab)
+	elif c.topple and hover >= 0:
+		world.rpc_id(1, "sv_topple", hover)
+	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
+	if grab < 0:
+		var sp := SPRINT if sprinting else SPEED
+		if world.room.kind_at(pos) == Room.LOW:
+			sp *= 0.45
+		vel = c.move * sp
+		_walk(vel * dt)
+	else:
+		vel = Vector2.ZERO
+	_shoot(c)
+	_trap(c)
+
+
+func _walk(step: Vector2) -> void:
+	var r := world.room
+	if r.kind_at(pos) == Room.HIGH:
+		pos = r.nearest_free(pos)
+	for ax in 2:
+		var s := Vector2(step.x, 0) if ax == 0 else Vector2(0, step.y)
+		var l := s.length()
+		if l < 0.00001:
+			continue
+		var ahead := pos + s + s / l * R
+		var side := Vector2(s.y, s.x) / l * R * 0.8
+		if r.kind_at(ahead + side) != Room.HIGH and r.kind_at(ahead - side) != Room.HIGH:
+			pos += s
+
+
+## Spinta: passi di una cella chiesti al server. In diagonale alterna i due assi, così segue lo schermo.
+func _push(mv: Vector2) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if mv.length() < 0.4 or now < _next_push:
+		return
+	var a := Vector2i(int(signf(mv.x)), 0)
+	var b := Vector2i(0, int(signf(mv.y)))
+	var opts: Array[Vector2i] = []
+	if absf(mv.x) > 0.35: opts.append(a)
+	if absf(mv.y) > 0.35: opts.append(b)
+	if opts.size() == 2 and _alt:
+		opts.reverse()
+	_alt = not _alt
+	_next_push = now + 0.06
+	world.rpc_id(1, "sv_push", grab, opts)
+
+
+## Il server ha accettato: chi spinge scorre insieme al mobile.
+func slide(d: Vector2, dur: float) -> void:
+	_slide = d / dur
+	_slide_t = dur
+	stats.moves += 1
+
+
+func _shoot(c: Dictionary) -> void:
+	var w: Dictionary = DB.WEAPONS[weapon]
+	var a: Array = ammo[weapon]
+	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < w.mag and a[1] != 0:
+		reloading = w.reload
+	if grab >= 0 or sprinting or reloading > 0.0 or cooldown > 0.0 or a[0] <= 0:
+		return
+	if not (c.fire if w.auto else c.fire_just):
+		return
+	a[0] -= 1
+	cooldown = w.rate
+	stats.shots += 1
+	var dirs := PackedVector2Array()
+	for i in w.pellets:
+		var y: float = aim_yaw + deg_to_rad(randf_range(-w.spread, w.spread))
+		dirs.append(Vector2(sin(y), cos(y)))
+	world.fx.flash(muzzle())
+	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
+
+
+func trap_cell() -> Vector2i:
+	var p := pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * 1.1
+	var s: Vector2i = DB.TRAPS[trap_sel].size
+	return Room.cell_of(p - Vector2(s - Vector2i.ONE) * Room.CELL * 0.5)
+
+
+func _trap(c: Dictionary) -> void:
+	var cell := trap_cell()
+	var s: Vector2i = DB.TRAPS[trap_sel].size
+	var good := world.trap_ok(trap_sel, cell) and stock[trap_sel] > 0
+	ghost.visible = grab < 0 and stock[trap_sel] > 0 and world.phase == World.P.PREP
+	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
+	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.25) if good else Color(1, 0.2, 0.1, 0.25)
+	if c.trap and good and grab < 0:
+		stock[trap_sel] -= 1
+		world.rpc_id(1, "sv_trap", trap_sel, cell)
+
+
+# ---------- comune ----------
+func net_state(p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
+	_tpos = p
+	aim_yaw = yaw
+	weapon = wpn
+	grab = g
+	using = u
+	sprinting = spr
+
+
+func _process(dt: float) -> void:
+	if world.room == null:
+		return
+	if local:
+		_local(dt)
+		if _slide_t > 0.0:
+			var k := minf(dt, _slide_t)
+			pos += _slide * k
+			_slide_t -= dt
+			vel = _slide
+		_send -= dt
+		if _send <= 0.0:
+			_send = 0.05
+			world.rpc("cl_state", pos, aim_yaw, weapon, grab, using, sprinting)
+	else:
+		var old := pos
+		pos = pos.lerp(_tpos, 1.0 - exp(-dt * 16.0))
+		vel = vel.lerp((pos - old) / maxf(dt, 0.001), 0.3)
+	_animate(dt)
+
+
+func _animate(dt: float) -> void:
+	_y = lerpf(_y, world.room.height_at(pos), 1.0 - exp(-dt * 12.0))
+	position = Vector3(pos.x, _y, pos.y)
+	var sp := vel.length()
+	var ty := aim_yaw
+	var back := 1.0
+	if sp > 0.3:
+		ty = atan2(vel.x, vel.y)
+		if not sprinting and absf(angle_difference(ty, aim_yaw)) > PI * 0.55:    # indietreggia: gambe al contrario
+			ty += PI
+			back = -1.0
+	if not down:
+		body_yaw = lerp_angle(body_yaw, ty, 1.0 - exp(-dt * 12.0))
+	_model.rotation.y = body_yaw
+	($Torch as Node3D).rotation.y = PI + aim_yaw
+	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
+	var a := "pistol_idle" if sp < 0.3 else ("walk" if sp < 2.0 else "run")
+	if a != _anim:
+		_anim = a
+		_tree.set("parameters/loco/transition_request", a)
+	_tree.set("parameters/ts/scale", 1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))
+	_upper = move_toward(_upper, 0.0 if sprinting or down or reloading > 0.0 else 1.0, dt * 6.0)
+	_tree.set("parameters/up/blend_amount", _upper)
+	_aim.weight = _upper
+	_aim.yaw = aim_yaw - body_yaw
+	var want := "down" if down else "alive"
+	if _tree.get("parameters/full/current_state") != want:
+		_tree.set("parameters/full/transition_request", want)
+	if _gun and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
+		var hand := (_gun.get_parent() as Node3D).global_basis.orthonormalized()
+		var level := Basis(Vector3.UP, aim_yaw + PI)
+		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
+	if _gun_id != weapon:
+		_gun_id = weapon
+		if _gun:
+			_gun.queue_free()
+		_gun = RoomView.prop(DB.WEAPONS[weapon].id)
+		Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})

@@ -1,0 +1,125 @@
+class_name Bot
+extends RefCounted
+## Giocatore automatico per test di rete, bilanciamento e regressioni. Usa solo i comandi di un giocatore vero.
+var p: Player
+var leave_at := 60.0         # quando va all'uscita
+var _t := 0.0
+var _plan_t := 0.0
+var _next := PackedInt32Array()
+var _goal := Vector2.ZERO
+var _click := 0.0
+var _did := 0
+
+
+func _init(pl: Player) -> void:
+	p = pl
+
+
+func _route(to: Vector2) -> void:
+	_goal = to
+	var r := p.world.room
+	var d := r.dist
+	var n := r.next
+	r.compute_flow([Room.cell_of(to)])
+	_next = r.next
+	r.dist = d
+	r.next = n
+
+
+func _go() -> Vector2:
+	var r := p.world.room
+	var c := Room.cell_of(p.pos)
+	if _next.size() != r.w * r.h or not r.inside(c):
+		return Vector2.ZERO
+	var j := _next[r.idx(c)]
+	if j < 0:
+		return Vector2.ZERO
+	return (Room.center(Vector2i(j % r.w, j / r.w)) - p.pos).normalized()
+
+
+func think(dt: float) -> Dictionary:
+	var w := p.world
+	_t += dt
+	_plan_t -= dt
+	_click -= dt
+	var c := {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false,
+		"rotate": false, "topple": false, "reload": false, "trap": false, "aim": p.aim_yaw}
+	if p.down or w.room == null:
+		return c
+	var fallen := w.downed_nearest(p)
+	if w.phase == World.P.PREP:
+		_prep(c)
+		return c
+	if p.grab >= 0:
+		c.use_just = true
+		return c
+	var near := 99.0
+	var tgt := Vector2.INF
+	var push := Vector2.ZERO
+	for v in w.hview.items.values():
+		var d: Vector2 = v.pos - p.pos
+		var l := d.length()
+		if l < 3.0:
+			push -= d / maxf(l * l, 0.05)
+		if l < near and w.room.inside(Room.cell_of(v.pos)) and w.room.ray(p.pos, d / maxf(l, 0.01), l) >= l - 0.2:
+			near = l
+			tgt = v.pos
+	if tgt != Vector2.INF:
+		c.aim = atan2(tgt.x - p.pos.x, tgt.y - p.pos.y)
+		if near < 12.0:
+			c.fire = true
+			c.fire_just = _click <= 0.0
+			if c.fire_just:
+				_click = 0.24
+	c["weapon"] = 1 if near < 3.5 and p.ammo[1][0] > 0 else (2 if p.ammo[2][0] + p.ammo[2][1] > 0 else 0)
+	var to := Vector2(w.room.w, w.room.h) * Room.CELL * 0.5
+	if fallen and near > 1.5:
+		to = fallen.pos
+		c.use = p.pos.distance_to(to) < 1.3
+	elif w.phase_t > leave_at:
+		to = w.room.exit.pos + w.room.exit.dir * 0.6
+	if _plan_t <= 0.0:
+		_plan_t = 0.4
+		_route(to)
+	var mv := _go() if p.pos.distance_to(to) > 0.5 else Vector2.ZERO
+	if c.use:
+		mv = Vector2.ZERO
+	elif near < 3.0:
+		mv = (mv * 0.5 + push.normalized()).normalized()
+	c.move = mv
+	return c
+
+
+## Preparazione: porta un mobile verso un ingresso, poi piazza trappole davanti.
+func _prep(c: Dictionary) -> void:
+	var w := p.world
+	var e: Dictionary = w.room.entries[(p.peer + _did) % w.room.entries.size()]
+	var front: Vector2 = e.pos + e.dir * 1.6
+	if w.phase_t < 12.0:
+		if p.grab >= 0:
+			var d := front - p.pos
+			c.move = d.normalized() if d.length() > 1.0 else Vector2.ZERO
+		elif p.hover >= 0 and fmod(_t, 1.0) < 0.1:
+			c.use_just = true
+		else:
+			var best := Vector2.INF
+			for f in w.room.furn.values():
+				var q := Room.center(f.c)
+				if q.distance_to(p.pos) < best.distance_to(p.pos):
+					best = q
+			c.aim = atan2(best.x - p.pos.x, best.y - p.pos.y)
+			c.move = (best - p.pos).normalized()
+		return
+	if p.grab >= 0:
+		c.use_just = true
+		return
+	if _plan_t <= 0.0:
+		_plan_t = 0.5
+		_route(front)
+	c.move = _go() if p.pos.distance_to(front) > 1.2 else Vector2.ZERO
+	c.aim = atan2(front.x - p.pos.x, front.y - p.pos.y)
+	if c.move == Vector2.ZERO and _click <= 0.0:
+		c.trap = true
+		_click = 0.8
+		_did += 1
+		p.trap_sel = _did % DB.TRAPS.size()

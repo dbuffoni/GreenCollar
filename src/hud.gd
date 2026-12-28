@@ -89,7 +89,7 @@ func _process(dt: float) -> void:
 		World.P.WIN:
 			big.text = "TETTO RAGGIUNTO\nL'elicottero vi porta via. Per stanotte basta straordinari."
 		World.P.OVER:
-			big.text = "LICENZIATI\nPiano %d  -  %d:%02d" % [world.level, int(t) / 60, int(t) % 60]
+			big.text = "LICENZIATI\nPiano %d  -  %d:%02d  -  %d uccisi\n%s" % [world.level, int(t) / 60, int(t) % 60, world.kills, Save.rank()]
 	var s := ""
 	for p: Player in world.players.values():
 		var c := "ff5544" if p.hp < 35 else "aaffaa"

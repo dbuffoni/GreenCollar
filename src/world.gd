@@ -220,11 +220,25 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 func cl_phase(p: int, t: float, ex: bool) -> void:
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
 		print("ESITO %s piano=%d t=%.0f uccisi=%d" % ["superato" if p == P.CLEAR else "morti", level, t, kills])
+	if p != phase and p >= P.CLEAR:
+		_record(p)
 	phase = p as P
 	phase_t = t
 	if ex and not exit_open:
 		view.open_exit()
 	exit_open = ex
+
+
+func _record(p: int) -> void:
+	Save.add("zombie", kills)
+	Save.best("migliore", level)
+	if p != P.OVER:
+		Save.add("piani", 1)
+	if p != P.CLEAR:
+		Save.add("partite", 1)
+	if p == P.WIN:
+		Save.add("vittorie", 1)
+	Save.write()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1054,7 +1068,7 @@ func _sync_check(dt: float) -> void:
 	var h := _print_of()
 	if server:
 		_hist.append(h)
-		if _hist.size() > 45:
+		if _hist.size() > 900:
 			_hist.pop_front()
 		return
 	_chk -= dt
@@ -1067,6 +1081,9 @@ func _sync_check(dt: float) -> void:
 func sv_check(h: int, info: String) -> void:
 	var good := _hist.has(h) or h == _print_of()      # anche lo stato attuale: può essere cambiato dopo l'ultimo tick
 	sync[0 if good else 1] += 1
+	var late := _hist.size() - 1 - _hist.rfind(h)
+	if good and h != _print_of() and late > 45:
+		print("SYNC in ritardo di %d tick: %s" % [late, info])
 	if not good:
 		print("SYNC diverso  client: %s  |  server: piano %d t=%.1f mobili=%d trappole=%s griglia=%d" % [info, level, phase_t, room.furn.size(), traps.keys(), hash(room.kind)])
 

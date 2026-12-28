@@ -14,9 +14,9 @@ const CLIPS := {
 	"attack_swipe": ["x/attack_swipe", 0.6, 2.6, true, 8], "attack_bite": ["x/attack_bite", 1.2, 3.2, true, 10],
 	"bang_fists": ["x/bang_fists", 0.0, -1.0, true, 10], "bang_claw": ["x/bang_claw", 0.0, -1.0, true, 10],
 	"bang_shoulder": ["x/bang_shoulder", 0.0, -1.0, true, 10],
-	"shocked": ["x/electrocuted", 0.0, -1.0, true, 8], "fallen": ["x/knockdown", 0.0, -1.0, false, 0],
-	"death_back": ["x/death_back", 0.0, -1.0, false, 0], "death_crumple": ["x/death_crumple", 0.0, -1.0, false, 0],
-	"death_spin": ["x/death_spin", 0.0, -1.0, false, 0],
+	"shocked": ["x/electrocuted", 0.0, -1.0, true, 8], "fallen": ["x/knockdown", 0.15, -1.0, false, 0],
+	"death_back": ["x/death_back", 0.7, -1.0, false, 0], "death_crumple": ["x/death_crumple", 0.2, -1.0, false, 0],
+	"death_spin": ["x/death_spin", 0.6, -1.0, false, 0],
 }
 const WALKS := ["walk", "walk_limp", "walk_arms", "walk_lurch"]
 const RUNS := ["sprint", "run_hunched"]
@@ -241,7 +241,7 @@ func _set_clip(v: V, c: String) -> void:
 		v.blend = 1.0
 		v.clip = c
 		if c in ["fallen", "shocked"]:
-			v.t = 0.0
+			v.t = v.ph if c == "shocked" else fmod(v.ph, 0.35)      # mai tutti nella stessa posa
 		elif c == v.bite or c == v.bang:          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
 			v.t = 0.0 if v.state == Horde.S.ATTACK else v.ph
 
@@ -267,8 +267,8 @@ func _process(dt: float) -> void:
 				_set_clip(v, v.bang if busy else "idle")
 				sp = 1.4 * v.rate
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
-			Horde.S.SHOCKED: _set_clip(v, "shocked" if _range.has("shocked") else "stun"); sp = 1.4
-			Horde.S.FALLEN: _set_clip(v, "fallen" if _range.has("fallen") else "stun"); sp = 1.6
+			Horde.S.SHOCKED: _set_clip(v, "shocked" if _range.has("shocked") else "stun"); sp = 1.2 * v.rate
+			Horde.S.FALLEN: _set_clip(v, "fallen" if _range.has("fallen") else "stun"); sp = 1.7 + 0.5 * v.rate
 			_:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate

@@ -656,7 +656,7 @@ func cl_turret_shot(id: int, dir: Vector2, dist: float) -> void:
 		var from := Vector3(p.x + dir.x * 0.4, 0.75, p.y + dir.y * 0.4)
 		fx.shot("smg", from, dir)
 		Sfx.at("smg", from, -3.0, 1.12)
-		fx.tracer(from, Vector3(e.x, 1.1, e.y))
+		fx.tracer(from, Vector3(e.x, 1.1, e.y), false, "", false, "smg")
 		fx.blood(Vector3(e.x, 1.1, e.y), dir, 0.7)
 
 
@@ -1348,7 +1348,7 @@ func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
 			for k in 4:
 				fx.arc(p + Vector3(randf_range(-0.5, 0.5), 0.05, randf_range(-0.5, 0.5)), p + Vector3(randf_range(-0.6, 0.6), randf_range(0.3, 1.4), randf_range(-0.6, 0.6)))
 			fx.flash(p + Vector3(0, 0.6, 0), Color(0.4, 0.8, 1.0), 6.0, 0.3)
-		"laser": fx.tracer(p + Vector3(0, 0.42, 0), Vector3(end.x, 0.42, end.y))
+		"laser": fx.tracer(p + Vector3(0, 0.42, 0), Vector3(end.x, 0.42, end.y), false, "", false, "laser")
 		"vending":
 			fx.shake = 0.25
 			view.fall_trap(id)

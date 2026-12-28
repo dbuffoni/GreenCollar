@@ -9,6 +9,7 @@ class Still extends Bot:
 		return {"move": Vector2.ZERO, "fire": fire, "fire_just": fire, "sprint": false, "use": false, "use_just": false, "rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
 
 func _initialize() -> void:
+	root.unfocusable = true                   # non ruba i tasti a chi sta lavorando
 	seed(4)
 	var args := OS.get_cmdline_user_args()
 	var rows: Array = Array(args.slice(1)).filter(func(a: String) -> bool: return a != "nohud")

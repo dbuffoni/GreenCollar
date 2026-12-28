@@ -233,11 +233,15 @@ func _pause(on: bool) -> void:
 
 
 func _solo() -> void:
+	if world:                      # doppio clic o Invio ripetuto: una partita sola
+		return
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_start()
 
 
 func _host() -> void:
+	if world:
+		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, 3) != OK:
 		status.text = "Porta %d occupata" % port

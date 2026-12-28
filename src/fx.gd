@@ -9,7 +9,7 @@ const GUNS := {
 	"pistol": {"fl": 0.6, "k": 0.5, "sm": 0.5, "sh": [Vector3(0.012, 0.012, 0.03), BRASS]},
 	"shotgun": {"fl": 1.5, "k": 1.8, "sm": 1.8, "sh": [Vector3(0.022, 0.022, 0.065), Color(0.65, 0.06, 0.04)]},
 	"rifle": {"fl": 0.85, "k": 0.4, "sm": 0.4, "sh": [Vector3(0.012, 0.012, 0.045), BRASS]},
-	"smg": {"fl": 0.45, "k": 0.16, "sm": 0.3, "sh": [Vector3(0.011, 0.011, 0.026), BRASS]},
+	"smg": {"fl": 0.45, "k": 0.16, "sm": 0.0, "sh": [Vector3(0.011, 0.011, 0.026), BRASS]},
 	"dbarrel": {"fl": 1.8, "k": 2.0, "sm": 2.2},
 	"sniper": {"fl": 1.7, "k": 2.2, "sm": 1.6, "sh": [Vector3(0.016, 0.016, 0.075), BRASS]},
 	"lmg": {"fl": 1.25, "k": 0.6, "sm": 0.5, "sh": [Vector3(0.014, 0.014, 0.055), BRASS]},
@@ -18,11 +18,30 @@ const GUNS := {
 	"launcher": {"fl": 0.7, "k": 1.4, "sm": 1.5},
 	"tesla": {"fl": 0.0, "k": 0.6, "sm": 0.0},
 }
-## Scia del proiettile: [lunghezza, spessore, colore, velocità].
+## Proiettile visto in volo. len, w: goccia luminosa in metri; c colore; v velocità; every: uno ogni n è tracciante, gli altri si intuiscono
+## appena; air, dur: scia d'aria che resta, intensità e secondi. Senza voce valgono quelli della pistola.
 const TRACE := {
-	"revolver": [2.8, 0.022, Color(1.9, 1.15, 0.5), 110.0], "pistol": [1.6, 0.012, Color(1.5, 1.2, 0.7), 120.0], "smg": [0.9, 0.009, Color(1.5, 1.35, 0.8), 105.0],
-	"rifle": [2.4, 0.014, Color(1.6, 1.2, 0.6), 140.0], "lmg": [3.2, 0.021, Color(2.0, 0.8, 0.3), 130.0], "sniper": [9.0, 0.028, Color(1.5, 1.7, 2.0), 220.0],
-	"shotgun": [1.1, 0.010, Color(1.7, 1.0, 0.45), 95.0], "dbarrel": [1.3, 0.013, Color(1.9, 0.9, 0.35), 90.0],
+	"revolver": {"len": 1.5, "w": 0.05, "c": Color(1.5, 0.75, 0.28), "v": 95.0, "air": 0.45, "dur": 0.3},
+	"pistol": {"len": 0.8, "w": 0.03, "c": Color(1.1, 0.85, 0.55), "v": 100.0, "every": 2},
+	"smg": {"len": 0.7, "w": 0.026, "c": Color(1.2, 0.95, 0.6), "v": 90.0, "every": 4},
+	"rifle": {"len": 1.7, "w": 0.034, "c": Color(1.4, 0.55, 0.22), "v": 125.0, "every": 3},
+	"lmg": {"len": 2.4, "w": 0.055, "c": Color(1.9, 0.32, 0.12), "v": 115.0, "every": 4},
+	"sniper": {"len": 3.0, "w": 0.06, "c": Color(1.2, 1.3, 1.5), "v": 190.0, "air": 1.5, "dur": 0.8},
+	"shotgun": {"len": 0.35, "w": 0.022, "c": Color(1.0, 0.62, 0.35), "v": 70.0},
+	"dbarrel": {"len": 0.4, "w": 0.026, "c": Color(1.2, 0.6, 0.3), "v": 65.0},
+	"laser": {"beam": true, "w": 0.05, "c": Color(2.4, 0.12, 0.1), "dur": 0.16},
+}
+## Fiammata di ogni arma. j: lingue [angolo in gradi dalla canna, lunghezza, larghezza]; ball: bagliore alla bocca; c: colore dei bordi; dur: secondi.
+const FLASH := {
+	"revolver": {"j": [[0, 0.42, 0.20], [48, 0.20, 0.10], [-48, 0.20, 0.10]], "ball": 0.34, "c": Color(1.0, 0.42, 0.12), "dur": 0.055},      # palla larga, sfoghi laterali del tamburo
+	"pistol": {"j": [[0, 0.20, 0.10]], "ball": 0.17, "c": Color(1.0, 0.66, 0.34), "dur": 0.035},
+	"smg": {"j": [[0, 0.15, 0.07]], "ball": 0.12, "c": Color(0.85, 0.72, 0.62), "dur": 0.025},                                             # un tremolio pallido
+	"rifle": {"j": [[0, 0.34, 0.07], [32, 0.22, 0.05], [-32, 0.22, 0.05]], "ball": 0.12, "c": Color(1.0, 0.5, 0.2), "dur": 0.035},          # rompifiamma a tre punte
+	"lmg": {"j": [[0, 0.40, 0.13], [62, 0.28, 0.09], [-62, 0.28, 0.09], [24, 0.30, 0.07], [-24, 0.30, 0.07]], "ball": 0.24, "c": Color(1.0, 0.34, 0.08), "dur": 0.045},
+	"shotgun": {"j": [[0, 0.50, 0.26], [16, 0.42, 0.12], [-16, 0.42, 0.12]], "ball": 0.28, "c": Color(1.0, 0.36, 0.10), "dur": 0.06},
+	"dbarrel": {"j": [[7, 0.72, 0.20], [-7, 0.72, 0.20], [0, 0.40, 0.30]], "ball": 0.36, "c": Color(1.0, 0.28, 0.06), "dur": 0.075},          # due lingue rosse
+	"sniper": {"j": [[104, 0.46, 0.13], [-104, 0.46, 0.13], [0, 0.26, 0.08]], "ball": 0.18, "c": Color(0.95, 0.62, 0.42), "dur": 0.06},        # freno di bocca: sfoga di lato
+	"launcher": {"j": [[0, 0.22, 0.24]], "ball": 0.26, "c": Color(0.9, 0.4, 0.2), "dur": 0.06},
 }
 const MATS := {      # colori di schegge per materiale
 	"wood": [Color(0.42, 0.27, 0.15), Color(0.6, 0.42, 0.25), Color(0.3, 0.18, 0.1)],
@@ -43,8 +62,7 @@ var room: Room:
 var _pool := {}
 var _at := {}
 var _noise: NoiseTexture2D
-var _flashes: Array[Node3D] = []
-var _fi := 0
+var _jets: Array[Dictionary] = []      # fiammate di volata
 var _light: Array[OmniLight3D] = []
 var _li := 0
 var _stains: MultiMeshInstance3D
@@ -52,6 +70,9 @@ var _si := 0
 var _marks: MultiMeshInstance3D
 var _mi := 0
 var _tracers: MultiMeshInstance3D
+var _streaks: MultiMeshInstance3D
+var _shots: Array[Dictionary] = []     # proiettili e raggi luminosi
+var _count := {}                       # arma -> colpi, per i traccianti
 var _live: Array[Dictionary] = []      # traccianti, dardi e granate in volo
 var _arcs: Array[Dictionary] = []
 var _arc_mm: MultiMeshInstance3D
@@ -92,7 +113,6 @@ func _ready() -> void:
 	_make("pillar", 5, 30, 2.6, smoke, 1.3, [0.5, 1.8], 55.0, [0.8, 3.6], Vector3(0, 1.2, 0), 1.6, [Color(0.09, 0.085, 0.08, 0.0), Color(0.05, 0.047, 0.045, 0.9), Color(0.09, 0.09, 0.09, 0.0)])
 	_make("embers", 5, 40, 1.1, spark, Vector3(0.018, 0.07, 0.018), [0.4, 1.0], 80.0, [4.0, 13.0], Vector3(0, -9, 0), 0.8, [Color(1, 0.85, 0.5), Color(1, 0.25, 0.03)])
 	_make("volts", 10, 16, 0.28, _volt_mat(), Vector3(0.012, 0.13, 0.012), [0.4, 1.0], 180.0, [2.0, 7.0], Vector3(0, -8, 0), 1.0, [])
-	_setup_flash()
 	_setup_light()
 	_stains = _quads("res://src/stain.gdshader", 200, false)
 	_marks = _quads("res://src/decal.gdshader", 220, true)
@@ -195,28 +215,6 @@ static func _along(d: Vector3) -> Basis:
 	return Basis.looking_at(-d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
 
 
-func _setup_flash() -> void:
-	for i in 10:
-		var n := Node3D.new()
-		for k in 3:
-			var m := MeshInstance3D.new()
-			var q := QuadMesh.new()
-			var sm := ShaderMaterial.new()
-			sm.shader = load("res://src/muzzle.gdshader")
-			sm.set_shader_parameter("noise", _noise)
-			sm.set_shader_parameter("kind", 0 if k < 2 else 1)
-			q.size = Vector2(0.34, 0.75) if k < 2 else Vector2(0.42, 0.42)
-			q.material = sm
-			m.mesh = q
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if k < 2:                                       # due lingue incrociate lungo la canna (+Z)
-				m.transform = Transform3D(Basis(Vector3.BACK, PI / 2 * k) * Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 0.36))
-			n.add_child(m)
-		n.visible = false
-		add_child(n)
-		_flashes.append(n)
-
-
 func _setup_light() -> void:
 	for i in 10:
 		var l := OmniLight3D.new()
@@ -268,6 +266,24 @@ func _setup_tracers() -> void:
 		add_child(mi)
 		if k == 0: _tracers = mi
 		else: _arc_mm = mi
+	_streaks = MultiMeshInstance3D.new()
+	var sm := MultiMesh.new()
+	sm.transform_format = MultiMesh.TRANSFORM_3D
+	sm.use_colors = true
+	sm.use_custom_data = true
+	var quad := PlaneMesh.new()
+	quad.size = Vector2.ONE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://src/streak.gdshader")
+	mat.set_shader_parameter("noise", _noise)
+	quad.material = mat
+	sm.mesh = quad
+	sm.instance_count = 200
+	sm.visible_instance_count = 0
+	_streaks.multimesh = sm
+	_streaks.custom_aabb = AABB(Vector3(-5, -1, -5), Vector3(50, 6, 50))
+	_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_streaks)
 
 
 func clear() -> void:
@@ -276,6 +292,8 @@ func clear() -> void:
 	_si = 0
 	_mi = 0
 	_live.clear()
+	_shots.clear()
+	_jets.clear()
 	_arcs.clear()
 	for b in _burning:
 		b.v = null
@@ -291,14 +309,11 @@ func shot(id: String, at: Vector3, dir: Vector2) -> void:
 		return
 	var d := Vector3(dir.x, 0, dir.y)
 	if g.fl > 0.0:
-		var n := _flashes[_fi]
-		_fi = (_fi + 1) % _flashes.size()
-		n.transform = Transform3D(_along(d) * Basis(Vector3.BACK, randf() * TAU).scaled(Vector3.ONE * g.fl * randf_range(0.8, 1.25)), at)
-		n.visible = true
-		for m: MeshInstance3D in n.get_children():
-			m.set_instance_shader_parameter("seed", randf())
-		get_tree().create_timer(0.055).timeout.connect(func() -> void: n.visible = false)
-		flash(at + d * 0.25, Color(1, 0.72, 0.38), 2.2 + 2.4 * g.fl, 0.07)
+		var q: Dictionary = FLASH.get(id, FLASH.pistol)
+		_jets.append({"a": at - d * minf(g.k * 0.06, 0.13), "d": d, "q": q, "t": 0.0, "z": randf(), "big": randf_range(0.8, 1.2)})
+		if _jets.size() > 16:
+			_jets.pop_front()
+		flash(at + d * 0.25, q.c.lerp(Color(1, 0.8, 0.55), 0.5), 1.4 + 2.2 * g.fl, 0.05)
 	if g.sm > 0.0:
 		puff("smoke", at + d * 0.12, d + Vector3(0, 0.25, 0), 0.45 + 0.35 * g.sm)
 	if g.has("sh"):
@@ -324,9 +339,69 @@ func tracer(a: Vector3, b: Vector3, electric := false, proj := "", stick := fals
 	match proj:
 		"bolt": _live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": 38.0, "len": 0.42, "w": 0.016, "c": Color(0.55, 0.42, 0.3), "stick": stick})
 		"nail": _live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": 45.0, "len": 0.1, "w": 0.01, "c": Color(0.8, 0.85, 0.9), "stick": stick})
-		_:
-			var q: Array = TRACE.get(gun, TRACE.rifle)
-			_live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": q[3], "len": q[0], "w": q[1], "c": q[2], "stick": false})
+		_: _bullet(a, b, l, gun)
+
+
+func _bullet(a: Vector3, b: Vector3, l: float, gun: String) -> void:
+	var q: Dictionary = TRACE.get(gun, TRACE.pistol)
+	var n: int = _count.get(gun, 0)
+	_count[gun] = n + 1
+	var hot: bool = n % int(q.get("every", 1)) == 0
+	_shots.append({"a": a, "d": (b - a) / l, "l": l, "s": 0.0, "q": q, "p": 1.0 if hot else 0.22, "t": 0.0, "z": randf(), "hot": hot})
+	if _shots.size() > 90:
+		_shots.pop_front()
+
+
+## Disegna le gocce luminose, le scie d'aria e i raggi: una sola MultiMesh.
+func _draw_shots(dt: float) -> void:
+	var mm := _streaks.multimesh
+	var n := 0
+	for i in range(_shots.size() - 1, -1, -1):
+		var t: Dictionary = _shots[i]
+		var q: Dictionary = t.q
+		if q.has("beam"):
+			t.t += dt
+			if t.t > q.dur:
+				_shots.remove_at(i)
+			else:
+				n = _streak(mm, n, t, 0.0, t.l, q.w, q.c, 2.0, 1.0 - t.t / q.dur)
+			continue
+		var tail: float = maxf(0.0, t.s - q.len)
+		if tail < t.l:                                      # la goccia si accorcia contro il bersaglio, non lo attraversa
+			n = _streak(mm, n, t, tail, minf(maxf(t.s, 0.25), t.l), q.w, q.c, 0.0, t.p)
+			t.s += q.v * dt * randf_range(0.92, 1.08)
+		else:
+			t.t += dt
+		if q.has("air"):
+			var k: float = 1.0 - t.t / q.dur
+			if k > 0.0:                                     # si allarga e si dirada
+				n = _streak(mm, n, t, 0.15, minf(t.s, t.l), 0.05 + 0.13 * (1.0 - k), Color(0.62, 0.68, 0.78), 1.0, q.air * k * k)
+		if tail >= t.l and t.t >= q.get("dur", 0.0):
+			_shots.remove_at(i)
+	for i in range(_jets.size() - 1, -1, -1):
+		var t: Dictionary = _jets[i]
+		var q: Dictionary = t.q
+		if t.t > q.dur:
+			_jets.remove_at(i)
+			continue
+		var k: float = 1.0 - 0.55 * t.t / q.dur                # un fotogramma pieno, poi si spegne
+		for j: Array in q.j:
+			var one := {"a": t.a, "d": t.d.rotated(Vector3.UP, deg_to_rad(j[0])), "z": t.z + j[0] * 0.013}
+			n = _streak(mm, n, one, 0.0, j[1] * t.big * k, j[2], q.c, 3.0, k)
+		n = _streak(mm, n, {"a": t.a - t.d * q.ball * 0.42, "d": t.d, "z": t.z}, 0.0, q.ball, q.ball, q.c, 4.0, k)
+		t.t += dt
+	mm.visible_instance_count = n
+
+
+func _streak(mm: MultiMesh, n: int, t: Dictionary, from: float, to: float, w: float, c: Color, kind: float, power: float) -> int:
+	if n >= mm.instance_count or to - from < 0.02:
+		return n
+	var y: Vector3 = Vector3.UP if absf(t.d.y) < 0.95 else Vector3.RIGHT
+	var x := y.cross(t.d).normalized()
+	mm.set_instance_transform(n, Transform3D(Basis(x * w, t.d.cross(x) * w, t.d * (to - from)), t.a + t.d * (from + to) * 0.5))
+	mm.set_instance_color(n, c)
+	mm.set_instance_custom_data(n, Color(kind, power, t.z, 0.0))
+	return n + 1
 
 
 ## Granata: parabola con scia di fumo; lo scoppio lo comanda il server.
@@ -614,6 +689,7 @@ func arc(a: Vector3, b: Vector3) -> void:
 func _process(dt: float) -> void:
 	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-dt * 16.0))
 	_fly(dt)
+	_draw_shots(dt)
 	_volts(dt)
 	_burn(dt)
 	for s: Dictionary in _streams.values():

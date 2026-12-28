@@ -5,6 +5,7 @@ extends Node3D
 const Props := preload("res://assets/characters/props.gd")
 const SPEED := 3.3
 const SPRINT := 4.8
+const BORE := {"pistol": 0.079, "nailgun": 0.03, "flamer": 0.02, "bat": 0.0, "axe": 0.0}      # altezza della canna sopra l'impugnatura
 const R := Room.BODY
 const COLORS: Array[Color] = [Color(1, 1, 1), Color(0.65, 0.8, 1.25), Color(1.3, 0.75, 0.65), Color(1.2, 1.15, 0.6)]
 
@@ -377,7 +378,7 @@ func muzzle() -> Vector3:
 	var m: float = DB.WEAPONS[weapon].muzzle
 	var at := global_position + Vector3(0, 1.38, 0) + a * (0.55 + m)
 	if _gun and is_instance_valid(_gun) and _gun.is_inside_tree() and not _slung and _gun_id == weapon and _upper > 0.5:
-		at = _gun.global_position - _gun.global_basis.z * m
+		at = _gun.global_position - _gun.global_basis.z * m + _gun.global_basis.y * BORE.get(DB.WEAPONS[weapon].id, 0.057)
 	var flat := Vector2(at.x, at.z) - pos
 	var free := world.room.ray(pos, flat.normalized(), 1.8) - 0.06
 	if flat.length() > free:

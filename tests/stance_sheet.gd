@@ -3,6 +3,7 @@ extends SceneTree
 const W := 300
 const H := 300
 func _initialize() -> void:
+	root.unfocusable = true                   # non ruba i tasti a chi sta lavorando
 	var args := OS.get_cmdline_user_args()
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)

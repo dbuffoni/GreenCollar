@@ -24,6 +24,9 @@ func _initialize() -> void:
 	Save.off = true
 	await shot("menu")
 	m._solo()
+	var first: World = m.world
+	m._solo()
+	ok(m.world == first and m.find_children("*", "World", true, false).size() <= 1, "due clic su Gioca: una partita sola")
 	await create_timer(0.4).timeout
 	await esc()
 	var t: float = m.world.phase_t

@@ -49,6 +49,7 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
 	cam.far = 120.0
+	cam.look_at_from_position(Vector3(20, 40, 20), Vector3.ZERO)     # mai orizzontale: mouse_ground divide per la pendenza
 	hview.height_fn = _height
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
@@ -633,6 +634,8 @@ func mouse_ground(y: float) -> Vector2:
 	var m := get_viewport().get_mouse_position()
 	var o := cam.project_ray_origin(m)
 	var d := cam.project_ray_normal(m)
+	if absf(d.y) < 0.01:
+		return me().pos if me() else Vector2.ZERO
 	var t := (y - o.y) / d.y
 	return Vector2(o.x + d.x * t, o.z + d.z * t)
 

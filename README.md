@@ -2,7 +2,7 @@
 
 Rogue-lite cooperativo (1-4 giocatori) in un grattacielo di uffici: si spostano i mobili per creare kill zone e si resiste
 alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Direttore da battere ai piani 5 e 10.
-Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **manca l'audio** (si aspetta il generatore di effetti sonori in AssetPipeline).
+Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **suoni in arrivo**: il codice c'è (`sfx.gd`), i file si generano con AssetPipeline e vanno in `assets/sfx/`.
 
     source ~/Dev/AssetPipeline/env.sh
     $GODOT --path .                      # menu: da solo, ospita, entra (porta UDP 27800)
@@ -30,9 +30,10 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **manca l'audio** (si
 - `db.gd` dati di armi, trappole, zombie, mobili e bottino: **i contenuti si aggiungono qui**.
 - `room.gd` stanza come dati puri (griglia 0,5 m, generazione da seme, percorsi); `horde.gd` simulazione sul server.
 - `world.gd` partita e rete: chi ospita decide zombie, mobili, trappole e danni.
-- `perks.gd` le 18 carte premio; `save.gd` primati e titolo (solo estetici), in `user://`.
+- `perks.gd` le 24 carte premio; `save.gd` primati e titolo (solo estetici), in `user://`.
 - `horde_view.gd` + `horde.gdshader` orda in un solo MultiMesh, con animazioni cotte in una texture.
 - `grip_modifier.gd` mani sulla presa del mobile (e schiena piegata se serve); `fx.gd` + `debris.gd` effetti e rottami.
+- `stance_modifier.gd` impugnatura di ogni arma (`STANCES`); `shift.gd` circolari, obiettivi e serie; `sfx.gd` suoni.
 - `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
 
 Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [nome ...]`.
@@ -47,3 +48,7 @@ Muri e mobili sono solidi per tutti: si passa solo dalle porte e dai varchi. Gli
 subito dietro una porta la fa reggere circa quattro volte tanto. Aggirano i mobili finché esiste un'altra strada, altrimenti li
 sfondano (tre zombie: schedario circa 45 s, scrivania 30 s); sedie e vasi li travolgono, inciampando.
 Al massimo 3 trappole. Acqua e scossa si sommano, l'olio prende fuoco. Da soli ci si rialza una volta per piano.
+
+Ogni piano ha un obiettivo facoltativo (una carta in più) e, dal secondo, una circolare: un imprevisto che cambia le regole
+(luci spente, zombie veloci ma fragili, pavimento bagnato...). Le uccisioni ravvicinate della squadra fanno serie: premi a 10,
+25, 50 e 90; più la serie è lunga, meno tempo c'è per la successiva. Dati in `shift.gd`.

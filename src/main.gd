@@ -26,6 +26,7 @@ func _ready() -> void:
 		get_window().mode = Window.MODE_FULLSCREEN
 	get_viewport().size_changed.connect(_scale3d)
 	_scale3d()
+	add_child(Sfx.new())
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_menu()
 	multiplayer.connected_to_server.connect(_start)
@@ -139,6 +140,7 @@ func _button(v: Control, text: String, f: Callable) -> Button:
 		sb.border_color = Color(1, 1, 1, 0.14) if st == "normal" else Color(1.0, 0.45, 0.35)
 		sb.draw_center = st != "focus"
 		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(func() -> void: Sfx.ui("click"))
 	b.pressed.connect(f)
 	v.add_child(b)
 	return b
@@ -159,7 +161,10 @@ func _options(v: Control) -> void:
 	var full: Button = v.get_child(-1)
 	_button(v, "", func() -> void: pass)
 	var res: Button = v.get_child(-1)
+	_button(v, "", func() -> void: pass)
+	var vol: Button = v.get_child(-1)
 	var show := func() -> void:
+		vol.text = "Volume: %d%%" % Save.option("volume", 100)
 		full.text = "Schermo intero: %s" % ("sì" if Save.option("schermo_intero", false) else "no")
 		res.text = "Dettaglio 3D: %s" % {800: "leggero", 1200: "normale", 2160: "massimo"}[Save.option("righe", 1200)]
 	full.pressed.connect(func() -> void:
@@ -169,6 +174,10 @@ func _options(v: Control) -> void:
 	res.pressed.connect(func() -> void:
 		Save.set_option("righe", {800: 1200, 1200: 2160, 2160: 800}[Save.option("righe", 1200)])
 		_scale3d()
+		show.call())
+	vol.pressed.connect(func() -> void:
+		Save.set_option("volume", Sfx.LEVELS[(Sfx.LEVELS.find(int(Save.option("volume", 100))) + 1) % Sfx.LEVELS.size()])
+		Sfx.volume(Save.option("volume", 100))
 		show.call())
 	v.visibility_changed.connect(show)
 	show.call()

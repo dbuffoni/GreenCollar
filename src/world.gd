@@ -52,6 +52,18 @@ var sim_ms := 0.0
 var sync := [0, 0]             # controlli di sincronia riusciti / falliti (solo test con bot)
 var _hist := []
 var _chk := 0.0
+var _groan_t := 0.0
+var memo: Dictionary = Shift.MEMOS[0]      # circolare del piano
+var goal: Dictionary = Shift.GOALS[0]      # obiettivo facoltativo
+var goal_n := 0                            # avanzamento; -1 = fallito
+var combo := 0
+var combo_best := 0
+var combo_t := 0.0
+var _by := ""                              # chi sta uccidendo adesso: "trap", "crush" o altro (solo server)
+var _env: Environment
+var _moon: DirectionalLight3D
+const TRAP_SOUND := {"mine": "explosion", "copybomb": "explosion", "electric": "shock", "laser": "laser", "vending": "topple", "tacks": "tacks",
+	"tripwire": "snap", "fan": "blades", "water": "splash", "oil": "splash"}
 
 
 func _ready() -> void:
@@ -76,6 +88,7 @@ func _ready() -> void:
 	env.ssao_enabled = true
 	env.ssao_intensity = 2.5
 	we.environment = env
+	_env = env
 	add_child(we)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-58, 160, 0)
@@ -85,10 +98,14 @@ func _ready() -> void:
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
+	_moon = moon
 	if server:
 		horde = Horde.new()
 		horde.rng.randomize()
-		horde.died.connect(func(id: int, d: Vector2) -> void: rpc("cl_died", id, d))
+		horde.died.connect(func(id: int, d: Vector2) -> void:
+			rpc("cl_died", id, d)
+			if _by != "" and goal.id == _by:
+				_goal(1))
 		horde.dropped.connect(_loot)
 		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
 		horde.screamed.connect(func(p: Vector2) -> void: rpc("cl_scream", p))
@@ -130,6 +147,7 @@ func sv_ready() -> void:
 	for t in items:
 		rpc_id(id, "cl_item", t, items[t].kind, items[t].type, items[t].pos, items[t].ammo)
 	rpc_id(id, "cl_phase", phase, phase_t, exit_open)
+	rpc_id(id, "cl_goal", goal_n)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -176,8 +194,13 @@ func new_room(lvl: int) -> void:
 	coffee = true
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
+	horde.memo = memo
 	for i in room.items:
 		_new_item(i.kind, i.type, i.pos, [])
+	if memo.id == "stock":
+		for i in 5:
+			var p := room.nearest_free(Vector2(horde.rng.randf_range(1.0, room.w * Room.CELL - 1.0), horde.rng.randf_range(1.0, room.h * Room.CELL - 1.0)))
+			_supply(p)
 	rpc("cl_phase", P.PREP, 0.0, false)
 	for i in room.entries.size():
 		for k in 4:
@@ -202,12 +225,18 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	boss = -1.0
 	_busy.clear()
 	kills = 0
+	memo = Shift.memo(s, lvl) if bench == 0 else Shift.MEMOS[0]
+	goal = Shift.goal(s, lvl)
+	goal_n = 0
+	combo = 0
+	combo_best = 0
 	_hl = -1
 	hview.clear()
 	fx.clear()
 	fx.room = room
 	hview.room = room
 	view.build(room)
+	_lights(memo.id == "blackout")
 	for q in players:
 		players[q].teleport(_start_pos(q))
 		if lvl == 1 or players[q].stock.is_empty():      # tra un piano e l'altro armi e trappole restano
@@ -217,12 +246,18 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_phase(p: int, t: float, ex: bool) -> void:
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
-		print("ESITO %s piano=%d t=%.0f uccisi=%d" % ["superato" if p == P.CLEAR else "morti", level, t, kills])
+		print("ESITO %s piano=%d t=%.0f uccisi=%d serie=%d obiettivo=%s %d/%d circolare=%s" % ["superato" if p == P.CLEAR else "morti", level, t, kills, combo_best, goal.id, goal_n, goal.n, memo.id])
 	if p != phase and p >= P.CLEAR:
 		_record(p)
+	if p != phase:
+		match p:
+			P.SIEGE: Sfx.ui("alarm")
+			P.CLEAR, P.WIN: Sfx.ui("elevator")
+			P.OVER: Sfx.ui("powerdown")
 	phase = p as P
 	phase_t = t
 	if ex and not exit_open:
+		Sfx.ui("exit")
 		view.open_exit()
 	exit_open = ex
 
@@ -243,6 +278,7 @@ func _record(p: int) -> void:
 func cl_open(i: int) -> void:
 	room.entries[i].open = true
 	view.open_entry(i, fx)
+	Sfx.at2("door_break", room.entries[i].pos)
 
 
 func _server_phase(dt: float) -> void:
@@ -259,6 +295,7 @@ func _server_phase(dt: float) -> void:
 					_boss_z.set_meta("max", _boss_z.hp)
 		P.SIEGE:
 			_door_t -= dt
+			_goal_clock()
 			for i in room.entries.size():
 				if not room.entries[i].open:
 					_assault(i, dt)
@@ -307,11 +344,11 @@ func _spawner(dt: float) -> void:
 		return
 	var pf := 0.72 + 0.62 * (players.size() - 1)          # da soli l'orda è più rada
 	var cap := minf(20.0 + phase_t * 0.5 + level * 6, 130.0) * pf
-	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf
+	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf * memo.get("spawn", 1.0)
 	while _spawn >= 1.0:
 		_spawn -= 1.0
 		if horde.list.size() < cap:
-			horde.spawn(horde.pick_type(level, phase_t), horde.rng.randi() % room.entries.size())
+			horde.spawn(BRUTE if memo.id == "promo" and horde.rng.randf() < 0.07 else horde.pick_type(level, phase_t), horde.rng.randi() % room.entries.size())
 
 
 # ---------- danni ----------
@@ -325,14 +362,21 @@ func _hurt(q: int, dmg: float) -> void:
 		return
 	var v: Dictionary = _vit[q]
 	v.hp -= dmg
+	if players[q].stat("thorns") > 0.0:
+		var at: Vector2 = players[q].pos
+		for z in horde.in_radius(at, 0.95):
+			horde.damage.call_deferred(z, 25.0 * players[q].stat("thorns"), (z.pos - at).normalized(), 5.0, 0.4)
 	if v.hp <= 0.0:
 		v.hp = 0.0
 		v.down = true
 		v.bleed = BLEED
 		v.revive = 0.0
+		if goal.id == "safe":
+			_goal(0, true)
 		if coffee and players.size() == 1:
 			coffee = false
 			v["self"] = 2.2
+			rpc("cl_ability", q, "coffee")
 	_push_vitals()
 
 
@@ -384,11 +428,13 @@ func _explode(p: Vector2, r: float) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_boom(p: Vector2) -> void:
 	fx.boom(Vector3(p.x, 0.4, p.y))
+	Sfx.at2("explosion", p)
 
 
 @rpc("authority", "call_local", "unreliable")
 func cl_scream(p: Vector2) -> void:
 	fx.flash(Vector3(p.x, 1.8, p.y), Color(0.8, 0.4, 1.0), 7.0, 0.7)
+	Sfx.at2("boss" if hview.items.values().any(func(v: HordeView.V) -> bool: return v.type == DB.BOSS and v.pos.distance_to(p) < 1.5) else "scream", p)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -396,13 +442,105 @@ func cl_boss(v: float) -> void:
 	boss = v
 
 
+# ---------- circolare, obiettivo e serie ----------
+const BRUTE := 3
+
+
+func _lights(off: bool) -> void:
+	_env.ambient_light_energy = 0.07 if off else 0.26
+	_moon.light_energy = 0.12 if off else 0.32
+	if off:
+		view.lights_out()
+
+
+func goal_done() -> bool:
+	return goal_n >= goal.n
+
+
+func _goal(add: int, failed := false) -> void:
+	if goal_n >= 0 and not goal_done() and phase == P.SIEGE:
+		rpc("cl_goal", -1 if failed else mini(goal_n + add, goal.n))
+
+
+## Obiettivi a tempo: contano i secondi d'assedio.
+func _goal_clock() -> void:
+	if goal.id == "door" and room.entries.any(func(e: Dictionary) -> bool: return e.open):
+		_goal(0, true)
+	elif goal.id in ["door", "safe"] and int(phase_t) > goal_n:
+		_goal(1)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_goal(n: int) -> void:
+	var was := goal_done()
+	goal_n = n
+	if goal_done() and not was and me():
+		me().say("OBIETTIVO RAGGIUNTO: una carta in più a fine piano")
+		Sfx.ui("elevator")
+
+
+## Ogni uccisione della squadra allunga la serie; a certe soglie c'è un premio per tutti.
+func _streak() -> void:
+	combo += 1
+	combo_best = maxi(combo_best, combo)
+	combo_t = Shift.window(combo)
+	for p: Player in players.values():
+		combo_t += p.stat("combo")
+	if server and goal.id == "combo" and combo > goal_n:
+		_goal(combo - goal_n)
+	for i in Shift.STREAK.size():
+		if combo == Shift.STREAK[i][0] and me():
+			me().say("%s  %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
+			Sfx.ui("card")
+			if i == 1:
+				me().active_cd = 0.0
+				me().adren = 5.0
+			if server:
+				_prize.call_deferred(i)
+
+
+func _prize(i: int) -> void:
+	match i:
+		0:
+			for q in players:
+				_heal(q, 10.0)
+		2:
+			var up := players.values().filter(func(p: Player) -> bool: return not p.down)
+			if not up.is_empty():
+				_supply(room.nearest_free(up.pick_random().pos + Vector2.from_angle(randf() * TAU)))
+		3:
+			for q in players:
+				if not _vit[q].down:
+					var at: Vector2 = players[q].pos
+					for z in horde.in_radius(at, 4.5):
+						horde.damage(z, 60.0, (z.pos - at).normalized(), 9.0, 1.5)
+					rpc("cl_ability", q, "shock")
+
+
+func _supply(p: Vector2) -> void:
+	if horde.rng.randf() < 0.5:
+		_new_item("weapon", DB.random_of(DB.WEAPONS, horde.rng, level, 1), p, [])
+	else:
+		_new_item("trap", DB.random_of(DB.TRAPS, horde.rng, level), p, [])
+
+
+## Cosa lascia chi muore, secondo la circolare.
+func _last_gift(type: int, p: Vector2) -> void:
+	if not Rect2(0, 0, room.w * Room.CELL, room.h * Room.CELL).has_point(p):
+		return
+	if memo.id == "promo" and type == BRUTE:
+		_supply.call_deferred(room.nearest_free(p))
+	elif memo.id == "gas" and not DB.ZOMBIES[type].has("boom") and horde.rng.randf() < 0.166:
+		_explode.call_deferred(p, 1.5)
+
+
 # ---------- carte premio e abilità ----------
 ## Oro e platino danno due scelte.
 func _deal() -> void:
 	offers.clear()
-	var tier := maxi(0, DB.tier_for(phase_t))
+	var tier := mini(DB.TIERS.size() - 1, maxi(0, DB.tier_for(phase_t)) + int(memo.id == "blackout"))
 	for q in players:
-		_offer(q, tier, 2 if tier >= 2 else 1)
+		_offer(q, tier, (2 if tier >= 2 else 1) + int(goal_done()))
 
 
 func _offer(q: int, tier: int, left: int) -> void:
@@ -505,6 +643,7 @@ func cl_furn_new(f: Dictionary) -> void:
 func cl_turret(id: int, p: Vector2, q: int, time: float) -> void:
 	turrets[id] = {"pos": p, "t": time, "cd": 0.5, "owner": q}
 	view.add_turret(id, p)
+	Sfx.at2("place", p)
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -515,6 +654,7 @@ func cl_turret_shot(id: int, dir: Vector2, dist: float) -> void:
 		var e := p + dir * dist
 		var from := Vector3(p.x + dir.x * 0.4, 0.75, p.y + dir.y * 0.4)
 		fx.shot("smg", from, dir)
+		Sfx.at("smg", from, -3.0, 1.12)
 		fx.tracer(from, Vector3(e.x, 1.1, e.y))
 		fx.blood(Vector3(e.x, 1.1, e.y), dir, 0.7)
 
@@ -530,6 +670,7 @@ func cl_ability(q: int, id: String) -> void:
 	if not players.has(q):
 		return
 	var at: Vector3 = players[q].position + Vector3(0, 0.8, 0)
+	Sfx.at(id, at)
 	match id:
 		"shock":
 			fx.flash(at, Color(0.6, 0.8, 1.0), 10.0, 0.4)
@@ -572,6 +713,10 @@ func _push_vitals() -> void:
 func cl_vital(q: int, hp: float, down: bool, rev: float) -> void:
 	var p: Player = players.get(q)
 	if p:
+		if down != p.down:
+			Sfx.at2("down" if down else "revive", p.pos)
+		elif hp < p.hp - 0.5 and not down:
+			Sfx.at2("hurt", p.pos)
 		if hp < p.hp and p.local:
 			fx.shake = maxf(fx.shake, 0.12)
 		p.hp = hp
@@ -605,7 +750,10 @@ func _server_vitals(dt: float) -> void:
 func _hurt_furn(id: int, dmg: float) -> void:
 	if not room.furn.has(id):
 		return
-	room.furn[id].hp -= dmg
+	var tough := 0.0
+	for p: Player in players.values():
+		tough = maxf(tough, p.stat("tough"))
+	room.furn[id].hp -= dmg * (1.0 - tough)
 	if room.furn[id].hp <= 0.0:
 		rpc("cl_furn_broken", id)
 		horde.mark_dirty()
@@ -618,12 +766,13 @@ func cl_furn_hit(id: int, left: float) -> void:
 	if not room.furn.has(id):
 		return
 	var f: Dictionary = room.furn[id]
-	view.hurt_furn(id, left)
 	var a := room.area_of(f)
+	Sfx.at2({"wood": "beat_wood", "metal": "beat_metal"}.get(DB.FURN[f.type].mat, "beat_soft"), a.get_center())
 	var from := Vector2.INF                          # le schegge saltano dal lato di chi colpisce
 	for v in hview.items.values():
 		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW] and v.pos.distance_squared_to(v.pos.clamp(a.position, a.end)) < 0.2 and (from == Vector2.INF or randf() < 0.4):
 			from = v.pos
+	view.hurt_furn(id, left, (from.clamp(a.position, a.end) - from).normalized() if from != Vector2.INF else Vector2.ZERO)
 	if from != Vector2.INF:
 		var at := from.clamp(a.position, a.end)
 		fx.chips(Vector3(at.x, 0.55 if f.toppled or DB.FURN[f.type].h == DB.H.LOW else 1.15, at.y), from - at, DB.FURN[f.type].mat, 4)
@@ -635,6 +784,7 @@ func cl_furn_broken(id: int) -> void:
 	if room.furn.has(id):
 		var f: Dictionary = room.furn[id]
 		fx.wreck(f, room.area_of(f))
+		Sfx.at2({"wood": "break_wood", "metal": "break_metal", "cloth": "break_wood"}.get(DB.FURN[f.type].mat, "break_plastic"), room.area_of(f).get_center())
 		cl_furn_gone(id)
 
 
@@ -647,8 +797,14 @@ func cl_furn_gone(id: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_died(id: int, dir: Vector2) -> void:
 	kills += 1
+	_streak()
+	var dead: HordeView.V = hview.items.get(id)
 	var p := hview.kill(id, dir)
 	if p != Vector2.INF:
+		Sfx.at2("burst" if DB.ZOMBIES[dead.type].has("boom") else "die", p, 0.0, 1.0 / DB.ZOMBIES[dead.type].scale)
+		if server:
+			_last_gift(dead.type, p)
+		Sfx.later(0.55, "body_fall", Vector3(p.x, 0, p.y))
 		fx.stain(p + dir * 0.4, randf_range(0.7, 1.5))
 		fx.puff("drops", Vector3(p.x, 1.2, p.y), Vector3(dir.x, 0.5, dir.y), 1.0)
 
@@ -780,8 +936,10 @@ func sv_topple(id: int) -> void:
 	_busy[id] = Time.get_ticks_msec() + 500
 	rpc("cl_furn", id, t.c, t.rot, true, 0.45, PackedInt32Array(), Vector2.ZERO)
 	var d := Vector2(Room.DIRS[t.rot])               # schiaccia chi c'è sotto
+	_by = "crush"
 	for z in horde.in_rect(Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL)):
-		horde.damage(z, 120.0, d, 3.0, 1.2)
+		horde.damage(z, 120.0 * (1.0 + players[q].stat("crush")), d, 3.0, 1.2)
+	_by = ""
 
 
 func _shove(_id: int) -> void:
@@ -792,6 +950,7 @@ func _shove(_id: int) -> void:
 func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: PackedInt32Array, d: Vector2) -> void:
 	if not room.furn.has(id):
 		return
+	_furn_sound(room.furn[id], top, dur)
 	room.set_furn(id, c, rot, top)
 	view.place_furn(room.furn[id], dur)
 	var m := me()
@@ -801,6 +960,16 @@ func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: Pack
 		m.regrip()
 	if top and dur > 0.4:
 		fx.shake = maxf(fx.shake, 0.1)
+
+
+func _furn_sound(f: Dictionary, top: bool, dur: float) -> void:
+	var d: Dictionary = DB.FURN[f.type]
+	var at := room.area_of(f).get_center()
+	var p := Vector3(at.x, 0.3, at.y)
+	if top and not f.toppled:
+		Sfx.later(dur * 0.8, "topple", p, 0.0, 1.0 if d.mat == "metal" else 0.85)
+	elif dur > 0.0:
+		Sfx.hold("drag%d" % f.id, "drag_wheels" if d.has("light") else ("drag_metal" if d.mat == "metal" else "drag_wood"), p, 0.0, dur + 0.06)
 
 
 # ---------- armi e trappole ----------
@@ -818,7 +987,7 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	var kills_now := 0
 	var pts := PackedVector2Array()
 	for d in dirs:
-		var mul := 1.0 + pl.stat("dmg")
+		var mul := 1.0 + pl.stat("dmg") + (pl.stat("rage") if _vit[q].hp < 40.0 else 0.0) + (pl.stat("intern") if wpn == 0 else 0.0)
 		if horde.rng.randf() < pl.stat("crit"):
 			mul *= 2.5
 		var r: Dictionary
@@ -871,6 +1040,7 @@ func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: Packe
 				var hot: bool = w.has("burn")
 				var clear := room.ray(o, dirs[i], w.range)
 				fx.stream(q, from, dirs[i], hot, clear)
+				Sfx.hold("jet%d" % q, w.id, from, 0.0, w.rate + 0.12)
 				if hot:
 					for v: HordeView.V in hview.items.values():
 						var to := v.pos - o
@@ -881,6 +1051,7 @@ func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: Packe
 				fx.sweep(Vector3(o.x, 1.15, o.y), dirs[i], w.range)
 				if hits[i] > 0:
 					fx.blood(Vector3(e.x, 1.2, e.y), dirs[i])
+					Sfx.at2("melee_hit", e)
 			"chain":
 				var a := from
 				for q2 in pts:
@@ -909,8 +1080,10 @@ func _bullet(from: Vector3, o: Vector2, dir: Vector2, dist: float, hit: int, pro
 	if hit > 0:
 		fx.blood(Vector3(e.x, 1.2, e.y), dir, 0.7 if pellets > 1 else 1.0)
 		hview.flash_at(e)
+		Sfx.at2("hit_flesh", e)
 	elif s.mat != "":
 		fx.impact(to, Vector3(s.n.x, 0, s.n.y), s.mat, 0.6 if pellets > 1 else 1.0)
+		Sfx.at({"metal": "hit_metal", "wall": "hit_wall"}.get(s.mat, "hit_wood"), to)
 
 
 static func _flight(d: float) -> float:
@@ -962,6 +1135,7 @@ func cl_item_gone(id: int) -> void:
 func cl_got(k: String, type: int, ammo: Array) -> void:
 	if me():
 		me().got(k, type, ammo)
+		Sfx.at2("pickup", me().pos)
 
 
 func item_near(p: Vector2) -> int:
@@ -1014,6 +1188,7 @@ func sv_trap(type: int, c: Vector2i, rot: int) -> void:
 func cl_trap(id: int, type: int, c: Vector2i, rot: int) -> void:
 	traps[id] = {"type": type, "c": c, "rot": rot, "charges": DB.TRAPS[type].charges, "cd": 0.8, "hp": DB.TRAPS[type].get("hp", 0.0), "fire": 0.0}
 	view.add_trap(id, type, c, rot)
+	Sfx.at2({"water": "splash", "oil": "splash", "tacks": "tacks"}.get(DB.TRAPS[type].id, "place"), (Vector2(c) + Vector2(trap_size(type, rot)) * 0.5) * Room.CELL)
 
 
 func _trap_area(t: Dictionary) -> Rect2:
@@ -1028,6 +1203,7 @@ func _server_traps(dt: float) -> void:
 		var d: Dictionary = DB.TRAPS[t.type]
 		var mul: float = t.get("mul", 1.0)
 		var area := _trap_area(t)
+		_by = "crush" if d.kind == "fall" else "trap"
 		if t.fire > 0.0:                                 # olio in fiamme
 			t.fire -= dt
 			for z in horde.in_rect(area.grow(0.2)):
@@ -1120,6 +1296,9 @@ func _burn_oil(t: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_oil(id: int) -> void:
 	view.burn_trap(id)
+	if traps.has(id):
+		var p := _trap_area(traps[id]).get_center()
+		Sfx.hold("oil%d" % id, "fire", Vector3(p.x, 0.2, p.y), 0.0, 7.0)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1129,6 +1308,9 @@ func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
 	var t: Dictionary = traps[id]
 	var mid := _trap_area(t).get_center()
 	var p := Vector3(mid.x, 0, mid.y)
+	var snd: String = TRAP_SOUND.get(DB.TRAPS[t.type].id, "")
+	if snd != "":
+		Sfx.at(snd, p)
 	match DB.TRAPS[t.type].id:
 		"mine", "copybomb": fx.boom(p)
 		"electric":
@@ -1177,6 +1359,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if phase <= P.SIEGE:
 		phase_t += dt
+	combo_t -= dt
+	if combo_t <= 0.0:
+		combo = 0
 	if bot_mode:
 		_sync_check(dt)
 	if not server:
@@ -1195,6 +1380,7 @@ func _physics_process(dt: float) -> void:
 	if phase <= P.SIEGE:
 		horde.tick(dt)
 		_server_traps(dt)
+		_by = ""
 		_server_turrets(dt)
 		_server_vitals(dt)
 	for z in horde.list:
@@ -1284,6 +1470,37 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam.size = minf(18.0, cam.size + 1.0)
 
 
+## Versi, colpi sulle porte, brusio dell'orda, telefoni esca e cuore: partono da ciò che si vede, su ogni computer per conto suo.
+func _voices(dt: float, m: Player) -> void:
+	if phase >= P.CLEAR:
+		return
+	var n := hview.items.size()
+	if n > 6:
+		Sfx.hold("horde", "horde", Vector3(m.pos.x, 1, m.pos.y), clampf(n / 6.0, 0.0, 12.0) - 8.0, 0.5)
+	if m.hp < 30.0 and not m.down:
+		Sfx.hold("heart", "heart", Vector3(m.pos.x, 1, m.pos.y), 0.0, 0.5)
+	_groan_t -= dt
+	if _groan_t > 0.0:
+		return
+	_groan_t = randf_range(0.18, 0.5)
+	for id in traps:
+		if DB.TRAPS[traps[id].type].kind == "decoy" and phase == P.SIEGE:
+			Sfx.at2("decoy", _trap_area(traps[id]).get_center())
+	if n == 0:
+		return
+	var all := hview.items.values()
+	var v: HordeView.V = all.pick_random()
+	for i in 3:                                      # più spesso i vicini
+		var o: HordeView.V = all.pick_random()
+		if o.pos.distance_squared_to(m.pos) < v.pos.distance_squared_to(m.pos):
+			v = o
+	if v.state == Horde.S.BANG:
+		Sfx.at2("door_bang", v.pos)
+	elif randf() < 0.25 + 0.5 / (1.0 + n * 0.1):
+		var d: Dictionary = DB.ZOMBIES[v.type]
+		Sfx.at2("brute" if d.id in ["brute", "boss"] else ("snarl" if d.id == "runner" else "groan"), v.pos, 0.0, 1.0 / (d.scale * v.size))
+
+
 func _process(dt: float) -> void:
 	var m := me()
 	if m == null or room == null:
@@ -1297,6 +1514,8 @@ func _process(dt: float) -> void:
 	var prev: Vector3 = cam.get_meta("f", focus)
 	focus = prev.lerp(focus, 1.0 - exp(-dt * 7.0))
 	cam.set_meta("f", focus)
+	Sfx.listen(Vector3(m.pos.x, 0.8, m.pos.y), cam_yaw)
+	_voices(dt, m)
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
 	jit += Vector3(fx.kick.x, 0, fx.kick.y)

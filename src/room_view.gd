@@ -62,7 +62,7 @@ func build(r: Room) -> void:
 	for c in get_children():
 		c.queue_free()
 	_side_g.clear()
-	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear(); turrets.clear()
+	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear(); _sway.clear(); turrets.clear()
 	var size := Vector2(r.w, r.h) * Room.CELL
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -253,20 +253,20 @@ func place_furn(f: Dictionary, dur: float) -> void:
 	tw.tween_property(m, "transform", mt, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
+var _sway := {}           # id -> oscillazione: molla smorzata, a = inclinazione (radianti) nel verso del mondo
 var _bars := {}           # id -> barra di resistenza, visibile per un po' dopo ogni colpo
 
 ## Colpo sul mobile: sobbalza, si inclina sempre di più man mano che cede e mostra quanto resta.
-func hurt_furn(id: int, left: float) -> void:
+func hurt_furn(id: int, left: float, dir := Vector2.ZERO) -> void:
 	if not furn.has(id):
 		return
 	var f: Dictionary = room.furn[id]
-	var m: Node3D = furn[id].get_node("M")
-	var worn := (1.0 - left)
 	if not f.toppled:
-		var lean := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.05 * worn
-		var tw := create_tween()
-		tw.tween_property(m, "rotation", lean + Vector3(randf_range(-0.05, 0.05), 0, 0.045 * signf(randf() - 0.5)), 0.05)
-		tw.tween_property(m, "rotation", lean, 0.14)
+		var s: Dictionary = _sway.get_or_add(id, {"a": Vector2.ZERO, "v": Vector2.ZERO, "rest": Vector2.ZERO})
+		var push := (dir if dir != Vector2.ZERO else Vector2.from_angle(randf() * TAU)).rotated(randf_range(-0.35, 0.35))
+		var tall: float = DB.FURN[f.type].tall                     # gli alti e leggeri oscillano di più
+		s.v += push * clampf(0.55 + tall * 0.75, 0.8, 1.9) * (0.75 + 0.6 * (1.0 - left))
+		s.rest = push * 0.05 * (1.0 - left)
 	if not _bars.has(id) or not is_instance_valid(_bars[id].node):
 		var n := Node3D.new()
 		for k in 2:
@@ -300,6 +300,7 @@ func hurt_furn(id: int, left: float) -> void:
 func remove_furn(id: int) -> void:
 	if furn.has(id):
 		_bars.erase(id)
+		_sway.erase(id)
 		furn[id].queue_free()
 		furn.erase(id)
 
@@ -334,6 +335,13 @@ func open_entry(i: int, fx: Fx = null) -> void:
 	tw.tween_property(leaf, "rotation:x", PI / 2 * 0.97, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(leaf, "position", Vector3(0, 0.06, 0.15), 0.35)
 	tw.chain().tween_property(leaf, "position:y", -0.3, 1.0).set_delay(6.0)
+
+
+## Circolare "Risparmio energetico": restano un filo di luce dalle plafoniere, le torce, gli ingressi rossi e l'uscita.
+func lights_out() -> void:
+	for l in _flicker:
+		l.light_energy = 0.18
+	_flicker.clear()
 
 
 func open_exit() -> void:
@@ -430,8 +438,39 @@ func remove_trap(id: int) -> void:
 		traps.erase(id)
 
 
+## Barcolla: si inclina attorno allo spigolo di base opposto al colpo, torna indietro e batte a terra.
+func _rock(dt: float) -> void:
+	for id in _sway.keys():
+		var s: Dictionary = _sway[id]
+		var f: Dictionary = room.furn.get(id, {})
+		if f.is_empty() or f.toppled or not furn.has(id):
+			_sway.erase(id)
+			continue
+		var h := minf(dt, 0.033)
+		s.v += ((s.rest - s.a) * 170.0 - s.v * 6.5) * h
+		s.a = (s.a + s.v * h).limit_length(0.17)
+		var n: Node3D = furn[id]
+		var m: Node3D = n.get_node("M")
+		var still: bool = s.v.length() < 0.01 and (s.a - s.rest).length() < 0.002
+		var ax := Vector3(s.a.y, 0, -s.a.x)                          # asse orizzontale perpendicolare alla spinta
+		var ang: float = s.a.length()
+		if ang < 0.0005:
+			m.transform = Transform3D.IDENTITY
+		else:
+			var d := Vector2(s.a) / ang
+			var half: float = skin(f).face(d)                         # perno sullo spigolo, così non affonda nel pavimento
+			var piv := Vector3(d.x, 0, d.y) * half
+			var b := Basis(ax.normalized(), ang)
+			var w := Transform3D(b, piv - b * piv)
+			var r := Transform3D(Basis(Vector3.UP, n.rotation.y), Vector3.ZERO)
+			m.transform = r.affine_inverse() * w * r
+		if still:
+			_sway.erase(id)
+
+
 func _process(dt: float) -> void:
 	_t += dt
+	_rock(dt)
 	for id in _bars.keys():
 		_bars[id].t -= dt
 		if _bars[id].t <= 0.0 and is_instance_valid(_bars[id].node):

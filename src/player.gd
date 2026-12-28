@@ -53,6 +53,7 @@ var _gun: Node3D
 var _gun_id := -1
 var _fingers: Node                  # dita chiuse sull'arma
 var _hands: GripModifier
+var _stance: StanceModifier
 var _hold := {}                     # presa: {id, n (normale della faccia), rel (dal centro del mobile), t}
 var _moving := 0.0                  # il mobile si è mosso da poco
 var _push_dir := 1.0                # 1 spinge, -1 tira
@@ -76,6 +77,7 @@ const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0
 	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
 	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
 var _slung := false
+var _stride := 0.0           # strada fatta dall'ultimo passo
 var _raise := 0.0
 var _clip_speed := {}
 
@@ -99,6 +101,9 @@ func _ready() -> void:
 	_aim = AimModifier.new()
 	_aim.socket = _model.find_child("socket_hand_r", true, false)
 	sk.add_child(_aim)
+	_stance = StanceModifier.new()
+	_stance.socket = _aim.socket
+	sk.add_child(_stance)
 	_hands = GripModifier.new()
 	sk.add_child(_hands)
 	var idx := maxi(0, world.players.size() - 1) % COLORS.size()
@@ -327,11 +332,17 @@ func act(k: String) -> void:
 		return
 	_act = k
 	_act_t = ACTS[k][2]
+	if k == "dodge":
+		Sfx.at2("swing", pos)
 
 
 func _two_handed() -> bool:
 	var w: Dictionary = DB.WEAPONS[weapon]
 	return w.muzzle > 0.4 and w.get("mode", "") != "melee"
+
+
+func pose_ok() -> bool:
+	return not down and _dash <= 0.0
 
 
 func _pose(dt: float) -> String:
@@ -680,6 +691,8 @@ func _shoot(c: Dictionary) -> void:
 	var a: Array = ammo[weapon]
 	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < mag_of(weapon) and a[1] != 0:
 		reloading = w.reload / (1.0 + stat("reload"))
+	if c.fire_just and grab < 0 and (reloading > 0.0 or a[0] <= 0):
+		Sfx.at2("dry", pos)
 	if grab >= 0 or sprinting or reloading > 0.0 or cooldown > 0.0 or a[0] <= 0:
 		return
 	if not (c.fire if w.auto else c.fire_just):
@@ -699,6 +712,12 @@ func _shoot(c: Dictionary) -> void:
 func fired(d: Vector2) -> void:
 	var id: String = DB.WEAPONS[weapon].id
 	world.fx.shot(id, muzzle(), d)
+	if DB.WEAPONS[weapon].get("mode", "") == "melee":
+		Sfx.at2("swing", pos)
+	elif DB.WEAPONS[weapon].get("mode", "") != "cone":        # i getti continui li tiene accesi cl_shot
+		Sfx.at(id, muzzle())
+	if Fx.GUNS.get(id, {}).has("sh"):
+		Sfx.later(0.45, "shells", position)
 	var k: float = Fx.GUNS.get(id, {}).get("k", 0.0)
 	recoil = minf(recoil + k, 2.2)
 	if local:
@@ -710,6 +729,11 @@ func next_trap() -> void:
 		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
 		if stock[trap_sel] > 0:
 			return
+
+
+## Mazza e ascia stanno alzate e si abbassano mentre si colpisce.
+func _tilt() -> float:
+	return StanceModifier.tilt_of(DB.WEAPONS[weapon].id) * (1.0 - sin(clampf(_swing / 0.28, 0.0, 1.0) * PI))
 
 
 func swing() -> void:
@@ -793,6 +817,10 @@ func _animate(dt: float) -> void:
 	_model.rotation.y = body_yaw
 	($Torch as Node3D).rotation.y = PI + aim_yaw
 	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
+	_stride += sp * dt if pose_ok() else 0.0
+	if _stride > (1.15 if sp > 2.0 else 0.72):
+		_stride = 0.0
+		Sfx.at("step", position, 3.0 if sprinting else 0.0)
 	var pose := _pose(dt)
 	var pushing := grab >= 0
 	_settle -= dt
@@ -813,6 +841,9 @@ func _animate(dt: float) -> void:
 	_model.position = Vector3(_shift.x, 0, _shift.y)
 	_swing = maxf(0.0, _swing - dt)
 	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
+	_stance.id = DB.WEAPONS[weapon].id
+	_stance.weight = _upper * (1.0 - _hands.weight)
+	_stance.yaw = _aim.yaw
 	if pose != _full:
 		_full = pose
 		_tree.set("parameters/full/transition_request", pose)
@@ -821,6 +852,8 @@ func _animate(dt: float) -> void:
 	if reloading > 0.0 and not _reload_on:
 		world.fx.dump_shells(DB.WEAPONS[weapon].id, muzzle() - Vector3(sin(aim_yaw), 0.15, cos(aim_yaw)) * 0.3)
 		act("reload")
+		if DB.WEAPONS[weapon].get("mode", "") != "melee":
+			Sfx.at2({"revolver": "reload_revolver", "shotgun": "reload_shell", "dbarrel": "reload_shell", "launcher": "reload_shell"}.get(DB.WEAPONS[weapon].id, "reload_mag"), pos, -7.0)
 		_tree.set("parameters/rts/scale", _reload_len["two" if _two_handed() else "one"] / maxf(reloading, 0.3))
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif reloading <= 0.0 and _reload_on:
@@ -837,7 +870,8 @@ func _animate(dt: float) -> void:
 		var need: float = 0.62 + w.muzzle
 		var room_ahead := world.room.ray(pos, Vector2(sin(aim_yaw), cos(aim_yaw)), need)
 		_raise = lerpf(_raise, acos(clampf((room_ahead - 0.45) / (need - 0.45), 0.15, 1.0)), 1.0 - exp(-dt * 14.0))
-		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI) * Basis(Vector3.RIGHT, _raise + recoil * 0.22)
+		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI) * Basis(Vector3.RIGHT, _raise + recoil * 0.22 + _tilt())
+		_stance.pitch = _raise + recoil * 0.22 + _tilt()
 		_gun.position = hand.inverse() * (level.z * recoil * 0.07)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
 	if _gun_id != weapon:

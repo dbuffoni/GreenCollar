@@ -28,6 +28,7 @@ const BANGS := ["attack", "bang_fists", "bang_claw", "bang_shoulder"]
 const SMASH := ["attack", "bang_fists", "bang_claw", "bang_shoulder", "slam_high", "ram", "shove", "slam_low", "reach_over", "kick"]
 const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # contro armadi e scaffali
 const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # contro scrivanie, divani e mobili ribaltati
+const FURY := ["bang_fists", "bang_claw", "slam_high", "shove", "slam_low", "reach_over"]      # ci si butta anche con la testa
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
 class V:
@@ -167,6 +168,8 @@ func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> Ima
 		for f in frames + 2:                       # due righe in più: interpolazione e chiusura del loop
 			var ff := f % frames if d[3] else mini(f, frames - 1)
 			ap.seek(minf(d[1] + ff / 30.0, an.length - 0.01), true)
+			if c in FURY:
+				_rage(sk, float(ff) / frames * maxf(1.0, round(frames / 30.0 / 1.15)), c in LOWS)
 			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			var hp0 := rel * sk.get_bone_global_pose(hips).origin
 			var fix := Transform3D.IDENTITY       # attacco e stordimento restano sul posto: la posizione la decide il server
@@ -191,6 +194,22 @@ func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> Ima
 			row += 1
 		_range[c].append_array([far, far_low])
 	return ImageTexture.create_from_image(Image.create_from_data(bn * 3, row, false, Image.FORMAT_RGBAF, data.to_byte_array()))
+
+
+## Rabbia: busto e testa caricano indietro e si scagliano sull'ostacolo insieme alle mani. beat: colpi trascorsi, frazione compresa.
+func _rage(sk: Skeleton3D, beat: float, low: bool) -> void:
+	var u := fposmod(beat, 1.0)
+	var k := -0.75 * smoothstep(0.0, 0.5, u) if u < 0.5 else (lerpf(-0.75, 1.0, smoothstep(0.5, 0.66, u)) if u < 0.66 else 1.0 - smoothstep(0.66, 1.0, u))
+	var shake := sin(beat * TAU * 3.0) * 0.10                            # la testa si agita fra un colpo e l'altro
+	for b: Array in [["Spine1", 0.10], ["Spine2", 0.12], ["Chest", 0.10], ["Neck1", 0.20], ["Head", 0.24]]:
+		var i := sk.find_bone(b[0])
+		if i < 0:
+			continue
+		var pb := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.get_rotation_quaternion()
+		var add := Quaternion(Vector3.RIGHT, k * b[1] * (1.25 if low else 1.0))
+		if b[0] in ["Neck1", "Head"]:
+			add = Quaternion(Vector3.UP, shake * (1.0 - maxf(k, 0.0))) * add
+		sk.set_bone_pose_rotation(i, pb.inverse() * add * pb * sk.get_bone_pose_rotation(i))
 
 
 func clear() -> void:
@@ -219,8 +238,16 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		items[id] = v
 	v.tpos = pos
 	v.tyaw = yaw
+	if state == Horde.S.ATTACK and v.state != state:
+		Sfx.at2("attack", pos, 0.0, 1.0 / DB.ZOMBIES[type].scale)
 	v.state = state
 	v.seen = time
+
+
+## Ogni pochi secondi cambia modo di colpire, ognuno coi suoi tempi.
+func _swap(v: V, from: Array, own: String) -> String:
+	var turn := int((time + v.ph) / (2.6 + v.rate))
+	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
 
 
 ## Una variante fra quelle disponibili, sempre la stessa per lo stesso zombie.
@@ -290,14 +317,14 @@ func _process(dt: float) -> void:
 		var sp := 1.0
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
-			Horde.S.BREAK: _set_clip(v, v.high); sp = 1.3 * v.rate
-			Horde.S.BREAK_LOW: _set_clip(v, v.low); sp = 1.3 * v.rate
+			Horde.S.BREAK: _set_clip(v, _swap(v, HIGHS, v.high)); sp = 1.75 * v.rate
+			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low)); sp = 1.75 * v.rate
 			Horde.S.TRIP: _set_clip(v, "trip" if _range.has("trip") else "stun"); sp = 2.2
 			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall" if _range.has("trip_fall") else "stun"); sp = 1.4
 			Horde.S.BANG:                          # alterna colpi e attese, ognuno coi suoi tempi
-				var busy := sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.35
-				_set_clip(v, v.bang if busy else "idle")
-				sp = 1.4 * v.rate
+				var busy := sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
+				_set_clip(v, _swap(v, HIGHS, v.bang) if busy else "idle")
+				sp = 1.75 * v.rate
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
 			Horde.S.SHOCKED: _set_clip(v, "shocked" if _range.has("shocked") else "stun"); sp = 1.2 * v.rate
 			Horde.S.FALLEN: _set_clip(v, "fallen" if _range.has("fallen") else "stun"); sp = 1.7 + 0.5 * v.rate

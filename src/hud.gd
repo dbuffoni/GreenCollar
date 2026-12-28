@@ -15,6 +15,10 @@ var help := PanelContainer.new()
 var cards := HBoxContainer.new()
 var boss := ProgressBar.new()
 var _shown: Array[int] = []
+var task := Label.new()             # circolare e obiettivo
+var combo := Label.new()
+var _combo := 0
+var _pop := 0.0
 
 
 func _label(l: Label, size: int, preset: int, y: float) -> void:
@@ -56,6 +60,15 @@ func _ready() -> void:
 	_label(fps, 14, Control.PRESET_TOP_RIGHT, 8)
 	fps.offset_left -= 330
 	_label(toast, 26, Control.PRESET_BOTTOM_WIDE, -110)
+	_label(task, 17, Control.PRESET_TOP_LEFT, 14)
+	task.offset_left += 24
+	task.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	task.custom_minimum_size.x = 330
+	_label(combo, 40, Control.PRESET_CENTER_RIGHT, -120)
+	combo.custom_minimum_size.x = 260
+	combo.offset_left -= 290
+	combo.offset_right -= 30
 	_cards()
 	_help()
 	_rich(left, Control.PRESET_BOTTOM_LEFT)
@@ -83,13 +96,14 @@ func _process(dt: float) -> void:
 			sub.modulate = Color.WHITE if k < 0 else DB.TIERS[k].color
 		World.P.CLEAR:
 			top.text = "PIANO %d SUPERATO" % world.level
-			sub.text = "Bottino %s  -  %d uccisi" % [DB.TIERS[maxi(0, DB.tier_for(t))].name, world.kills]
+			sub.text = "Bottino %s  -  %d uccisi  -  serie migliore %d%s" % [DB.TIERS[maxi(0, DB.tier_for(t))].name, world.kills, world.combo_best, "  -  obiettivo raggiunto: +1 carta" if world.goal_done() else ""]
 			if m.offer.is_empty():
 				big.text = "In attesa dei colleghi..." if world.players.size() > 1 else ""
 		World.P.WIN:
 			big.text = "TETTO RAGGIUNTO\nL'elicottero vi porta via. Per stanotte basta straordinari."
 		World.P.OVER:
 			big.text = "LICENZIATI\nPiano %d  -  %d:%02d  -  %d uccisi\n%s" % [world.level, int(t) / 60, int(t) % 60, world.kills, Save.rank()]
+	_task(dt)
 	var s := ""
 	for p: Player in world.players.values():
 		var c := "ff5544" if p.hp < 35 else "aaffaa"
@@ -111,6 +125,28 @@ func _process(dt: float) -> void:
 		hurt.color.a = 0.35
 	_hp = m.hp
 	hurt.color.a = move_toward(hurt.color.a, 0.18 if m.down else 0.0, dt * 0.8)
+
+
+## In alto a sinistra circolare e obiettivo; a destra la serie, che pulsa a ogni uccisione e sbiadisce quando sta per finire.
+func _task(dt: float) -> void:
+	task.visible = world.phase <= World.P.CLEAR
+	var g := world.goal
+	var n := world.goal_n
+	var memo := "" if world.memo.id == "" else "CIRCOLARE: %s\n%s\n\n" % [world.memo.name.to_upper(), world.memo.desc]
+	task.text = "%sOBIETTIVO (+1 carta)\n%s%s" % [memo, g.desc % g.n, "   FATTO" if world.goal_done() else ("   fallito" if n < 0 else "   %d/%d" % [n, g.n])]
+	task.modulate = Color(0.6, 1.0, 0.65) if world.goal_done() else (Color(0.6, 0.6, 0.6) if n < 0 else Color(1.0, 0.92, 0.7))
+	if world.phase == World.P.PREP and memo != "" and world.phase_t < 4.5 and world.phase_t > 0.3:
+		big.text = "CIRCOLARE INTERNA\n%s" % world.memo.name.to_upper()
+	if world.combo > _combo:
+		_pop = 1.0
+	_combo = world.combo
+	_pop = move_toward(_pop, 0.0, dt * 5.0)
+	combo.visible = _combo >= 3 and world.phase == World.P.SIEGE
+	combo.text = "x%d" % _combo
+	combo.pivot_offset = combo.size * 0.5
+	combo.scale = Vector2.ONE * (1.0 + minf(_combo / 90.0, 0.6) + _pop * 0.35)
+	combo.modulate = Color(1, 1, 1).lerp(Color(1.0, 0.3, 0.15), minf(_combo / 50.0, 1.0))
+	combo.modulate.a = clampf(world.combo_t / 1.2, 0.15, 1.0)
 
 
 ## Riquadro dei comandi, si apre e chiude con H.
@@ -180,6 +216,8 @@ func _show_cards(m: Player) -> void:
 	if now == _shown:
 		return
 	_shown = now.duplicate()
+	if not now.is_empty():
+		Sfx.ui("card")
 	for c in cards.get_children():
 		c.queue_free()
 	for i in now.size():
@@ -206,6 +244,7 @@ func _show_cards(m: Player) -> void:
 
 func _pick(i: int) -> void:
 	if i < _shown.size():
+		Sfx.ui("click")
 		world.rpc_id(1, "sv_pick", _shown[i])
 
 

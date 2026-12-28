@@ -1,0 +1,89 @@
+extends SceneTree
+## Circolari, obiettivi, serie e carte nuove.
+var fails := 0
+func ok(c: bool, m: String) -> void:
+	print(("  ok   " if c else "  FAIL ") + m)
+	if not c: fails += 1
+
+func card(id: String) -> int:
+	return Perks.LIST.find_custom(func(d: Dictionary) -> bool: return d.id == id)
+
+func _initialize() -> void:
+	var seen := {}
+	var goals := {}
+	for s in 400:
+		seen[Shift.memo(s, 4).id] = true
+		goals[Shift.goal(s, 4).id] = true
+	ok(seen.size() == Shift.MEMOS.size() - 1 and goals.size() == Shift.GOALS.size(), "escono tutte le circolari e tutti gli obiettivi")
+	ok(Shift.memo(5, 1).id == "" and Shift.memo(5, DB.BOSS_EVERY).id == "", "niente circolare al primo piano e col Direttore")
+	var m: Node = load("res://src/main.tscn").instantiate()
+	root.add_child(m)
+	await process_frame
+	Save.off = true
+	m._solo()
+	await create_timer(0.2).timeout
+	var w: World = m.world
+	var p: Player = w.me()
+	for id: String in ["blackout", "rush", "wet", "stock", "gas", "promo"]:      # ogni circolare regge un piano vero
+		var s := 0
+		while Shift.memo(s, 4).id != id: s += 1
+		w.cl_room(s, 4, [])
+		w.horde.setup(w.room, 4)
+		w.horde.memo = w.memo
+		w.cl_phase(World.P.SIEGE, 0.0, false)
+		for i in 12: w.horde.spawn(0, i % w.room.entries.size())
+		await create_timer(0.15).timeout
+		for z in w.horde.list.duplicate():
+			z.entry = -1
+			z.pos = w.room.nearest_free(w.room.start + Vector2(2, 0))
+			w.horde.damage(z, 9999.0, Vector2.RIGHT, 1.0)
+		await create_timer(0.1).timeout
+		ok(w.memo.id == id and w.kills >= 12, "circolare %s: piano giocabile" % id)
+	w.cl_room(1, 1, [])
+	w.horde.setup(w.room, 1); w.horde.memo = w.memo
+	w.cl_phase(World.P.SIEGE, 0.0, false)
+	w._vit[1].hp = 50.0
+	p.active_cd = 9.0
+	w.goal = Shift.GOALS[0]; w.goal_n = 0
+	var before := w.items.size()
+	for i in 25: w.cl_died(60000, Vector2.RIGHT)
+	await process_frame
+	ok(w.combo == 25 and is_equal_approx(w._vit[1].hp, 60.0), "serie da 10: salute a tutti")
+	ok(p.active_cd <= 0.0 and p.adren > 4.0, "serie da 25: abilità e adrenalina")
+	ok(w.goal_done(), "obiettivo della serie raggiunto")
+	for i in 25: w.cl_died(60000, Vector2.RIGHT)
+	await process_frame
+	ok(w.items.size() == before + 1, "serie da 50: arriva un rifornimento")
+	for i in 40: w.cl_died(60000, Vector2.RIGHT)
+	await create_timer(0.1).timeout
+	w.combo_t = 0.05
+	await create_timer(0.2).timeout
+	ok(w.combo == 0 and w.combo_best == 90, "la serie finisce, la migliore resta")
+	w._deal()
+	ok(w.offers[1].left == 2, "obiettivo raggiunto: una scelta in più")
+	w.goal = Shift.GOALS[4]; w.goal_n = 5
+	w._goal(0, true)
+	w._goal(1)
+	ok(w.goal_n == -1, "obiettivo fallito resta fallito")
+	p.perks = {card("thorns"): 1, card("tough"): 1}
+	var z := w.horde.spawn(0, 0)
+	z.entry = -1; z.pos = p.pos + Vector2(0.5, 0)
+	var hp := z.hp
+	w._hurt(1, 1.0)
+	await process_frame
+	ok(z.hp < hp, "reclamo formale ferisce chi morde")
+	var id: int = w.room.furn.keys()[0]
+	hp = w.room.furn[id].hp
+	w._hurt_furn(id, 20.0)
+	w.room.entries[0].open = true                      # spigolo di muro dietro la porta: non è un mobile da sfondare
+	var en: Dictionary = w.room.entries[0]
+	var cell := w.room.idx(Room.cell_of(en.pos + en.dir * 0.3))
+	w.room.kind[cell] = Room.WALL
+	w.room.owner_id[cell] = -2
+	z = w.horde.spawn(0, 0)
+	z.pos = en.pos - en.dir * 0.1; z.state = Horde.S.ENTER
+	w.horde._step(z, 0.05)
+	ok(z.state == Horde.S.ENTER, "uno spigolo di muro non è un mobile da sfondare")
+	ok(is_equal_approx(hp - w.room.furn[id].hp, 15.0), "ferramenta: mobili più resistenti")
+	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	quit(fails)

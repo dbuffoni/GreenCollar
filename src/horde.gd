@@ -50,6 +50,7 @@ var list: Array[Z] = []
 var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
 var players := {}              # peer -> Vector2, solo chi è in piedi
 var hp_scale := 1.0
+var memo := {}                 # circolare del piano (Shift)
 var _next_id := 1
 var _hash := {}
 var _flow_t := 0.0
@@ -76,8 +77,8 @@ func spawn(type: int, entry: int) -> Z:
 	z.id = _next_id
 	_next_id = _next_id % 60000 + 1
 	z.type = type
-	z.hp = DB.ZOMBIES[type].hp * hp_scale
-	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.65, 1.4)
+	z.hp = DB.ZOMBIES[type].hp * hp_scale * memo.get("hp", 1.0)
+	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.65, 1.4) * memo.get("speed", 1.0)
 	z.age = rng.randf_range(0.0, 60.0)
 	z.sway = rng.randf_range(0.25, 0.85)
 	z.freq = rng.randf_range(0.6, 1.9)
@@ -134,7 +135,11 @@ func _step(z: Z, dt: float) -> void:
 			z.state = S.ENTER
 			var inner: Vector2 = z.pos + e.dir * maxf(0.3, 0.25 - depth)
 			if depth > -0.45 and room.kind_at(inner) != Room.FREE:
-				_break(z, room.owner_id[room.idx(Room.cell_of(inner))])
+				var fid := room.owner_id[room.idx(Room.cell_of(inner))]
+				if fid >= 0:
+					_break(z, fid)
+				else:                              # uno spigolo di muro, non un mobile: rientra verso il centro della porta
+					want = (e.pos + e.dir * 0.8 - z.pos).normalized() * z.speed
 			else:
 				want = e.dir * z.speed
 	elif z.stun > 0.0:
@@ -298,6 +303,9 @@ func _trip_on_bodies(z: Z) -> void:
 	if z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "boss"]:
 		return
 	z.look = 0.3
+	if memo.get("id", "") == "wet" and rng.randf() < 0.05:
+		trip(z, Vector2(sin(z.yaw), cos(z.yaw)))
+		return
 	for b in bodies:
 		if b.distance_squared_to(z.pos) < 0.2:
 			if rng.randf() < 0.14:

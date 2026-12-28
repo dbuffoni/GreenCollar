@@ -29,27 +29,28 @@ const TOPPLED_LEN := 4      # celle occupate da un mobile alto quando è a terra
 
 ## La prima è l'arma di partenza: riserva infinita (-1). Le altre si raccolgono, una alla volta, e finiscono.
 ## lvl: dal piano. mode: assente = proiettile; cone = getto; melee = arco davanti; blast = esplosione; chain = fulmine a catena.
-## burn / slow / stun: secondi di effetto. Mischia ed estintore non si ricaricano: il numero è la loro durata.
+## Ritmo: burst + gap = raffica di n colpi a distanza gap, poi rate di pausa; spin = quante volte più lenta parte, prima di prendere giri.
+## homer: ogni n colpi a segno di fila uno vale doppio e lancia via tutti. burn / slow / stun: secondi di effetto. Mischia ed estintore non si ricaricano: il numero è la loro durata.
 const WEAPONS: Array[Dictionary] = [
-	{"id": "revolver", "name": "Revolver", "dmg": 40.0, "rate": 0.34, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
-		"pellets": 1, "spread": 1.0, "range": 16.0, "pierce": 0, "kb": 2.0, "muzzle": 0.28, "lvl": 1},
-	{"id": "pistol", "name": "Pistola", "dmg": 28.0, "rate": 0.16, "auto": false, "mag": 14, "reload": 1.0, "reserve": 70,
-		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 1.2, "muzzle": 0.2, "lvl": 1},
-	{"id": "shotgun", "name": "Fucile a pompa", "dmg": 15.0, "rate": 0.75, "auto": false, "mag": 6, "reload": 2.2, "reserve": 24,
-		"pellets": 8, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 3.2, "muzzle": 0.75, "lvl": 1},
-	{"id": "rifle", "name": "Fucile d'assalto", "dmg": 21.0, "rate": 0.11, "auto": true, "mag": 30, "reload": 1.8, "reserve": 120,
-		"pellets": 1, "spread": 2.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2},
-	{"id": "smg", "name": "Mitraglietta", "dmg": 13.0, "rate": 0.065, "auto": true, "mag": 36, "reload": 1.4, "reserve": 180,
-		"pellets": 1, "spread": 5.0, "range": 11.0, "pierce": 0, "kb": 0.5, "muzzle": 0.32, "lvl": 1},
-	{"id": "dbarrel", "name": "Doppietta", "dmg": 19.0, "rate": 0.28, "auto": false, "mag": 2, "reload": 1.5, "reserve": 28,
-		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 5.0, "muzzle": 0.56, "lvl": 1},
-	{"id": "sniper", "name": "Fucile di precisione", "dmg": 170.0, "rate": 1.0, "auto": false, "mag": 5, "reload": 2.4, "reserve": 20,
-		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 6, "kb": 4.0, "muzzle": 0.86, "lvl": 2},
-	{"id": "lmg", "name": "Mitragliatrice", "dmg": 24.0, "rate": 0.085, "auto": true, "mag": 90, "reload": 4.0, "reserve": 180,
-		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.4, "muzzle": 0.7, "lvl": 3},
+	{"id": "revolver", "name": "Revolver", "dmg": 52.0, "rate": 0.44, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
+		"pellets": 1, "spread": 1.0, "range": 16.0, "pierce": 0, "kb": 3.2, "muzzle": 0.28, "lvl": 1},
+	{"id": "pistol", "name": "Pistola", "dmg": 23.0, "rate": 0.13, "auto": false, "mag": 17, "reload": 1.0, "reserve": 85,
+		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 0.9, "muzzle": 0.2, "lvl": 1},
+	{"id": "shotgun", "name": "Fucile a pompa", "dmg": 18.0, "rate": 0.9, "auto": false, "mag": 6, "reload": 2.2, "reserve": 24,
+		"pellets": 9, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 4.0, "muzzle": 0.75, "lvl": 1},
+	{"id": "rifle", "name": "Fucile d'assalto", "dmg": 30.0, "rate": 0.36, "auto": true, "mag": 30, "reload": 1.8, "reserve": 120,
+		"pellets": 1, "spread": 1.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2, "burst": 3, "gap": 0.065},
+	{"id": "smg", "name": "Mitraglietta", "dmg": 10.0, "rate": 0.05, "auto": true, "mag": 45, "reload": 1.4, "reserve": 225,
+		"pellets": 1, "spread": 6.5, "range": 11.0, "pierce": 0, "kb": 0.35, "muzzle": 0.32, "lvl": 1},
+	{"id": "dbarrel", "name": "Doppietta", "dmg": 19.0, "rate": 0.12, "auto": false, "mag": 2, "reload": 1.5, "reserve": 28,
+		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 6.5, "muzzle": 0.56, "lvl": 1},
+	{"id": "sniper", "name": "Fucile di precisione", "dmg": 230.0, "rate": 1.3, "auto": false, "mag": 5, "reload": 2.4, "reserve": 20,
+		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 8, "kb": 6.0, "muzzle": 0.86, "lvl": 2},
+	{"id": "lmg", "name": "Mitragliatrice", "dmg": 25.0, "rate": 0.075, "auto": true, "mag": 100, "reload": 4.0, "reserve": 200,
+		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.8, "muzzle": 0.7, "lvl": 3, "spin": 2.8},
 	{"id": "crossbow", "name": "Balestra", "dmg": 120.0, "rate": 0.9, "auto": false, "mag": 1, "reload": 1.0, "reserve": 24,
 		"pellets": 1, "spread": 0.4, "range": 20.0, "pierce": 8, "kb": 2.0, "muzzle": 0.48, "lvl": 1},
-	{"id": "nailgun", "name": "Sparachiodi", "dmg": 16.0, "rate": 0.12, "auto": true, "mag": 40, "reload": 1.6, "reserve": 160,
+	{"id": "nailgun", "name": "Sparachiodi", "dmg": 15.0, "rate": 0.105, "auto": true, "mag": 40, "reload": 1.6, "reserve": 160,
 		"pellets": 1, "spread": 3.0, "range": 10.0, "pierce": 0, "kb": 0.2, "muzzle": 0.18, "lvl": 1, "slow": 1.6},
 	{"id": "flamer", "name": "Lanciafiamme", "dmg": 3.0, "rate": 0.06, "auto": true, "mag": 120, "reload": 2.8, "reserve": 120,
 		"pellets": 1, "spread": 1.0, "range": 4.8, "pierce": 0, "kb": 0.0, "muzzle": 0.52, "lvl": 3, "mode": "cone", "arc": 15.0, "burn": 3.5},
@@ -59,10 +60,10 @@ const WEAPONS: Array[Dictionary] = [
 		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7},
 	{"id": "extinguisher", "name": "Estintore", "dmg": 2.0, "rate": 0.07, "auto": true, "mag": 160, "reload": 1.0, "reserve": 0,
 		"pellets": 1, "spread": 1.0, "range": 4.5, "pierce": 0, "kb": 1.6, "muzzle": 0.3, "lvl": 2, "mode": "cone", "arc": 20.0, "slow": 2.5},
-	{"id": "bat", "name": "Mazza chiodata", "dmg": 60.0, "rate": 0.5, "auto": false, "mag": 45, "reload": 0.5, "reserve": 0,
-		"pellets": 1, "spread": 1.0, "range": 1.8, "pierce": 0, "kb": 7.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 70.0, "stun": 0.4},
-	{"id": "axe", "name": "Ascia antincendio", "dmg": 135.0, "rate": 0.8, "auto": false, "mag": 32, "reload": 0.5, "reserve": 0,
-		"pellets": 1, "spread": 1.0, "range": 1.8, "pierce": 0, "kb": 3.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0},
+	{"id": "bat", "name": "Mazza chiodata", "dmg": 150.0, "rate": 0.42, "auto": false, "mag": 60, "reload": 0.5, "reserve": 0,
+		"pellets": 1, "spread": 1.0, "range": 2.15, "pierce": 0, "kb": 11.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 85.0, "stun": 0.9, "homer": 3},
+	{"id": "axe", "name": "Ascia antincendio", "dmg": 260.0, "rate": 0.8, "auto": false, "mag": 40, "reload": 0.5, "reserve": 0,
+		"pellets": 1, "spread": 1.0, "range": 1.95, "pierce": 0, "kb": 4.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0},
 ]
 
 const MAX_TRAPS := 3        # trappole trasportabili in tutto

@@ -52,3 +52,5 @@ Al massimo 3 trappole. Acqua e scossa si sommano, l'olio prende fuoco. Da soli c
 Ogni piano ha un obiettivo facoltativo (una carta in più) e, dal secondo, una circolare: un imprevisto che cambia le regole
 (luci spente, zombie veloci ma fragili, pavimento bagnato...). Le uccisioni ravvicinate della squadra fanno serie: premi a 10,
 25, 50 e 90; più la serie è lunga, meno tempo c'è per la successiva. Dati in `shift.gd`.
+Ogni arma ha il suo ritmo (raffica, giri che salgono, colpo singolo: campi `burst`, `gap`, `spin` in `db.gd`); `tests/test_fire.gd`
+stampa colpi e danni al secondo. La mischia è a corto raggio ma molto forte: la mazza stende gruppi e ogni terzo colpo di fila vale doppio.

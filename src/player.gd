@@ -35,6 +35,8 @@ var msg := ""
 var msg_t := 0.0
 var _ask_t := 0.0
 var cooldown := 0.0
+var _burst := 0              # colpi ancora da sparare nella raffica
+var _spin := 0.0             # giri della mitragliatrice, 0..1
 var reloading := 0.0
 var trap_sel := 0
 var stock: Array[int] = []
@@ -432,6 +434,8 @@ func _local(dt: float) -> void:
 	if c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
 		weapon = c.weapon
 		reloading = 0.0
+		_burst = 0
+		_spin = 0.0
 	if reloading > 0.0:
 		reloading -= dt
 		if reloading <= 0.0:
@@ -693,12 +697,23 @@ func _shoot(c: Dictionary) -> void:
 		reloading = w.reload / (1.0 + stat("reload"))
 	if c.fire_just and grab < 0 and (reloading > 0.0 or a[0] <= 0):
 		Sfx.at2("dry", pos)
-	if grab >= 0 or sprinting or reloading > 0.0 or cooldown > 0.0 or a[0] <= 0:
+	if cooldown < -0.12:                                   # grilletto lasciato: i giri calano
+		_spin = maxf(0.0, _spin - get_process_delta_time() * 1.6)
+	if grab >= 0 or sprinting or reloading > 0.0 or a[0] <= 0:
+		_burst = 0
 		return
-	if not (c.fire if w.auto else c.fire_just):
+	if cooldown > 0.0 or not (_burst > 0 or (c.fire if w.auto else c.fire_just)):
 		return
 	a[0] -= 1
-	cooldown = w.rate / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)
+	var wait: float = w.rate
+	if w.has("burst"):
+		_burst = (_burst if _burst > 0 else int(w.burst)) - 1
+		if _burst > 0:
+			wait = w.gap
+	if w.has("spin"):
+		wait *= lerpf(w.spin, 1.0, _spin)
+		_spin = minf(1.0, _spin + 0.075)
+	cooldown = maxf(cooldown, -0.02) + wait / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)      # il resto del fotogramma non si perde
 	stats.shots += 1
 	var dirs := PackedVector2Array()
 	fired(Vector2(sin(aim_yaw), cos(aim_yaw)))
@@ -715,7 +730,7 @@ func fired(d: Vector2) -> void:
 	if DB.WEAPONS[weapon].get("mode", "") == "melee":
 		Sfx.at2("swing", pos)
 	elif DB.WEAPONS[weapon].get("mode", "") != "cone":        # i getti continui li tiene accesi cl_shot
-		Sfx.at(id, muzzle())
+		Sfx.at(id, muzzle(), 0.0, 1.0 + _spin * 0.06)
 	if Fx.GUNS.get(id, {}).has("sh"):
 		Sfx.later(0.45, "shells", position)
 	var k: float = Fx.GUNS.get(id, {}).get("k", 0.0)

@@ -59,6 +59,7 @@ var goal_n := 0                            # avanzamento; -1 = fallito
 var combo := 0
 var combo_best := 0
 var combo_t := 0.0
+var _homers := {}                          # peer -> [colpi a segno di fila, istante]
 var _by := ""                              # chi sta uccidendo adesso: "trap", "crush" o altro (solo server)
 var _env: Environment
 var _moon: DirectionalLight3D
@@ -996,7 +997,13 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 				r = horde.arc(o, d.normalized(), w, mul)
 				if w.has("burn"):
 					_ignite(o, d.normalized(), w.range)
-			"melee": r = horde.arc(o, d.normalized(), w, mul)
+			"melee":
+				var home := _homer(q, w)
+				r = horde.arc(o, d.normalized(), w, mul * (2.0 if home else 1.0))
+				if r.hits > 0 and w.has("homer"):
+					_homers[q] = [0 if home else _homers.get(q, [0, 0.0])[0] + 1, Time.get_ticks_msec()]
+					if home:
+						rpc("cl_homer", q, o + d.normalized())
 			"chain": r = horde.chain(o, d.normalized(), w, mul)
 			"blast":
 				var probe := w.duplicate()                  # la granata in volo non sposta nessuno: spinge lo scoppio
@@ -1021,6 +1028,30 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 		if _leech[q] >= 10:
 			_leech[q] -= 10
 			_heal(q, pl.stat("leech"))
+
+
+## Fuoricampo: il terzo colpo a segno di fila vale doppio e fa volare tutti.
+func _homer(q: int, w: Dictionary) -> bool:
+	if not w.has("homer"):
+		return false
+	var h: Array = _homers.get(q, [0, 0])
+	if Time.get_ticks_msec() - h[1] > 2500:
+		_homers[q] = [0, 0]
+		return false
+	if h[0] < w.homer - 1:
+		return false
+	w.kb *= 1.8
+	w["stun"] = 1.8
+	return true
+
+
+@rpc("authority", "call_local", "unreliable")
+func cl_homer(q: int, at: Vector2) -> void:
+	fx.flash(Vector3(at.x, 1.2, at.y), Color(1.0, 0.85, 0.5), 9.0, 0.25)
+	Sfx.at2("explosion", at, -12.0, 1.7)
+	if players.has(q) and players[q].local:
+		fx.shake = maxf(fx.shake, 0.22)
+		players[q].say("FUORICAMPO!")
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -1064,19 +1095,19 @@ func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: Packe
 			"blast":
 				fx.grenade(from, Vector3(pts[i].x, 0.5, pts[i].y), _flight(o.distance_to(pts[i])))
 			_:
-				_bullet(from, o, dirs[i], ends[i], hits[i], Fx.GUNS.get(w.id, {}).get("proj", ""), dirs.size())
+				_bullet(from, o, dirs[i], ends[i], hits[i], Fx.GUNS.get(w.id, {}).get("proj", ""), dirs.size(), w.id)
 	if p.local:
-		fx.shake = maxf(fx.shake, 0.06 if dirs.size() > 1 else 0.012)
+		fx.shake = maxf(fx.shake, 0.035 * pow(Fx.GUNS.get(w.id, {}).get("k", 0.4), 1.4))
 
 
 ## Un proiettile: scia, poi l'impatto su quello che ha trovato, quando ci arriva.
-func _bullet(from: Vector3, o: Vector2, dir: Vector2, dist: float, hit: int, proj: String, pellets: int) -> void:
+func _bullet(from: Vector3, o: Vector2, dir: Vector2, dist: float, hit: int, proj: String, pellets: int, gun := "") -> void:
 	var e := o + dir * dist
 	var s := {"mat": ""} if hit > 0 and proj != "" else fx.surface(o, dir, dist)
 	var to := Vector3(e.x, 1.22 + randf_range(-0.12, 0.12), e.y)
 	if s.mat != "":
 		to = Vector3(s.p.x, to.y, s.p.y)
-	fx.tracer(from, to, false, proj, s.mat != "" and proj != "")
+	fx.tracer(from, to, false, proj, s.mat != "" and proj != "", gun)
 	if hit > 0:
 		fx.blood(Vector3(e.x, 1.2, e.y), dir, 0.7 if pellets > 1 else 1.0)
 		hview.flash_at(e)

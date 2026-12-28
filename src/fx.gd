@@ -5,18 +5,24 @@ extends Node3D
 ## Per arma: fl fiammata (0 = nessuna), sh bossolo [dimensioni, colore], k rinculo, sm fumo, proj proiettile visibile.
 const BRASS := Color(0.85, 0.6, 0.22)
 const GUNS := {
-	"revolver": {"fl": 0.9, "k": 1.0, "sm": 1.0},
-	"pistol": {"fl": 0.6, "k": 0.6, "sm": 0.5, "sh": [Vector3(0.012, 0.012, 0.03), BRASS]},
-	"shotgun": {"fl": 1.5, "k": 1.6, "sm": 1.8, "sh": [Vector3(0.022, 0.022, 0.065), Color(0.65, 0.06, 0.04)]},
-	"rifle": {"fl": 0.85, "k": 0.45, "sm": 0.4, "sh": [Vector3(0.012, 0.012, 0.045), BRASS]},
-	"smg": {"fl": 0.55, "k": 0.3, "sm": 0.3, "sh": [Vector3(0.011, 0.011, 0.026), BRASS]},
+	"revolver": {"fl": 1.2, "k": 1.35, "sm": 1.0},
+	"pistol": {"fl": 0.6, "k": 0.5, "sm": 0.5, "sh": [Vector3(0.012, 0.012, 0.03), BRASS]},
+	"shotgun": {"fl": 1.5, "k": 1.8, "sm": 1.8, "sh": [Vector3(0.022, 0.022, 0.065), Color(0.65, 0.06, 0.04)]},
+	"rifle": {"fl": 0.85, "k": 0.4, "sm": 0.4, "sh": [Vector3(0.012, 0.012, 0.045), BRASS]},
+	"smg": {"fl": 0.45, "k": 0.16, "sm": 0.3, "sh": [Vector3(0.011, 0.011, 0.026), BRASS]},
 	"dbarrel": {"fl": 1.8, "k": 2.0, "sm": 2.2},
-	"sniper": {"fl": 1.7, "k": 2.0, "sm": 1.6, "sh": [Vector3(0.016, 0.016, 0.075), BRASS]},
-	"lmg": {"fl": 1.0, "k": 0.5, "sm": 0.5, "sh": [Vector3(0.014, 0.014, 0.055), BRASS]},
+	"sniper": {"fl": 1.7, "k": 2.2, "sm": 1.6, "sh": [Vector3(0.016, 0.016, 0.075), BRASS]},
+	"lmg": {"fl": 1.25, "k": 0.6, "sm": 0.5, "sh": [Vector3(0.014, 0.014, 0.055), BRASS]},
 	"crossbow": {"fl": 0.0, "k": 0.5, "sm": 0.0, "proj": "bolt"},
 	"nailgun": {"fl": 0.0, "k": 0.25, "sm": 0.15, "proj": "nail"},
 	"launcher": {"fl": 0.7, "k": 1.4, "sm": 1.5},
 	"tesla": {"fl": 0.0, "k": 0.6, "sm": 0.0},
+}
+## Scia del proiettile: [lunghezza, spessore, colore, velocità].
+const TRACE := {
+	"revolver": [2.8, 0.022, Color(1.9, 1.15, 0.5), 110.0], "pistol": [1.6, 0.012, Color(1.5, 1.2, 0.7), 120.0], "smg": [0.9, 0.009, Color(1.5, 1.35, 0.8), 105.0],
+	"rifle": [2.4, 0.014, Color(1.6, 1.2, 0.6), 140.0], "lmg": [3.2, 0.021, Color(2.0, 0.8, 0.3), 130.0], "sniper": [9.0, 0.028, Color(1.5, 1.7, 2.0), 220.0],
+	"shotgun": [1.1, 0.010, Color(1.7, 1.0, 0.45), 95.0], "dbarrel": [1.3, 0.013, Color(1.9, 0.9, 0.35), 90.0],
 }
 const MATS := {      # colori di schegge per materiale
 	"wood": [Color(0.42, 0.27, 0.15), Color(0.6, 0.42, 0.25), Color(0.3, 0.18, 0.1)],
@@ -308,7 +314,7 @@ func dump_shells(id: String, p: Vector3) -> void:
 
 
 ## Tracciante: una scia corta che corre dalla volata al bersaglio. proj: dardo o chiodo, che resta piantato.
-func tracer(a: Vector3, b: Vector3, electric := false, proj := "", stick := false) -> void:
+func tracer(a: Vector3, b: Vector3, electric := false, proj := "", stick := false, gun := "") -> void:
 	if electric:
 		arc(a, b)
 		return
@@ -318,7 +324,9 @@ func tracer(a: Vector3, b: Vector3, electric := false, proj := "", stick := fals
 	match proj:
 		"bolt": _live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": 38.0, "len": 0.42, "w": 0.016, "c": Color(0.55, 0.42, 0.3), "stick": stick})
 		"nail": _live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": 45.0, "len": 0.1, "w": 0.01, "c": Color(0.8, 0.85, 0.9), "stick": stick})
-		_: _live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": 130.0, "len": 2.4, "w": 0.014, "c": Color(1.0, 0.78, 0.42) * 1.6, "stick": false})
+		_:
+			var q: Array = TRACE.get(gun, TRACE.rifle)
+			_live.append({"a": a, "b": b, "l": l, "s": 0.0, "v": q[3], "len": q[0], "w": q[1], "c": q[2], "stick": false})
 
 
 ## Granata: parabola con scia di fumo; lo scoppio lo comanda il server.

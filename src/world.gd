@@ -37,6 +37,7 @@ var god := false               # solo per misure
 var bench := 0
 var first := 1
 var server := false
+var coffee := true              # da soli: ci si rialza una volta per piano
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var _busy := {}                # mobile -> istante in cui torna libero
 var _spawn := 0.0
@@ -178,6 +179,8 @@ func new_room(lvl: int) -> void:
 			rpc("cl_perks", q, {}, -1)
 		v.hp = 100.0 if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
+		v["self"] = 0.0
+	coffee = true
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
 	for i in room.items:
@@ -274,6 +277,8 @@ func _server_phase(dt: float) -> void:
 			var at := 0
 			for q in players:
 				if _vit[q].down:
+					if _vit[q].get("self", 0.0) > 0.0:         # si sta rialzando da solo
+						up += 1
 					continue
 				up += 1
 				var d: Vector2 = players[q].pos - room.exit.pos
@@ -304,7 +309,7 @@ func _spawner(dt: float) -> void:
 			if horde.spawn(horde.rng.randi() % 2, horde.rng.randi() % room.entries.size()) == null:
 				break
 		return
-	var pf := 1.0 + 0.55 * (players.size() - 1)
+	var pf := 0.72 + 0.62 * (players.size() - 1)          # da soli l'orda è più rada
 	var cap := minf(20.0 + phase_t * 0.5 + level * 6, 130.0) * pf
 	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf
 	while _spawn >= 1.0:
@@ -329,7 +334,33 @@ func _hurt(q: int, dmg: float) -> void:
 		v.down = true
 		v.bleed = BLEED
 		v.revive = 0.0
+		if coffee and players.size() == 1:
+			coffee = false
+			v["self"] = 2.2
 	_push_vitals()
+
+
+func _second_coffee(q: int, dt: float) -> void:
+	var v: Dictionary = _vit[q]
+	if v.get("self", 0.0) <= 0.0:
+		return
+	v.self -= dt
+	v.bleed = BLEED
+	if v.self <= 0.0:
+		v.down = false
+		v.hp = 60.0
+		var at: Vector2 = players[q].pos
+		for z in horde.in_radius(at, 3.4):
+			horde.damage(z, 15.0, (z.pos - at).normalized(), 9.0, 1.5)
+		rpc("cl_ability", q, "shock")
+		rpc("cl_say", q, "SECONDO CAFFÈ: non ce n'è un altro su questo piano")
+		_push_vitals()
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_say(q: int, t: String) -> void:
+	if players.has(q) and players[q].local:
+		players[q].say(t)
 
 
 func _max_hp(q: int) -> float:
@@ -442,6 +473,7 @@ func sv_ability(dir: Vector2) -> void:
 				if players[o].pos.distance_to(p) < 4.0:
 					_heal(o, 40.0)
 		"wall":
+			var had := room.furn.size()
 			var rot: int = 0 if absf(dir.y) > absf(dir.x) else 1
 			var c := Room.cell_of(ahead) - Room.footprint("cabinet", rot, false) / 2
 			for o in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
@@ -451,10 +483,20 @@ func sv_ability(dir: Vector2) -> void:
 					rpc("cl_furn_new", {"id": _furn_id, "type": "cabinet", "c": c + o, "rot": rot, "toppled": false, "hp": float(DB.FURN.cabinet.hp)})
 					_shove(_furn_id)
 					break
+			if room.furn.size() == had:
+				rpc_id(q, "cl_refund")
+				return
 		"turret":
 			_trap_id += 1
 			rpc("cl_turret", _trap_id, room.nearest_free(ahead), q, 15.0)
 	rpc("cl_ability", q, id)
+
+
+## Lo schedario non ci stava: l'abilità non si consuma.
+@rpc("authority", "call_local", "reliable")
+func cl_refund() -> void:
+	me().active_cd = 0.5
+	me().say("Non c'è spazio qui davanti")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -545,6 +587,7 @@ func _server_vitals(dt: float) -> void:
 		var v: Dictionary = _vit[q]
 		if not v.down:
 			continue
+		_second_coffee(q, dt)
 		dirty = true
 		var helped := false
 		for o in players:
@@ -1010,6 +1053,18 @@ func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
 
 
 # ---------- rete continua ----------
+## Gesti visibili anche agli altri: ricarica, trappola, schivata.
+@rpc("any_peer", "unreliable")
+func cl_act(k: String, t: float) -> void:
+	var p: Player = players.get(multiplayer.get_remote_sender_id())
+	if p == null:
+		return
+	if k == "reload":
+		p.reloading = clampf(t, 0.0, 6.0)
+	elif Player.ACTS.has(k):
+		p.act(k)
+
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func cl_state(p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
 	var q: Player = players.get(multiplayer.get_remote_sender_id())
@@ -1074,7 +1129,11 @@ func _sync_check(dt: float) -> void:
 	_chk -= dt
 	if _chk <= 0.0:
 		_chk = 2.0
-		rpc_id(1, "sv_check", h, "piano %d t=%.1f mobili=%d trappole=%s griglia=%d" % [level, phase_t, room.furn.size(), traps.keys(), hash(room.kind)])
+		rpc_id(1, "sv_check", h, _state_text())
+
+
+func _state_text() -> String:
+	return "piano %d fase %d t=%.1f mobili=%s trappole=%s oggetti=%s aperti=%s griglia=%d" % [level, phase, phase_t, hash(room.furn.keys()), traps.keys(), items.keys(), room.entries.map(func(e: Dictionary) -> int: return int(e.open)), hash(room.kind)]
 
 
 @rpc("any_peer", "reliable")
@@ -1085,7 +1144,7 @@ func sv_check(h: int, info: String) -> void:
 	if good and h != _print_of() and late > 45:
 		print("SYNC in ritardo di %d tick: %s" % [late, info])
 	if not good:
-		print("SYNC diverso  client: %s  |  server: piano %d t=%.1f mobili=%d trappole=%s griglia=%d" % [info, level, phase_t, room.furn.size(), traps.keys(), hash(room.kind)])
+		print("SYNC diverso\n  client: %s\n  server: %s" % [info, _state_text()])
 
 
 # ---------- camera e aiuti ----------

@@ -46,7 +46,8 @@ func _initialize() -> void:
 		if not Perks.LIST[i].get("active", false): continue
 		var id: String = Perks.LIST[i].id
 		siege(5.0)
-		p.teleport(w.room.start); w.rpc("cl_perks", 1, {}, i); p.active_cd = 0.0
+		for f in w.room.furn.keys(): w.cl_furn_gone(f)        # campo libero: l'esito non dipende dalla stanza estratta
+		p.teleport(Vector2(w.room.rooms[0].get_center()) * Room.CELL); w.rpc("cl_perks", 1, {}, i); p.active_cd = 0.0
 		w._vit[1].hp = 30.0
 		await wait(0.1)
 		var furn := w.room.furn.size(); var from := p.pos

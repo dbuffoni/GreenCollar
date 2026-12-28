@@ -219,21 +219,22 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _traps(m: Player) -> String:
-	var s := "%d/%d  " % [m.trap_count(), DB.MAX_TRAPS]
+	var s := "Trappole %d/%d" % [m.trap_count(), DB.MAX_TRAPS]
 	for i in DB.TRAPS.size():
 		if m.stock[i] <= 0:
 			continue
-		s += ("[color=#66ddff]> %s x%d[/color]  " if i == m.trap_sel else "%s x%d  ") % [DB.TRAPS[i].name, m.stock[i]]
+		s += "\n" + ("[color=#66ddff]> %s x%d[/color]" if i == m.trap_sel else "%s x%d") % [DB.TRAPS[i].name, m.stock[i]]
 	return s
 
 
 func _hint(m: Player) -> String:
 	if m.down:
-		return "Sei a terra: un collega può rianimarti"
+		return "Sei a terra: un collega può rianimarti" if world.players.size() > 1 else "A terra..."
 	if world.downed_near(m):
 		return "Tieni premuto E per rianimare"
 	if m.grab >= 0:
-		return "WASD spingi / tira    R ruota    F ribalta    E lascia"
+		var g: Dictionary = world.room.furn.get(m.grab, {})
+		return "WASD spingi / tira    R ruota    %sE lascia" % ("F ribalta    " if not g.is_empty() and DB.FURN[g.type].topple and not g.toppled else "")
 	var i := world.item_near(m.pos)
 	if i >= 0:
 		var it: Dictionary = world.items[i]

@@ -72,5 +72,15 @@ func _initialize() -> void:
 	var on := zed((Vector2(c) + Vector2(3.5, 1.5)) * Room.CELL)
 	await create_timer(0.5).timeout
 	ok(on.burn > 0.0, "olio + fuoco: brucia chi ci passa")
+	reset()
+	w.god = false
+	w._hurt(1, 999.0)
+	await create_timer(0.5).timeout
+	ok(p.down and w.phase == World.P.SIEGE, "da soli: a terra ma la partita continua")
+	await create_timer(2.2).timeout
+	ok(not p.down and p.hp >= 55.0, "da soli: secondo caffè, ci si rialza")
+	w._hurt(1, 999.0)
+	await create_timer(0.4).timeout
+	ok(w.phase == World.P.OVER, "da soli: la seconda volta è finita")
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	quit(fails)

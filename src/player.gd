@@ -58,6 +58,15 @@ var _upper := 1.0
 var _send := 0.0
 var _anim := ""
 var ghost: MeshInstance3D
+var _full := "alive"
+var _reload_on := false
+var _reload_len := {}
+var _act := ""              # gesto a corpo intero in corso (trappola, schivata, rialzata)
+var _act_t := 0.0
+var _down_t := 0.0
+## gesto -> [animazione, velocità, durata a schermo]
+const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
+	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5]}
 
 
 func _ready() -> void:
@@ -70,6 +79,9 @@ func _ready() -> void:
 	var lib: AnimationLibrary = load("res://assets/characters/marine_animations.tres").duplicate()
 	lib.add_animation("aim", _freeze(lib.get_animation("pistol_shoot"), 1.6))
 	ap.add_animation_library("", lib)
+	var extra: AnimationLibrary = load("res://assets/characters/marine_extra.res").duplicate()
+	extra.add_animation("aim2", _freeze(extra.get_animation("rifle_aim"), 1.0))
+	ap.add_animation_library("x", extra)
 	_build_tree(ap)
 	var sk: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
 	_aim = AimModifier.new()
@@ -149,6 +161,7 @@ func _ability(c: Dictionary) -> void:
 	active_cd = a.cd
 	if a.id == "dash":
 		_dash = 0.2
+		act("dodge")
 		_dash_dir = c.move.normalized() if c.move.length() > 0.2 else Vector2(sin(aim_yaw), cos(aim_yaw))
 	elif a.id == "adren":
 		adren = 6.0
@@ -215,55 +228,110 @@ static func _freeze(src: Animation, t: float) -> Animation:
 	return a
 
 
+func _node(bt: AnimationNodeBlendTree, id: String, anim: String) -> void:
+	var n := AnimationNodeAnimation.new()
+	n.animation = anim
+	bt.add_node(id, n)
+
+
+func _switch(bt: AnimationNodeBlendTree, id: String, inputs: Array, fade: float) -> void:
+	var t := AnimationNodeTransition.new()
+	t.input_count = inputs.size()
+	t.xfade_time = fade
+	bt.add_node(id, t)
+	for i in inputs.size():
+		t.set_input_name(i, inputs[i])
+		t.set_input_reset(i, true)
+
+
+## Gambe (loco) -> busto in mira (up) -> ricarica sul solo busto (rel) -> gesti a corpo intero (full).
 func _build_tree(ap: AnimationPlayer) -> void:
 	var bt := AnimationNodeBlendTree.new()
-	var loco := AnimationNodeTransition.new()
-	var names := ["pistol_idle", "walk", "run"]
-	loco.input_count = names.size()
-	loco.xfade_time = 0.18
-	bt.add_node("loco", loco)
-	for i in names.size():
-		loco.set_input_name(i, names[i])
-		var an := AnimationNodeAnimation.new()
-		an.animation = names[i]
-		bt.add_node(names[i], an)
-		bt.connect_node("loco", i, names[i])
+	var loco := {"pistol_idle": "pistol_idle", "walk": "walk", "run": "run", "rifle_run": "x/rifle_run", "push": "x/push"}
+	_switch(bt, "loco", loco.keys(), 0.18)
+	for k: String in loco:
+		_node(bt, "l_" + k, loco[k])
+		bt.connect_node("loco", loco.keys().find(k), "l_" + k)
 	bt.add_node("ts", AnimationNodeTimeScale.new())
 	bt.connect_node("ts", 0, "loco")
-	var aim := AnimationNodeAnimation.new()
-	aim.animation = "aim"
-	bt.add_node("aim", aim)
+	_switch(bt, "aim", ["one", "two"], 0.15)
+	_node(bt, "aim1", "aim")
+	_node(bt, "aim2", "x/aim2")
+	bt.connect_node("aim", 0, "aim1")
+	bt.connect_node("aim", 1, "aim2")
 	var up := AnimationNodeBlend2.new()
-	up.filter_enabled = true
-	var src := ap.get_animation("aim")
-	for i in src.get_track_count():
-		var p := src.track_get_path(i)
-		var b := String(p.get_concatenated_subnames())
-		if not (b in ["Hips", "Root"] or b.ends_with("Leg") or b.ends_with("Shin") or b.contains("Foot") or b.contains("Toe")):
-			up.set_filter_path(p, true)
+	var rel := AnimationNodeOneShot.new()
+	rel.fadein_time = 0.15
+	rel.fadeout_time = 0.2
+	for n: AnimationNode in [up, rel]:
+		n.filter_enabled = true
+		var src := ap.get_animation("aim")
+		for i in src.get_track_count():
+			var p := src.track_get_path(i)
+			var b := String(p.get_concatenated_subnames())
+			if not (b in ["Hips", "Root"] or b.ends_with("Leg") or b.ends_with("Shin") or b.contains("Foot") or b.contains("Toe")):
+				n.set_filter_path(p, true)
 	bt.add_node("up", up)
 	bt.connect_node("up", 0, "ts")
 	bt.connect_node("up", 1, "aim")
-	var full := AnimationNodeTransition.new()
-	full.input_count = 2
-	full.set_input_name(0, "alive")
-	full.set_input_name(1, "down")
-	full.xfade_time = 0.25
-	bt.add_node("full", full)
-	var death := AnimationNodeAnimation.new()
-	death.animation = "death"
-	bt.add_node("death", death)
-	bt.add_node("dts", AnimationNodeTimeScale.new())
-	bt.connect_node("dts", 0, "death")
-	bt.connect_node("full", 0, "up")
-	bt.connect_node("full", 1, "dts")
+	bt.add_node("rel", rel)
+	_switch(bt, "reload", ["one", "two"], 0.0)
+	_node(bt, "rel1", "pistol_reload")
+	_node(bt, "rel2", "x/rifle_reload")
+	bt.connect_node("reload", 0, "rel1")
+	bt.connect_node("reload", 1, "rel2")
+	_reload_len = {"one": ap.get_animation("pistol_reload").length, "two": ap.get_animation("x/rifle_reload").length}
+	bt.add_node("rts", AnimationNodeTimeScale.new())
+	bt.connect_node("rts", 0, "reload")
+	bt.connect_node("rel", 0, "up")
+	bt.connect_node("rel", 1, "rts")
+	_switch(bt, "full", ["alive"] + ACTS.keys(), 0.2)
+	bt.connect_node("full", 0, "rel")
+	for k: String in ACTS:
+		_node(bt, "f_" + k, ACTS[k][0])
+		bt.add_node("t_" + k, AnimationNodeTimeScale.new())
+		bt.connect_node("t_" + k, 0, "f_" + k)
+		bt.connect_node("full", ACTS.keys().find(k) + 1, "t_" + k)
 	bt.connect_node("output", 0, "full")
 	_tree = AnimationTree.new()
 	_tree.tree_root = bt
 	_model.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(ap)
 	_tree.active = true
-	_tree.set("parameters/dts/scale", 1.8)
+	for k: String in ACTS:
+		_tree.set("parameters/t_%s/scale" % k, ACTS[k][1])
+
+
+## Gesto a corpo intero: trappola, schivata, rialzata.
+func act(k: String) -> void:
+	if local and k != "get_up":
+		world.rpc("cl_act", k, reloading)
+	if k == "reload":
+		return
+	_act = k
+	_act_t = ACTS[k][2]
+
+
+func _two_handed() -> bool:
+	var w: Dictionary = DB.WEAPONS[weapon]
+	return w.muzzle > 0.4 and w.get("mode", "") != "melee"
+
+
+func _pose(dt: float) -> String:
+	_act_t -= dt
+	if down:
+		_down_t += dt
+		_act = ""
+		return "death" if _down_t < 1.5 else "down_idle"
+	if _down_t > 0.0:
+		_down_t = 0.0
+		act("get_up")
+	if _act_t > 0.0 and (_act == "dodge" or vel.length() < 0.5):      # chi si muove interrompe il gesto
+		return _act
+	_act_t = 0.0
+	if using and vel.length() < 0.3 and world.downed_near(self) != null:
+		return "revive"
+	return "alive"
 
 
 func teleport(p: Vector2) -> void:
@@ -469,6 +537,7 @@ func _trap(c: Dictionary) -> void:
 	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.25) if good else Color(1, 0.2, 0.1, 0.25)
 	if c.trap and good and grab < 0:
 		stock[trap_sel] -= 1
+		act("place")
 		world.rpc_id(1, "sv_trap", trap_sel, cell, trap_rot())
 
 
@@ -514,30 +583,46 @@ func _animate(dt: float) -> void:
 		if not sprinting and absf(angle_difference(ty, aim_yaw)) > PI * 0.55:    # indietreggia: gambe al contrario
 			ty += PI
 			back = -1.0
+	if grab >= 0 and world.room.furn.has(grab):                       # guarda il mobile che spinge
+		var f := (Vector2(world.room.rect_of(world.room.furn[grab]).position) + Vector2(world.room.rect_of(world.room.furn[grab]).size) * 0.5) * Room.CELL - pos
+		ty = atan2(f.x, f.y)
 	if not down:
 		body_yaw = lerp_angle(body_yaw, ty, 1.0 - exp(-dt * 12.0))
 	_model.rotation.y = body_yaw
 	($Torch as Node3D).rotation.y = PI + aim_yaw
 	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
-	var a := "pistol_idle" if sp < 0.3 else ("walk" if sp < 2.0 else "run")
+	var pose := _pose(dt)
+	var pushing := grab >= 0
+	var a := "push" if pushing else ("pistol_idle" if sp < 0.3 else ("walk" if sp < 2.0 else ("rifle_run" if sprinting and _two_handed() else "run")))
 	if a != _anim:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
-	_tree.set("parameters/ts/scale", 1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))
-	_upper = move_toward(_upper, 0.0 if sprinting or down or reloading > 0.0 else 1.0, dt * 6.0)
+	_tree.set("parameters/ts/scale", (clampf(sp / 0.9, 0.0, 2.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
 	_swing = maxf(0.0, _swing - dt)
 	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
-	var want := "down" if down else "alive"
-	if _tree.get("parameters/full/current_state") != want:
-		_tree.set("parameters/full/transition_request", want)
+	if pose != _full:
+		_full = pose
+		_tree.set("parameters/full/transition_request", pose)
+	if not local:
+		reloading -= dt
+	if reloading > 0.0 and not _reload_on:
+		act("reload")
+		_tree.set("parameters/rts/scale", _reload_len["two" if _two_handed() else "one"] / maxf(reloading, 0.3))
+		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	elif reloading <= 0.0 and _reload_on:
+		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	_reload_on = reloading > 0.0
 	if _gun and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
 		var hand := (_gun.get_parent() as Node3D).global_basis.orthonormalized()
 		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
 	if _gun_id != weapon:
 		_gun_id = weapon
+		for n: String in ["aim", "reload"]:
+			_tree.set("parameters/%s/transition_request" % n, "two" if _two_handed() else "one")
 		if _gun:
 			_gun.queue_free()
 		_gun = RoomView.prop(DB.WEAPONS[weapon].id)

@@ -2,7 +2,7 @@ class_name World
 extends Node3D
 ## Partita. Il peer 1 (chi ospita) simula zombie, mobili, trappole e danni; gli altri ricevono eventi e istantanee.
 
-enum P { PREP, SIEGE, CLEAR, OVER }
+enum P { PREP, SIEGE, CLEAR, OVER, WIN }
 const BLEED := 30.0
 const REVIVE := 2.5
 
@@ -18,6 +18,12 @@ var players := {}
 var traps := {}               # id -> {type,c,charges,cd}
 var items := {}               # id -> {kind,type,pos,ammo}
 var _item_id := 0
+var turrets := {}             # id -> {pos,t,cd,owner}
+var offers := {}              # server: peer -> {cards, left}
+var boss := -1.0              # vita del boss 0..1, -1 = nessun boss
+var _boss_z: Horde.Z
+var _leech := {}
+var _furn_id := 10000
 var view := RoomView.new()
 var hview := HordeView.new()
 var fx := Fx.new()
@@ -29,6 +35,7 @@ var mouse_active := true
 var bot_mode := false
 var god := false               # solo per misure
 var bench := 0
+var first := 1
 var server := false
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var _busy := {}                # mobile -> istante in cui torna libero
@@ -81,12 +88,14 @@ func _ready() -> void:
 		horde.rng.randomize()
 		horde.died.connect(func(id: int, d: Vector2) -> void: rpc("cl_died", id, d))
 		horde.dropped.connect(_loot)
+		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
+		horde.screamed.connect(func(p: Vector2) -> void: rpc("cl_scream", p))
 		horde.hit_player.connect(_hurt)
 		horde.hit_furn.connect(_hurt_furn)
 		multiplayer.peer_connected.connect(_joined)
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
 		cl_spawn(1)
-		new_room(1)
+		new_room(first)
 	else:
 		rpc_id(1, "sv_ready")
 
@@ -114,6 +123,7 @@ func sv_ready() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	for q in players:
 		rpc_id(id, "cl_spawn", q)
+		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	rpc("cl_spawn", id)
 	_vit[id] = {"hp": 100.0, "down": false, "bleed": 0.0, "revive": 0.0}
 	var fs := room.furn.values()
@@ -164,7 +174,9 @@ func _start_pos(id: int) -> Vector2:
 func new_room(lvl: int) -> void:
 	for q in _vit:
 		var v: Dictionary = _vit[q]
-		v.hp = 100.0 if lvl == 1 else minf(100.0, maxf(v.hp, 0.0) + 35.0)
+		if lvl == 1:
+			rpc("cl_perks", q, {}, -1)
+		v.hp = 100.0 if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
@@ -190,6 +202,8 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 			room.add_furn(f)
 	traps.clear()
 	items.clear()
+	turrets.clear()
+	boss = -1.0
 	_busy.clear()
 	kills = 0
 	_hl = -1
@@ -198,7 +212,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	view.build(room)
 	for q in players:
 		players[q].teleport(_start_pos(q))
-		if lvl == 1:                              # tra un piano e l'altro armi e trappole restano
+		if lvl == 1 or players[q].stock.is_empty():      # tra un piano e l'altro armi e trappole restano
 			players[q].refill()
 
 
@@ -225,12 +239,22 @@ func _server_phase(dt: float) -> void:
 			if phase_t >= (2.0 if bench > 0 else DB.PREP_TIME):
 				rpc("cl_phase", P.SIEGE, 0.0, false)
 				rpc("cl_open", 0)
+				_boss_z = null
+				if level % DB.BOSS_EVERY == 0 and bench == 0:
+					_boss_z = horde.spawn(DB.BOSS, 0)
+					_boss_z.hp *= 1.0 + 0.6 * (players.size() - 1)
+					_boss_z.speed = DB.ZOMBIES[DB.BOSS].speed
+					_boss_z.set_meta("max", _boss_z.hp)
 		P.SIEGE:
 			for i in room.entries.size():
 				if not room.entries[i].open and phase_t > i * 7.0:
 					rpc("cl_open", i)
 			_spawner(dt)
-			if not exit_open and phase_t >= DB.TIERS[0].time:
+			if _boss_z:
+				var b := maxf(0.0, _boss_z.hp / _boss_z.get_meta("max"))
+				if absf(b - boss) > 0.004:
+					rpc("cl_boss", b)
+			if not exit_open and phase_t >= DB.TIERS[0].time and (_boss_z == null or _boss_z.hp <= 0.0):
 				rpc("cl_phase", P.SIEGE, phase_t, true)
 			var up := 0
 			var at := 0
@@ -246,10 +270,16 @@ func _server_phase(dt: float) -> void:
 			_exit_t = _exit_t + dt if exit_open and at == up and up > 0 else 0.0
 			if _exit_t > 1.0:
 				_exit_t = 0.0
-				rpc("cl_phase", P.CLEAR, phase_t, true)
+				if level >= DB.LAST_FLOOR:
+					rpc("cl_phase", P.WIN, phase_t, true)
+				else:
+					rpc("cl_phase", P.CLEAR, phase_t, true)
+					_deal()
 		_:
 			_exit_t += dt
-			if _exit_t > 6.0:
+			if phase == P.CLEAR and _exit_t < DB.PICK_TIME and not offers.is_empty():
+				return
+			if _exit_t > (2.0 if phase == P.CLEAR else 7.0):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
 
@@ -266,8 +296,7 @@ func _spawner(dt: float) -> void:
 	while _spawn >= 1.0:
 		_spawn -= 1.0
 		if horde.list.size() < cap:
-			var runner := horde.rng.randf() < clampf(0.05 + phase_t * 0.0025 + level * 0.02, 0.0, 0.45)
-			horde.spawn(1 if runner else 0, horde.rng.randi() % room.entries.size())
+			horde.spawn(horde.pick_type(level, phase_t), horde.rng.randi() % room.entries.size())
 
 
 # ---------- danni ----------
@@ -282,6 +311,196 @@ func _hurt(q: int, dmg: float) -> void:
 		v.bleed = BLEED
 		v.revive = 0.0
 	_push_vitals()
+
+
+func _max_hp(q: int) -> float:
+	return 100.0 + (players[q].stat("hp") if players.has(q) else 0.0)
+
+
+func _heal(q: int, n: float) -> void:
+	if _vit.has(q) and not _vit[q].down:
+		_vit[q].hp = minf(_max_hp(q), _vit[q].hp + n)
+		_push_vitals()
+
+
+func _explode(p: Vector2, r: float) -> void:
+	rpc("cl_boom", p)
+	for z in horde.in_radius(p, r):
+		horde.damage(z, 70.0, (z.pos - p).normalized(), 6.0, 0.5)
+	for q in players:
+		if players[q].pos.distance_to(p) < r:
+			_hurt(q, 24.0)
+	for f in room.furn.values():
+		if Room.center(f.c).distance_to(p) < r:
+			_hurt_furn.call_deferred(f.id, 80.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_boom(p: Vector2) -> void:
+	fx.boom(Vector3(p.x, 0.4, p.y))
+
+
+@rpc("authority", "call_local", "unreliable")
+func cl_scream(p: Vector2) -> void:
+	fx.flash(Vector3(p.x, 1.8, p.y), Color(0.8, 0.4, 1.0), 7.0, 0.7)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_boss(v: float) -> void:
+	boss = v
+
+
+# ---------- carte premio e abilità ----------
+## Oro e platino danno due scelte.
+func _deal() -> void:
+	offers.clear()
+	var tier := maxi(0, DB.tier_for(phase_t))
+	for q in players:
+		_offer(q, tier, 2 if tier >= 2 else 1)
+
+
+func _offer(q: int, tier: int, left: int) -> void:
+	var cards := Perks.offer(horde.rng, tier, players[q].perks, players[q].active)
+	offers[q] = {"cards": cards, "left": left, "tier": tier}
+	rpc_id(q, "cl_offer", cards, left)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_offer(cards: Array[int], left: int) -> void:
+	if me():
+		me().offer = cards
+		me().offer_left = left
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sv_pick(card: int) -> void:
+	var q := _caller()
+	if phase != P.CLEAR or not offers.has(q) or not players.has(q) or not offers[q].cards.has(card):
+		return
+	var o: Dictionary = offers[q]
+	var p: Player = players[q]
+	var owned := p.perks.duplicate()
+	var act := p.active
+	if Perks.LIST[card].get("active", false):
+		act = card
+	else:
+		owned[card] = owned.get(card, 0) + 1
+	rpc("cl_perks", q, owned, act)
+	if Perks.LIST[card].id == "hp":
+		_heal(q, 25.0)
+	offers.erase(q)
+	if o.left > 1:
+		_offer(q, o.tier, o.left - 1)
+	else:
+		rpc_id(q, "cl_offer", Perks.NONE, 0)
+	if offers.is_empty():
+		_exit_t = 0.0
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_perks(q: int, owned: Dictionary, act: int) -> void:
+	if players.has(q):
+		players[q].perks = owned
+		players[q].active = act
+		if owned.is_empty() and act < 0:
+			players[q].offer = Perks.NONE
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sv_ability(dir: Vector2) -> void:
+	var q := _caller()
+	if not players.has(q) or _vit[q].down or players[q].active < 0:
+		return
+	var p: Vector2 = players[q].pos
+	var id: String = Perks.LIST[players[q].active].id
+	var ahead := p + dir.normalized() * 1.1
+	match id:
+		"shock":
+			for z in horde.in_radius(p, 3.4):
+				horde.damage(z, 25.0, (z.pos - p).normalized(), 9.0, 1.3)
+		"heal":
+			for o in players:
+				if players[o].pos.distance_to(p) < 4.0:
+					_heal(o, 40.0)
+		"wall":
+			var rot: int = 0 if absf(dir.y) > absf(dir.x) else 1
+			var c := Room.cell_of(ahead) - Room.footprint("cabinet", rot, false) / 2
+			for o in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				var r := Rect2i(c + o, Room.footprint("cabinet", rot, false))
+				if room.can_place(-1, "cabinet", c + o, rot, false) and not players.values().any(func(w: Player) -> bool: return r.has_point(Room.cell_of(w.pos))):
+					_furn_id += 1
+					rpc("cl_furn_new", {"id": _furn_id, "type": "cabinet", "c": c + o, "rot": rot, "toppled": false, "hp": float(DB.FURN.cabinet.hp)})
+					_shove(_furn_id)
+					break
+		"turret":
+			_trap_id += 1
+			rpc("cl_turret", _trap_id, room.nearest_free(ahead), q)
+	rpc("cl_ability", q, id)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_furn_new(f: Dictionary) -> void:
+	room.add_furn(f)
+	view.add_furn(f)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_turret(id: int, p: Vector2, q: int) -> void:
+	turrets[id] = {"pos": p, "t": 15.0, "cd": 0.5, "owner": q}
+	view.add_turret(id, p)
+
+
+@rpc("authority", "call_local", "unreliable")
+func cl_turret_shot(id: int, dir: Vector2, dist: float) -> void:
+	if turrets.has(id):
+		var p: Vector2 = turrets[id].pos
+		view.aim_turret(id, dir)
+		var e := p + dir * dist
+		fx.tracer(Vector3(p.x, 0.75, p.y), Vector3(e.x, 1.1, e.y))
+		fx.blood(Vector3(e.x, 1.1, e.y), dir)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_turret_gone(id: int) -> void:
+	turrets.erase(id)
+	view.remove_turret(id)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_ability(q: int, id: String) -> void:
+	if not players.has(q):
+		return
+	var at: Vector3 = players[q].position + Vector3(0, 0.8, 0)
+	match id:
+		"shock":
+			fx.flash(at, Color(0.6, 0.8, 1.0), 10.0, 0.4)
+			fx.shake = 0.3
+		"heal": fx.flash(at, Color(0.3, 1.0, 0.45), 7.0, 0.8)
+		"adren": fx.flash(at, Color(1.0, 0.7, 0.2), 6.0, 0.5)
+
+
+func _server_turrets(dt: float) -> void:
+	for id in turrets.keys():
+		var t: Dictionary = turrets[id]
+		t.t -= dt
+		t.cd -= dt
+		if t.t <= 0.0:
+			rpc("cl_turret_gone", id)
+			continue
+		if t.cd > 0.0:
+			continue
+		var best: Horde.Z = null
+		var bd := 8.0
+		for z in horde.list:
+			var d: float = z.pos.distance_to(t.pos)
+			if z.entry < 0 and d < bd and room.ray(t.pos, (z.pos - t.pos).normalized(), d) >= d - 0.2:
+				bd = d
+				best = z
+		if best:
+			t.cd = 0.2
+			var dir: Vector2 = (best.pos - t.pos).normalized()
+			horde.damage(best, 16.0, dir, 0.6)
+			rpc("cl_turret_shot", id, dir, bd)
 
 
 func _push_vitals() -> void:
@@ -388,7 +607,7 @@ func sv_push(id: int, opts: Array[Vector2i]) -> void:
 			continue
 		if not _clear_of_players(id, f.type, f.c + d, f.rot, f.toppled, movers, Vector2(d) * Room.CELL):
 			continue
-		var dur: float = DB.FURN[f.type].push / pow(movers.size(), 0.8)
+		var dur: float = DB.FURN[f.type].push / pow(movers.size(), 0.8) / (1.0 + players[q].stat("push"))
 		_busy[id] = Time.get_ticks_msec() + int(dur * 1000)
 		rpc("cl_furn", id, f.c + d, f.rot, f.toppled, dur, movers, Vector2(d) * Room.CELL)
 		_shove(id)
@@ -471,11 +690,25 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 		return
 	var ends := PackedFloat32Array()
 	var hits := PackedByteArray()
+	var pl: Player = players[q]
+	var w := DB.WEAPONS[wpn].duplicate()
+	w.pierce += int(pl.stat("pierce"))
+	w.kb *= 1.0 + pl.stat("kb")
+	var kills_now := 0
 	for d in dirs:
-		var r := horde.shoot(o, d.normalized(), DB.WEAPONS[wpn])
+		var mul := 1.0 + pl.stat("dmg")
+		if horde.rng.randf() < pl.stat("crit"):
+			mul *= 2.5
+		var r := horde.shoot(o, d.normalized(), w, mul)
+		kills_now += r.kills
 		ends.append(r.end)
 		hits.append(r.hits)
 	rpc("cl_shot", q, wpn, o, dirs, ends, hits)
+	if pl.stat("leech") > 0.0:
+		_leech[q] = _leech.get(q, 0) + kills_now
+		if _leech[q] >= 10:
+			_leech[q] -= 10
+			_heal(q, pl.stat("leech"))
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -572,6 +805,7 @@ func sv_trap(type: int, c: Vector2i) -> void:
 	if type >= 0 and type < DB.TRAPS.size() and trap_ok(type, c):
 		_trap_id += 1
 		rpc("cl_trap", _trap_id, type, c)
+		traps[_trap_id]["mul"] = 1.0 + players[_caller()].stat("trap")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -596,14 +830,14 @@ func _server_traps(dt: float) -> void:
 		if d.id == "mine":
 			for z in horde.in_radius(mid, d.radius):
 				var v := z.pos - mid
-				horde.damage(z, d.dmg * (1.0 - 0.5 * v.length() / d.radius), v.normalized(), d.kb, 0.6)
+				horde.damage(z, t.get("mul", 1.0) * d.dmg * (1.0 - 0.5 * v.length() / d.radius), v.normalized(), d.kb, 0.6)
 			for f in room.furn.values():
 				if Room.center(f.c).distance_to(mid) < 1.6:
 					_hurt_furn.call_deferred(f.id, 60.0)
 		else:
 			t.cd = d.period
 			for z in on:
-				horde.damage(z, d.dmg, Vector2.ZERO, 0.0, d.stun)
+				horde.damage(z, d.dmg * t.get("mul", 1.0), Vector2.ZERO, 0.0, d.stun)
 		rpc("cl_trap_fire", id, t.charges <= 0)
 
 
@@ -656,6 +890,7 @@ func _physics_process(dt: float) -> void:
 	if phase <= P.SIEGE:
 		horde.tick(dt)
 		_server_traps(dt)
+		_server_turrets(dt)
 		_server_vitals(dt)
 	for z in horde.list:
 		hview.target(z.id, z.type, z.state, z.yaw, z.pos)

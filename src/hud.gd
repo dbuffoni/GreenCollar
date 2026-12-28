@@ -12,6 +12,9 @@ var fps := Label.new()
 var _hp := 100.0
 var toast := Label.new()
 var help := PanelContainer.new()
+var cards := HBoxContainer.new()
+var boss := ProgressBar.new()
+var _shown: Array[int] = []
 
 
 func _label(l: Label, size: int, preset: int, y: float) -> void:
@@ -53,10 +56,12 @@ func _ready() -> void:
 	_label(fps, 14, Control.PRESET_TOP_RIGHT, 8)
 	fps.offset_left -= 330
 	_label(toast, 26, Control.PRESET_BOTTOM_WIDE, -110)
+	_cards()
 	_help()
 	_rich(left, Control.PRESET_BOTTOM_LEFT)
 	_rich(right, Control.PRESET_BOTTOM_RIGHT)
 	right.autowrap_mode = TextServer.AUTOWRAP_OFF
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
 
 func _process(dt: float) -> void:
@@ -74,22 +79,30 @@ func _process(dt: float) -> void:
 			var k := DB.tier_for(t)
 			top.text = "ASSEDIO  %d:%02d   uccisi %d" % [int(t) / 60, int(t) % 60, world.kills]
 			var nxt := "" if k + 1 >= DB.TIERS.size() else "%s tra %d s" % [DB.TIERS[k + 1].name, ceili(DB.TIERS[k + 1].time - t)]
-			sub.text = ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt]
+			sub.text = ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else ("Elimina il DIRETTORE per aprire l'uscita" if not world.exit_open else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt])
 			sub.modulate = Color.WHITE if k < 0 else DB.TIERS[k].color
 		World.P.CLEAR:
-			big.text = "PIANO %d SUPERATO\nBottino %s  -  %d uccisi" % [world.level, DB.TIERS[maxi(0, DB.tier_for(t))].name, world.kills]
+			top.text = "PIANO %d SUPERATO" % world.level
+			sub.text = "Bottino %s  -  %d uccisi" % [DB.TIERS[maxi(0, DB.tier_for(t))].name, world.kills]
+			if m.offer.is_empty():
+				big.text = "In attesa dei colleghi..." if world.players.size() > 1 else ""
+		World.P.WIN:
+			big.text = "TETTO RAGGIUNTO\nL'elicottero vi porta via. Per stanotte basta straordinari."
 		World.P.OVER:
 			big.text = "LICENZIATI\nPiano %d  -  %d:%02d" % [world.level, int(t) / 60, int(t) % 60]
 	var s := ""
 	for p: Player in world.players.values():
 		var c := "ff5544" if p.hp < 35 else "aaffaa"
-		var n := int(p.hp / 5.0)
+		var n := clampi(int(p.hp / 5.0), 0, 20)
 		s += "%s [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % ["TU" if p.local else "Collega", c, "|".repeat(n), "|".repeat(20 - n),
 			("A TERRA %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp))]
 	left.text = s
 	var w: Dictionary = DB.WEAPONS[m.weapon]
 	var a: Array = m.ammo[m.weapon]
-	right.text = "[right][b]%s  %s[/b] / %s\n%s\n%s[/right]" % [w.name, "..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1]),
+	_show_cards(m)
+	boss.visible = world.boss > 0.0 and world.phase == World.P.SIEGE
+	boss.value = world.boss * 100.0
+	right.text = _active(m) + "[right][b]%s  %s[/b] / %s\n%s\n%s[/right]" % [w.name, "..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1]),
 		"1 Revolver   2 " + (DB.WEAPONS[m.special].name if m.special > 0 else "[color=#888888]vuoto[/color]"), _traps(m)]
 	toast.text = m.msg if m.msg_t > 0.0 else ""
 	toast.modulate.a = clampf(m.msg_t, 0.0, 1.0)
@@ -111,7 +124,7 @@ func _help() -> void:
 	var rows := [["Muovi  /  corri", "WASD  /  Shift", "levetta sin. / premila"], ["Mira  /  spara", "mouse  /  tasto sin.", "levetta des. / RT"],
 		["Afferra un mobile, rianima, scambia arma", "E", "A"], ["Ricarica (o ruota il mobile afferrato)", "R", "X"], ["Ribalta schedari e librerie", "F", "Y"],
 		["Piazza trappola  /  cambia tipo", "G o tasto des.  /  T", "LT / croce giù"], ["Revolver  /  arma raccolta", "1  /  2  (Tab alterna)", "B"],
-		["Ruota la vista  /  zoom", "Q e C  /  rotella", "LB e RB"], ["Questo aiuto  /  menu", "H  /  Esc", "Back"]]
+		["Abilità attiva (dalle carte premio)", "Spazio", "croce su"], ["Ruota la vista  /  zoom", "Q e C  /  rotella", "LB e RB"], ["Questo aiuto  /  menu", "H  /  Esc", "Back"]]
 	var s := "[center][font_size=30]COMANDI[/font_size][/center]\n\n[table=3]"
 	for r in rows:
 		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
@@ -138,7 +151,69 @@ func _help() -> void:
 	help.visible = false
 
 
+func _active(m: Player) -> String:
+	if m.active < 0:
+		return ""
+	return "[right][color=#ffcc55]SPAZIO %s %s[/color][/right]\n" % [Perks.LIST[m.active].name, "pronta" if m.active_cd <= 0.0 else "%d s" % ceili(m.active_cd)]
+
+
+func _cards() -> void:
+	boss.show_percentage = false
+	boss.custom_minimum_size = Vector2(620, 16)
+	boss.modulate = Color(1, 0.3, 0.25)
+	boss.visible = false
+	add_child(boss)
+	boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 92)
+	cards.add_theme_constant_override("separation", 26)
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(cards)
+	add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## Tre carte: si scelgono con un clic o con 1, 2, 3.
+func _show_cards(m: Player) -> void:
+	var now: Array[int] = []
+	if world.phase == World.P.CLEAR:
+		now = m.offer
+	if now == _shown:
+		return
+	_shown = now.duplicate()
+	for c in cards.get_children():
+		c.queue_free()
+	for i in now.size():
+		var d: Dictionary = Perks.LIST[now[i]]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(300, 230)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.text = "%d\n\n%s\n\n%s" % [i + 1, d.name.to_upper(), d.desc]
+		b.add_theme_font_size_override("font_size", 21)
+		b.focus_mode = Control.FOCUS_NONE
+		var col: Color = Perks.RARITY[d.rar]
+		b.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.4))
+		for st in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.05, 0.06, 0.09, 0.95) if st == "normal" else Color(0.12, 0.14, 0.2, 0.97)
+			sb.border_color = col
+			sb.set_border_width_all(3)
+			sb.set_corner_radius_all(10)
+			sb.set_content_margin_all(18)
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(_pick.bind(i))
+		cards.add_child(b)
+
+
+func _pick(i: int) -> void:
+	if i < _shown.size():
+		world.rpc_id(1, "sv_pick", _shown[i])
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and not _shown.is_empty():
+		var k: int = e.physical_keycode - KEY_1
+		if k >= 0 and k < 3:
+			_pick(k)
 	if e.is_action_pressed("help"):
 		help.visible = not help.visible
 

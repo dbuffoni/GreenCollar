@@ -22,6 +22,14 @@ var revive := 0.0
 var weapon := 0
 var ammo := {}            # indice arma -> [caricatore, riserva]
 var special := -1         # arma raccolta (una sola); -1 = solo il revolver
+var perks := {}           # indice carta -> copie
+var active := -1          # abilità attiva (indice carta)
+var active_cd := 0.0
+var adren := 0.0
+var offer: Array[int] = []
+var offer_left := 0
+var _dash := 0.0
+var _dash_dir := Vector2.ZERO
 var msg := ""
 var msg_t := 0.0
 var _ask_t := 0.0
@@ -119,6 +127,31 @@ func refill() -> void:
 	stock.clear()
 	for t in DB.TRAPS:
 		stock.append(t.start)
+
+
+## Somma dei bonus delle carte per una statistica.
+func stat(k: String) -> float:
+	var s := 0.0
+	for i in perks:
+		s += Perks.LIST[i].get("mod", {}).get(k, 0.0) * perks[i]
+	return s
+
+
+func mag_of(w: int) -> int:
+	return ceili(DB.WEAPONS[w].mag * (1.0 + stat("mag")))
+
+
+func _ability(c: Dictionary) -> void:
+	if not c.get("ability", false) or active < 0 or active_cd > 0.0 or grab >= 0:
+		return
+	var a: Dictionary = Perks.LIST[active]
+	active_cd = a.cd
+	if a.id == "dash":
+		_dash = 0.2
+		_dash_dir = c.move.normalized() if c.move.length() > 0.2 else Vector2(sin(aim_yaw), cos(aim_yaw))
+	elif a.id == "adren":
+		adren = 6.0
+	world.rpc_id(1, "sv_ability", Vector2(sin(aim_yaw), cos(aim_yaw)))
 
 
 func trap_count() -> int:
@@ -252,7 +285,7 @@ func _human() -> Dictionary:
 		"fire_just": Input.is_action_just_pressed("fire"), "sprint": Input.is_action_pressed("sprint"),
 		"use": Input.is_action_pressed("use"), "use_just": Input.is_action_just_pressed("use"),
 		"rotate": Input.is_action_just_pressed("rotate"), "topple": Input.is_action_just_pressed("topple"),
-		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_pressed("trap"), "aim": aim_yaw}
+		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw}
 	var st := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if st.length() > 0.35:
 		var d: Vector2 = basis2[0] * st.x + basis2[1] * st.y
@@ -276,12 +309,17 @@ func _local(dt: float) -> void:
 	cooldown -= dt
 	_ask_t -= dt
 	msg_t -= dt
+	active_cd -= dt
+	adren -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
 		vel = Vector2.ZERO
 		using = false
 		ghost.visible = false
+		if bot and not offer.is_empty():
+			world.rpc_id(1, "sv_pick", offer.pick_random())
+			offer = Perks.NONE
 		return
 	aim_yaw = c.aim
 	using = c.use
@@ -292,7 +330,7 @@ func _local(dt: float) -> void:
 		reloading -= dt
 		if reloading <= 0.0:
 			var a: Array = ammo[weapon]
-			var need: int = DB.WEAPONS[weapon].mag - a[0]
+			var need: int = maxi(0, mag_of(weapon) - a[0])
 			if a[1] >= 0:
 				need = mini(need, a[1])
 				a[1] -= need
@@ -320,13 +358,18 @@ func _local(dt: float) -> void:
 		world.rpc_id(1, "sv_topple", hover)
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
-		var sp := SPRINT if sprinting else SPEED
+		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if adren > 0.0 else 1.0)
 		if world.room.kind_at(pos) == Room.LOW:
 			sp *= 0.45
 		vel = c.move * sp
-		_walk(vel * dt)
+		if _dash > 0.0:
+			_dash -= dt
+			vel = _dash_dir * 15.0
+		for k in ceili(vel.length() * dt / 0.2):            # passi corti: lo scatto non attraversa i muri
+			_walk(vel * dt / ceilf(vel.length() * dt / 0.2))
 	else:
 		vel = Vector2.ZERO
+	_ability(c)
 	_shoot(c)
 	_trap(c)
 
@@ -373,14 +416,14 @@ func slide(d: Vector2, dur: float) -> void:
 func _shoot(c: Dictionary) -> void:
 	var w: Dictionary = DB.WEAPONS[weapon]
 	var a: Array = ammo[weapon]
-	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < w.mag and a[1] != 0:
-		reloading = w.reload
+	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < mag_of(weapon) and a[1] != 0:
+		reloading = w.reload / (1.0 + stat("reload"))
 	if grab >= 0 or sprinting or reloading > 0.0 or cooldown > 0.0 or a[0] <= 0:
 		return
 	if not (c.fire if w.auto else c.fire_just):
 		return
 	a[0] -= 1
-	cooldown = w.rate
+	cooldown = w.rate / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)
 	stats.shots += 1
 	var dirs := PackedVector2Array()
 	for i in w.pellets:

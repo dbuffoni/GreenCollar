@@ -23,6 +23,7 @@ func _init() -> void:
 	if a.is_empty() or "rooms1" in a: t_rooms(0)
 	if a.is_empty() or "rooms2" in a: t_rooms(150)
 	if a.is_empty() or "logic" in a: t_logic()
+	if a.is_empty() or "perks" in a: t_perks()
 	if a.is_empty() or "chaos" in a: t_chaos()
 	if a.is_empty() or "perf" in a: t_perf()
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
@@ -102,6 +103,23 @@ func t_logic() -> void:
 	ok(res.hits == 3, "il fucile d'assalto attraversa 3 zombie")
 
 ## Disordine: camminatori in campo aperto. Prima delle modifiche marciavano allineati e a passo uguale.
+func t_perks() -> void:
+	print("carte premio")
+	var rng := RandomNumberGenerator.new(); rng.seed = 9
+	var rare := [0, 0]; var bad := 0
+	for k in 600:
+		for t in 2:
+			var o := Perks.offer(rng, [0, 3][t], {0: 5}, 12)
+			if o.size() != 3 or o.has(0) or o.has(12) or o[0] == o[1] or o[1] == o[2] or o[0] == o[2]: bad += 1
+			for i in o: rare[t] += int(Perks.LIST[i].rar > 0)
+	ok(bad == 0, "3 carte diverse, mai quelle al massimo o già attive")
+	ok(rare[1] > rare[0] * 2, "col platino più rare che col bronzo (%d contro %d)" % [rare[1], rare[0]])
+	var h := Horde.new(); h.rng.seed = 2; var seen := {}
+	for k in 3000: seen[h.pick_type(1, 60)] = 1
+	ok(seen.size() == 2, "piano 1: solo camminatori e corridori")
+	for k in 3000: seen[h.pick_type(6, 60)] = 1
+	ok(seen.size() == 6 and not seen.has(DB.BOSS), "piano 6: tutti i tipi, boss escluso")
+
 func t_chaos() -> void:
 	print("disordine")
 	var r := empty(60, 40)

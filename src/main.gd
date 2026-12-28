@@ -9,6 +9,7 @@ var bot := false
 var bench := 0
 var leave := 60.0
 var zoom := 0.0
+var first := 1               # piano di partenza, per i test
 var shots: Array = []
 var quit_at := -1.0
 var clock := 0.0
@@ -28,6 +29,7 @@ func _ready() -> void:
 		if a in ["solo", "host"] or a.begins_with("join="): mode = a
 		elif a == "bot": bot = true
 		elif a.begins_with("port="): port = int(a.substr(5))
+		elif a.begins_with("floor="): first = int(a.substr(6))
 		elif a.begins_with("bench="): bench = int(a.substr(6))
 		elif a.begins_with("leave="): leave = float(a.substr(6))
 		elif a.begins_with("shot="): shots.append([a.substr(5).get_slice("@", 0), float(a.get_slice("@", 1))])
@@ -81,6 +83,7 @@ func _inputs() -> void:
 	_key("trap", [KEY_G, MOUSE_BUTTON_RIGHT, [JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_key("next_trap", [KEY_T, str(JOY_BUTTON_DPAD_DOWN)])
 	_key("next_weapon", [KEY_TAB, str(JOY_BUTTON_B)])
+	_key("ability", [KEY_SPACE, str(JOY_BUTTON_DPAD_UP)])
 	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
 	for i in 2:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
@@ -150,6 +153,7 @@ func _start() -> void:
 	world.name = "World"
 	world.bot_mode = bot
 	world.bench = bench
+	world.first = first
 	world.god = bench > 0
 	add_child(world)
 	if zoom > 0.0:

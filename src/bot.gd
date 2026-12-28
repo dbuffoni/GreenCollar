@@ -43,7 +43,7 @@ func think(dt: float) -> Dictionary:
 	_plan_t -= dt
 	_click -= dt
 	var c := {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false,
-		"rotate": false, "topple": false, "reload": false, "trap": false, "aim": p.aim_yaw}
+		"rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": p.aim_yaw}
 	if p.down or w.room == null:
 		return c
 	var fallen := w.downed_nearest(p)
@@ -90,6 +90,7 @@ func think(dt: float) -> Dictionary:
 	elif near < 3.0:
 		mv = (mv * 0.5 + push.normalized()).normalized()
 	c.move = mv
+	c.ability = near < 2.5
 	return c
 
 

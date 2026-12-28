@@ -4,6 +4,8 @@ extends RefCounted
 
 signal died(id: int, dir: Vector2)
 signal dropped(pos: Vector2)
+signal exploded(pos: Vector2, radius: float)
+signal screamed(pos: Vector2)
 signal hit_player(peer: int, dmg: float)
 signal hit_furn(id: int, dmg: float)
 
@@ -32,6 +34,7 @@ class Z:
 	var pause := 0.0               # si ferma un attimo, poi riparte
 	var next_pause := 0.0
 	var burst := 0.0               # scatto improvviso
+	var scream := 3.0
 
 var room: Room
 var list: Array[Z] = []
@@ -122,6 +125,14 @@ func _step(z: Z, dt: float) -> void:
 		z.stun -= dt
 		z.state = S.STUN
 	else:
+		if DB.ZOMBIES[z.type].has("scream"):
+			z.scream -= dt
+			if z.scream <= 0.0:
+				z.scream = DB.ZOMBIES[z.type].scream
+				screamed.emit(z.pos)
+				for o in in_radius(z.pos, 5.5):         # aizza chi gli sta attorno
+					o.burst = 2.5
+					o.pause = 0.0
 		want = _stagger(z, _think(z), dt)
 	if z.stun <= 0.0 and want != Vector2.ZERO:
 		z.yaw = lerp_angle(z.yaw, atan2(want.x, want.y), minf(1.0, dt * 9.0))
@@ -227,7 +238,7 @@ func _break(z: Z, fid: int) -> void:
 	z.state = S.BREAK
 	if z.timer <= 0.0:
 		z.timer = 0.8
-		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * 1.1)
+		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * 1.1 * DB.ZOMBIES[z.type].get("brk", 1.0))
 
 
 func _move(z: Z, want: Vector2, dt: float) -> void:
@@ -273,13 +284,16 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 	if z.hp <= 0.0:
 		return false
 	z.hp -= dmg
-	z.kb += dir * kb
-	z.stun = maxf(z.stun, stun)
+	var heavy: float = DB.ZOMBIES[z.type].get("kb", 1.0)
+	z.kb += dir * kb * heavy
+	z.stun = maxf(z.stun, stun * heavy)
 	if z.hp <= 0.0:
 		list.erase(z)
 		died.emit(z.id, dir)
 		if z.entry < 0:
 			dropped.emit(z.pos)
+			if DB.ZOMBIES[z.type].has("boom"):
+				exploded.emit(z.pos, DB.ZOMBIES[z.type].boom)
 		return true
 	return false
 
@@ -313,6 +327,21 @@ func in_radius(p: Vector2, r: float) -> Array[Z]:
 		if z.pos.distance_squared_to(p) < r * r:
 			out.append(z)
 	return out
+
+
+## Tipo da far comparire, secondo piano e minuti di assedio.
+func pick_type(level: int, t: float) -> int:
+	var tot := 0.0
+	for d in DB.ZOMBIES:
+		if level >= d.lvl:
+			tot += d.w + d.ramp * t / 60.0
+	var r := rng.randf() * tot
+	for i in DB.ZOMBIES.size():
+		if level >= DB.ZOMBIES[i].lvl:
+			r -= DB.ZOMBIES[i].w + DB.ZOMBIES[i].ramp * t / 60.0
+			if r <= 0.0:
+				return i
+	return 0
 
 
 func in_rect(r: Rect2) -> Array[Z]:

@@ -9,6 +9,7 @@ var sides: Array[Node3D] = []
 var entry_nodes: Array[Dictionary] = []
 var inner: Array[Dictionary] = []
 var items := {}
+var turrets := {}
 var traps := {}
 var floor_mat: ShaderMaterial
 var exit_light: OmniLight3D
@@ -23,7 +24,7 @@ func build(r: Room) -> void:
 	room = r
 	for c in get_children():
 		c.queue_free()
-	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear()
+	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear(); turrets.clear()
 	var size := Vector2(r.w, r.h) * Room.CELL
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -266,6 +267,23 @@ func add_item(id: int, k: String, type: int, p: Vector2) -> void:
 	n.add_child(d)
 	add_child(n)
 	items[id] = n
+
+
+func add_turret(id: int, p: Vector2) -> void:
+	var n := prop("turret")
+	n.position = Vector3(p.x, 0, p.y)
+	add_child(n)
+	turrets[id] = n
+
+
+func aim_turret(id: int, d: Vector2) -> void:
+	turrets[id].rotation.y = atan2(d.x, d.y)
+
+
+func remove_turret(id: int) -> void:
+	if turrets.has(id):
+		turrets[id].queue_free()
+		turrets.erase(id)
 
 
 func remove_item(id: int) -> void:

@@ -37,10 +37,20 @@ const TRAPS: Array[Dictionary] = [
 ]
 const DROP_CHANCE := 0.03   # probabilità che uno zombie lasci qualcosa
 
+## w: peso di comparsa; lvl: dal piano; ramp: peso in più per ogni minuto di assedio. brk: danni ai mobili. kb: quanto viene respinto.
 const ZOMBIES: Array[Dictionary] = [
-	{"id": "walker", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "tint": Color(1, 1, 1)},
-	{"id": "runner", "hp": 45.0, "speed": 3.5, "dmg": 7.0, "clip": "sprint", "clip_speed": 5.0, "scale": 0.96, "tint": Color(1.0, 0.72, 0.66)},
+	{"id": "walker", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "tint": Color(1, 1, 1), "w": 10.0, "lvl": 1, "ramp": 0.0},
+	{"id": "runner", "hp": 45.0, "speed": 3.5, "dmg": 7.0, "clip": "sprint", "clip_speed": 5.0, "scale": 0.96, "tint": Color(1.0, 0.72, 0.66), "w": 0.8, "lvl": 1, "ramp": 2.0},
+	{"id": "crawler", "hp": 40.0, "speed": 0.9, "dmg": 8.0, "clip": "walk", "clip_speed": 0.6, "scale": 0.95, "tint": Color(0.7, 0.75, 0.6), "w": 1.2, "lvl": 2, "ramp": 0.0},
+	{"id": "brute", "hp": 420.0, "speed": 1.0, "dmg": 22.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.3, "tint": Color(0.75, 0.6, 0.6), "w": 0.35, "lvl": 2, "ramp": 0.35, "brk": 4.0, "kb": 0.25},
+	{"id": "bloater", "hp": 95.0, "speed": 1.1, "dmg": 8.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.12, "tint": Color(0.55, 1.0, 0.4), "w": 0.8, "lvl": 3, "ramp": 0.4, "boom": 2.3},
+	{"id": "screamer", "hp": 60.0, "speed": 1.5, "dmg": 6.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.02, "tint": Color(0.8, 0.65, 1.3), "w": 0.4, "lvl": 4, "ramp": 0.2, "scream": 6.0},
+	{"id": "boss", "hp": 2600.0, "speed": 1.7, "dmg": 34.0, "clip": "walk", "clip_speed": 1.1, "scale": 1.65, "tint": Color(1.25, 0.55, 0.5), "w": 0.0, "lvl": 99, "ramp": 0.0, "brk": 8.0, "kb": 0.05, "scream": 9.0},
 ]
+const BOSS := 6
+const BOSS_EVERY := 5
+const LAST_FLOOR := 10      # il tetto
+const PICK_TIME := 20.0
 
 const TIERS: Array[Dictionary] = [
 	{"name": "Bronzo", "time": 40.0, "color": Color(0.8, 0.5, 0.25)},

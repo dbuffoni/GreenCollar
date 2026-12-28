@@ -2,10 +2,10 @@
 # Tutti i test senza grafica, in parallelo. Uso: tests/run.sh
 cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
-for s in rooms1 rooms2 logic chaos perf; do
+for s in rooms1 rooms2 logic perks chaos perf; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
-timeout 60 "$GODOT" --headless --path . -s res://tests/test_human.gd >"$D/human" 2>&1 & pids+=($!)
+for t in human run; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 cat "$D"/* | grep -v '^Godot Engine\|^$'
 if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi

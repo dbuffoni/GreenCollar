@@ -179,7 +179,15 @@ def mine():      # 1x1: spillatrice esplosiva
     cyl((-.075, .02, .05), .03, .22, "yellow", "Y"); cyl((.075, .02, .05), .03, .22, "yellow", "Y")
     box((0, .05, .05), (.2, .03, .07), "black", .004); box((0, -.02, .125), (.03, .03, .015), "redglow", 0, (10, 0, 0))
 
-ALL = [desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
+def turret():    # torretta portatile, davanti -Y
+    for i in range(3):
+        a = i * math.tau / 3 + .52
+        cyl((math.cos(a) * .16, math.sin(a) * .16, .2), .018, .5, "black", rot=(-math.sin(a) * 38, math.cos(a) * 38, 0), n=8)
+    cyl((0, 0, .45), .06, .12, "steel"); box((0, .02, .62), (.2, .3, .2), "grey", .02); box((.14, .04, .6), (.09, .2, .16), "yellow", .012)
+    for x in (-.045, .045): cyl((x, -.26, .64), .018, .32, "gun", "Y", 10)
+    box((0, -.135, .73), (.06, .02, .03), "redglow", 0)
+
+ALL = [turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:
     if ONLY and f.__name__ not in ONLY: continue

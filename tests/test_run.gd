@@ -1,0 +1,86 @@
+extends SceneTree
+## Partita guidata: assedio, uscita, carte, ogni abilità, zombie esplosivo, boss, finale sul tetto.
+var fails := 0
+var w: World
+var p: Player
+
+func ok(c: bool, m: String) -> void:
+	print(("  ok   " if c else "  FAIL ") + m)
+	if not c: fails += 1
+
+func wait(s: float) -> void:
+	await create_timer(s).timeout
+
+func siege(t: float) -> void:
+	w.rpc("cl_phase", World.P.SIEGE, t, false)
+	for i in w.room.entries.size(): w.rpc("cl_open", i)
+	w.horde.list.clear()
+	w._spawn = -9999.0
+
+func _initialize() -> void:
+	var main: Node = load("res://src/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main._solo()
+	await wait(0.3)
+	w = main.world; w.god = true; p = w.me()
+	siege(DB.TIERS[2].time + 1)                       # oro: due scelte
+	await wait(0.2)
+	ok(w.exit_open, "l'uscita si apre")
+	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8)
+	await wait(1.4)
+	ok(w.phase == World.P.CLEAR and p.offer.size() == 3, "uscita raggiunta, 3 carte")
+	var hud: Hud = main.get_node("Hud")
+	await wait(0.1)
+	ok(hud.cards.get_child_count() == 3, "carte a schermo")
+	if "shot" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
+	hud._pick(0); await wait(0.2)
+	ok(p.offer.size() == 3 and p.perks.size() + int(p.active >= 0) == 1, "oro: seconda scelta")
+	hud._pick(1); await wait(0.2)
+	ok(p.offer.is_empty(), "scelte finite")
+	await wait(2.4)
+	ok(w.level == 2 and w.phase == World.P.PREP, "si passa al piano 2")
+	for i in Perks.LIST.size():                          # le abilità attive, una per una
+		if not Perks.LIST[i].get("active", false): continue
+		var id: String = Perks.LIST[i].id
+		siege(5.0)
+		p.teleport(w.room.start); w.rpc("cl_perks", 1, {}, i); p.active_cd = 0.0
+		w._vit[1].hp = 30.0
+		await wait(0.1)
+		var furn := w.room.furn.size(); var from := p.pos
+		var zs: Array = []
+		for k in 3:
+			var z := w.horde.spawn(0, 0); z.entry = -1; z.stun = 5.0
+			z.pos = w.room.nearest_free(p.pos + Vector2.from_angle(k * 2.1) * 1.8); zs.append(z)
+		var e := InputEventKey.new(); e.physical_keycode = KEY_SPACE; e.keycode = KEY_SPACE; e.pressed = true
+		Input.parse_input_event(e); await wait(0.7)
+		e = e.duplicate(); e.pressed = false; Input.parse_input_event(e)
+		var good := false
+		match id:
+			"dash": good = p.pos.distance_to(from) > 1.0 and w.room.kind_at(p.pos) < Room.HIGH
+			"shock": good = zs.all(func(z): return z.hp < 70.0 * w.horde.hp_scale - 20.0)
+			"heal": good = w._vit[1].hp >= 70.0
+			"adren": good = p.adren > 4.0
+			"wall": good = w.room.furn.size() == furn + 1
+			"turret": good = w.turrets.size() == 1 and zs.any(func(z): return z.hp < 70.0 * w.horde.hp_scale - 10.0)
+		ok(good, "abilità: " + Perks.LIST[i].name)
+	siege(5.0)
+	var a := w.horde.spawn(4, 0); a.entry = -1; a.pos = w.room.start
+	var b := w.horde.spawn(0, 0); b.entry = -1; b.pos = w.room.start + Vector2(0.8, 0)
+	w.horde.damage(a, 999.0, Vector2.RIGHT, 0.0); await wait(0.2)
+	ok(b.hp < 20.0, "lo zombie gonfio esplode e ferisce i vicini")
+	w.new_room(5); await wait(0.2)
+	w.phase_t = DB.PREP_TIME; await wait(0.3)
+	ok(w._boss_z != null and w.boss > 0.99, "piano 5: arriva il Direttore")
+	w._spawn = -9999.0; w.phase_t = 60.0; await wait(0.2)
+	ok(not w.exit_open, "finché è vivo l'uscita resta chiusa")
+	w.horde.damage(w._boss_z, 1e6, Vector2.RIGHT, 0.0); await wait(0.2)
+	ok(w.exit_open, "morto il boss si apre")
+	w.new_room(10); await wait(0.2)
+	siege(60.0); w._boss_z = null; await wait(0.2)
+	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(1.4)
+	ok(w.phase == World.P.WIN, "piano 10 superato: vittoria")
+	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	quit(fails)

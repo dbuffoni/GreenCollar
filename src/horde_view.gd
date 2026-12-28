@@ -14,6 +14,9 @@ const CLIPS := {
 	"attack_swipe": ["x/attack_swipe", 0.6, 2.6, true, 8], "attack_bite": ["x/attack_bite", 1.2, 3.2, true, 10],
 	"bang_fists": ["x/bang_fists", 0.0, -1.0, true, 10], "bang_claw": ["x/bang_claw", 0.0, -1.0, true, 10],
 	"bang_shoulder": ["x/bang_shoulder", 0.0, -1.0, true, 10],
+	"slam_high": ["x/slam_high", 0.0, -1.0, true, 10], "ram": ["x/ram", 0.0, -1.0, true, 10], "shove": ["x/shove", 0.0, -1.0, true, 10],
+	"slam_low": ["x/slam_low", 0.0, -1.0, true, 10], "reach_over": ["x/reach_over", 0.0, -1.0, true, 10], "kick": ["x/kick", 2.1, 3.6, true, 10],
+	"trip": ["x/trip", 1.1, 3.4, false, 0], "trip_fall": ["x/trip_fall", 0.6, -1.0, false, 0],
 	"shocked": ["x/electrocuted", 0.0, -1.0, true, 8], "fallen": ["x/knockdown", 0.15, -1.0, false, 0],
 	"death_back": ["x/death_back", 0.7, -1.0, false, 0], "death_crumple": ["x/death_crumple", 0.2, -1.0, false, 0],
 	"death_spin": ["x/death_spin", 0.6, -1.0, false, 0],
@@ -22,6 +25,9 @@ const WALKS := ["walk", "walk_limp", "walk_arms", "walk_lurch"]
 const RUNS := ["sprint", "run_hunched"]
 const BITES := ["attack", "attack_swipe", "attack_bite"]
 const BANGS := ["attack", "bang_fists", "bang_claw", "bang_shoulder"]
+const SMASH := ["attack", "bang_fists", "bang_claw", "bang_shoulder", "slam_high", "ram", "shove", "slam_low", "reach_over", "kick"]
+const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # contro armadi e scaffali
+const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # contro scrivanie, divani e mobili ribaltati
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
 class V:
@@ -36,6 +42,7 @@ class V:
 	var prev := 0.0
 	var blend := 0.0
 	var y := 0.0
+	var back := 0.0          # arretrato quanto serve perché mani e testa tocchino il mobile senza entrarci
 	var dead := -1.0
 	var seen := 0.0
 	var flash := 0.0
@@ -47,8 +54,14 @@ class V:
 	var move := "walk"       # le sue varianti
 	var bite := "attack"
 	var bang := "attack"
+	var high := "attack"
+	var low := "attack"
 
-var height_fn: Callable
+## Osso -> spessore del corpo davanti a quel punto, in metri.
+const REACH := {"Head": 0.13, "Chest": 0.15, "Spine2": 0.15, "LeftHandMiddle1": 0.09, "RightHandMiddle1": 0.09, "LeftForeArm": 0.06, "RightForeArm": 0.06,
+	"LeftShin": 0.08, "RightShin": 0.08, "LeftToeBase": 0.09, "RightToeBase": 0.09}
+
+var room: Room
 var items := {}
 var tris := []
 var corpses: Array[V] = []
@@ -149,14 +162,24 @@ func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> Ima
 		var first := row * bn * 12
 		ap.play(d[0])
 		var hips := sk.find_bone("Hips")
+		var far := 0.0                             # quanto si sporge in avanti, tutto il corpo e solo sotto il metro scarso
+		var far_low := 0.0
 		for f in frames + 2:                       # due righe in più: interpolazione e chiusura del loop
 			var ff := f % frames if d[3] else mini(f, frames - 1)
 			ap.seek(minf(d[1] + ff / 30.0, an.length - 0.01), true)
 			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			var hp0 := rel * sk.get_bone_global_pose(hips).origin
 			var fix := Transform3D.IDENTITY       # attacco e stordimento restano sul posto: la posizione la decide il server
-			if c in ["stun", "shocked"] or c.begins_with("attack") or c.begins_with("bang"):
+			if c in ["stun", "shocked"] or c.begins_with("attack") or c in SMASH:
 				fix.origin = Vector3(-hp0.x, 0, -hp0.z)
+			if c in SMASH:
+				for b: String in REACH:
+					var bi := sk.find_bone(b)
+					if bi >= 0:
+						var o := (fix * rel * sk.get_bone_global_pose(bi)).origin
+						far = maxf(far, o.z + REACH[b])
+						if o.y < 0.85:
+							far_low = maxf(far_low, o.z + REACH[b])
 			for i in bn:
 				var x := fix * rel * sk.get_bone_global_pose(bone_of[i]) * skin.get_bind_pose(i)
 				for r in 3:
@@ -166,6 +189,7 @@ func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> Ima
 							q[j] = lerpf(q[j], data[first + (i * 3 + r) * 4 + j], mix)
 					data.append_array(q)
 			row += 1
+		_range[c].append_array([far, far_low])
 	return ImageTexture.create_from_image(Image.create_from_data(bn * 3, row, false, Image.FORMAT_RGBAF, data.to_byte_array()))
 
 
@@ -190,6 +214,8 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.move = "crawl" if DB.ZOMBIES[type].id == "crawler" and _range.has("crawl") else _pick(RUNS if DB.ZOMBIES[type].clip == "sprint" else WALKS, id)
 		v.bite = _pick(BITES, id / 3)
 		v.bang = _pick(BANGS, id / 5)
+		v.high = _pick(HIGHS, id / 2)
+		v.low = _pick(LOWS, id / 2)
 		items[id] = v
 	v.tpos = pos
 	v.tyaw = yaw
@@ -240,9 +266,11 @@ func _set_clip(v: V, c: String) -> void:
 		v.prev = _frame(v)
 		v.blend = 1.0
 		v.clip = c
-		if c in ["fallen", "shocked"]:
+		if c.begins_with("trip"):
+			v.t = 0.0
+		elif c in ["fallen", "shocked"]:
 			v.t = v.ph if c == "shocked" else fmod(v.ph, 0.35)      # mai tutti nella stessa posa
-		elif c == v.bite or c == v.bang:          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
+		elif c == v.bite or c in SMASH:          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
 			v.t = 0.0 if v.state == Horde.S.ATTACK else v.ph
 
 
@@ -262,8 +290,12 @@ func _process(dt: float) -> void:
 		var sp := 1.0
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
-			Horde.S.BANG, Horde.S.BREAK:           # alterna colpi e attese, ognuno coi suoi tempi
-				var busy := v.state == Horde.S.BREAK or sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.35
+			Horde.S.BREAK: _set_clip(v, v.high); sp = 1.3 * v.rate
+			Horde.S.BREAK_LOW: _set_clip(v, v.low); sp = 1.3 * v.rate
+			Horde.S.TRIP: _set_clip(v, "trip" if _range.has("trip") else "stun"); sp = 2.2
+			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall" if _range.has("trip_fall") else "stun"); sp = 1.4
+			Horde.S.BANG:                          # alterna colpi e attese, ognuno coi suoi tempi
+				var busy := sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.35
 				_set_clip(v, v.bang if busy else "idle")
 				sp = 1.4 * v.rate
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
@@ -273,12 +305,15 @@ func _process(dt: float) -> void:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
-					var c := "crawl" if v.y > 0.35 and _range.has("crawl") else v.move     # sui mobili bassi va carponi
+					var c := v.move
 					_set_clip(v, c)
 					var cs: float = _range[c][3] if _range[c][3] > 0.0 else d.clip_speed
 					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
 		v.t += dt * sp
-		v.y = lerpf(v.y, height_fn.call(v.pos), 1.0 - exp(-dt * 10.0))
+		var lean := 0.0
+		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and _range[v.clip].size() > 5:
+			lean = clampf(_range[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - Horde.RADIUS - 0.03, 0.0, 0.65)
+		v.back = lerpf(v.back, lean, 1.0 - exp(-dt * 8.0))
 		if n < CAP:
 			_write(n, v, d.scale * v.size)
 			n += 1
@@ -288,7 +323,7 @@ func _process(dt: float) -> void:
 		var v := corpses[i]
 		v.dead += dt
 		v.t += dt * 1.9
-		v.pos += v.vel * dt
+		v.pos = room.slide(v.pos, v.vel * dt) if room else v.pos + v.vel * dt
 		v.vel = v.vel.move_toward(Vector2.ZERO, dt * 5.0)
 		v.y = move_toward(v.y, -0.5 if v.dead > 9.0 else 0.0, dt * (0.25 if v.dead > 9.0 else 2.5))
 		v.blend = maxf(0.0, v.blend - dt * 6.0)
@@ -308,8 +343,8 @@ func _write(i: int, v: V, s: float) -> void:
 	var o := i * 20
 	var c := cos(v.yaw) * s
 	var z := sin(v.yaw) * s
-	_buf[o] = c; _buf[o + 1] = 0.0; _buf[o + 2] = z; _buf[o + 3] = v.pos.x
+	_buf[o] = c; _buf[o + 1] = 0.0; _buf[o + 2] = z; _buf[o + 3] = v.pos.x - sin(v.yaw) * v.back
 	_buf[o + 4] = 0.0; _buf[o + 5] = s; _buf[o + 6] = 0.0; _buf[o + 7] = v.y
-	_buf[o + 8] = -z; _buf[o + 9] = 0.0; _buf[o + 10] = c; _buf[o + 11] = v.pos.y
+	_buf[o + 8] = -z; _buf[o + 9] = 0.0; _buf[o + 10] = c; _buf[o + 11] = v.pos.y - cos(v.yaw) * v.back
 	_buf[o + 12] = v.tint.r; _buf[o + 13] = v.tint.g; _buf[o + 14] = v.tint.b; _buf[o + 15] = 1.0
 	_buf[o + 16] = _frame(v); _buf[o + 17] = v.prev; _buf[o + 18] = v.blend; _buf[o + 19] = v.flash

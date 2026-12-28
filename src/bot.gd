@@ -9,6 +9,10 @@ var _next := PackedInt32Array()
 var _goal := Vector2.ZERO
 var _click := 0.0
 var _did := 0
+var _shove := 0.0            # tempo rimasto a spingere un mobile di mezzo
+var _dir := Vector2.ZERO
+var _still := 0.0
+var _was := Vector2.ZERO
 
 
 func _init(pl: Player) -> void:
@@ -20,7 +24,7 @@ func _route(to: Vector2) -> void:
 	var r := p.world.room
 	var d := r.dist
 	var n := r.next
-	r.compute_flow([Room.cell_of(to)])
+	r.compute_flow([Room.cell_of(to)], true)
 	_next = r.next
 	r.dist = d
 	r.next = n
@@ -50,8 +54,10 @@ func think(dt: float) -> Dictionary:
 	if w.phase == World.P.PREP:
 		_prep(c)
 		return c
-	if p.grab >= 0:
-		c.use_just = true
+	_shove -= dt
+	if p.grab >= 0:                       # sposta il mobile che gli sbarra la strada, poi lo lascia
+		c.move = _dir
+		c.use_just = _shove <= 0.0
 		return c
 	var near := 99.0
 	var tgt := Vector2.INF
@@ -90,6 +96,15 @@ func think(dt: float) -> Dictionary:
 	elif near < 3.0:
 		mv = (mv * 0.5 + push.normalized()).normalized()
 	c.move = mv
+	_still = _still + dt if mv != Vector2.ZERO and p.pos.distance_to(_was) < 0.02 * 60.0 * dt else 0.0
+	_was = p.pos
+	if _still > 0.5 and _shove < -1.0:
+		c.aim = atan2(mv.x, mv.y)
+		if p.hover >= 0:
+			c.use_just = true
+			_dir = mv if randf() < 0.6 else -mv.rotated(randf_range(-1.6, 1.6))
+			_shove = 1.6
+			_still = 0.0
 	c.ability = near < 2.5
 	return c
 

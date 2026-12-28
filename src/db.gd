@@ -4,20 +4,26 @@ class_name DB
 enum H { LOW, HIGH }
 
 ## size: celle da 0,5 m (larghezza, profondità). push: secondi per spostarlo di una cella. tall: altezza in metri.
+## light: si travolge, non sbarra. mat: materiale di schegge e rottami. Presa: d distanza del corpo dalla faccia del mobile,
+## hand altezza delle mani, w mezza distanza fra le mani, anim famiglia di animazioni push_/pull_.
 const FURN := {
-	"desk": {"size": Vector2i(3, 2), "h": H.LOW, "tall": 0.75, "push": 0.34, "hp": 160, "topple": false},
-	"chair": {"size": Vector2i(1, 1), "h": H.LOW, "tall": 0.45, "push": 0.14, "hp": 35, "topple": false},
-	"cabinet": {"size": Vector2i(2, 1), "h": H.HIGH, "tall": 1.8, "push": 0.42, "hp": 260, "topple": true},
-	"bookshelf": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.9, "push": 0.50, "hp": 220, "topple": true},
-	"copier": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.1, "push": 0.55, "hp": 340, "topple": false},
-	"sofa": {"size": Vector2i(4, 2), "h": H.LOW, "tall": 0.5, "push": 0.50, "hp": 240, "topple": false},
-	"plant": {"size": Vector2i(1, 1), "h": H.LOW, "tall": 0.4, "push": 0.18, "hp": 40, "topple": false},
-	"partition": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.5, "push": 0.20, "hp": 90, "topple": false},
-	"rack": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.9, "push": 0.58, "hp": 420, "topple": true},
-	"counter": {"size": Vector2i(4, 1), "h": H.LOW, "tall": 0.9, "push": 0.48, "hp": 260, "topple": false},
-	"fridge": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.88, "push": 0.50, "hp": 380, "topple": true},
-	"table": {"size": Vector2i(5, 2), "h": H.LOW, "tall": 0.75, "push": 0.55, "hp": 300, "topple": false},
+	"desk": {"size": Vector2i(3, 2), "h": H.LOW, "tall": 0.75, "push": 0.34, "hp": 420, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.74, "w": 0.30, "anim": "desk"},
+	"chair": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.45, "push": 0.14, "hp": 45, "topple": false, "mat": "plastic", "d": 0.42, "hand": 0.98, "w": 0.17, "anim": "chair"},
+	"cabinet": {"size": Vector2i(2, 1), "h": H.HIGH, "tall": 1.8, "push": 0.42, "hp": 620, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.22, "w": 0.24, "anim": "cabinet"},
+	"bookshelf": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.9, "push": 0.50, "hp": 520, "topple": true, "mat": "wood", "d": 0.40, "hand": 1.42, "w": 0.34, "anim": "bookshelf"},
+	"copier": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.1, "push": 0.55, "hp": 760, "topple": false, "mat": "plastic", "d": 0.42, "hand": 1.02, "w": 0.24, "anim": "copier"},
+	"sofa": {"size": Vector2i(4, 2), "h": H.LOW, "tall": 0.5, "push": 0.50, "hp": 560, "topple": false, "mat": "cloth", "d": 0.46, "hand": 0.62, "w": 0.34, "anim": "sofa"},
+	"plant": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.4, "push": 0.18, "hp": 30, "topple": false, "mat": "clay", "d": 0.42, "hand": 0.44, "w": 0.15, "anim": "plant"},
+	"partition": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.5, "push": 0.20, "hp": 240, "topple": false, "mat": "cloth", "d": 0.36, "hand": 1.12, "w": 0.36, "anim": "partition"},
+	"rack": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.9, "push": 0.58, "hp": 900, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.30, "w": 0.30, "anim": "cabinet"},
+	"counter": {"size": Vector2i(4, 1), "h": H.LOW, "tall": 0.9, "push": 0.48, "hp": 640, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.86, "w": 0.32, "anim": "desk"},
+	"fridge": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.88, "push": 0.50, "hp": 820, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.30, "w": 0.30, "anim": "bookshelf"},
+	"table": {"size": Vector2i(5, 2), "h": H.LOW, "tall": 0.75, "push": 0.55, "hp": 600, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.74, "w": 0.36, "anim": "desk"},
 }
+const BREAK_DMG := 0.75      # quanto del danno di uno zombie finisce sul mobile che sbarra la strada
+const DOOR_TIME := 3.0       # secondi di assalto prima che cedano le porte: DOOR_TIME + i * DOOR_STEP
+const DOOR_STEP := 7.0
+const DOOR_HELD := 0.28      # una porta puntellata da un mobile cede a questa velocità
 const TOPPLED_HEIGHT := 0.5
 const TOPPLED_LEN := 4      # celle occupate da un mobile alto quando è a terra
 

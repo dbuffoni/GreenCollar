@@ -2,11 +2,14 @@
 
 Rogue-lite cooperativo (1-4 giocatori) in un grattacielo di uffici: si spostano i mobili per creare kill zone e si resiste
 alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Direttore da battere ai piani 5 e 10.
-Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **manca l'audio**.
+Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **manca l'audio** (si aspetta il generatore di effetti sonori in AssetPipeline).
 
     source ~/Dev/AssetPipeline/env.sh
     $GODOT --path .                      # menu: da solo, ospita, entra (porta UDP 27800)
     tests/run.sh                         # tutti i test senza grafica
+    $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- foglio.png shotgun boom wreck:desk   # effetti
+    $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- foglio.png desk sofa               # prese, con misure
+    $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- foglio.png cabinet                # barricate
     tests/play.sh ; tests/four.sh        # partite di bot in rete: coppie, e quattro giocatori
     tests/balance.sh 60                  # difficoltà: bot che resistono 60 s
     $GODOT --path . -s res://tests/gallery.gd -- foto.png             # foto di armi e trappole
@@ -29,7 +32,8 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti completi, **manca l'audio**.
 - `world.gd` partita e rete: chi ospita decide zombie, mobili, trappole e danni.
 - `perks.gd` le 18 carte premio; `save.gd` primati e titolo (solo estetici), in `user://`.
 - `horde_view.gd` + `horde.gdshader` orda in un solo MultiMesh, con animazioni cotte in una texture.
-- `player.gd`, `aim_modifier.gd`, `room_view.gd`, `fx.gd`, `hud.gd`, `bot.gd`, `main.gd`.
+- `grip_modifier.gd` mani sulla presa del mobile (e schiena piegata se serve); `fx.gd` + `debris.gd` effetti e rottami.
+- `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
 
 Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [nome ...]`.
 
@@ -39,4 +43,7 @@ foglio di controllo. I due pacchetti approvati non vengono toccati.
 
 ## Regole di gioco decise
 Si parte col revolver (munizioni infinite); si porta una sola altra arma, che si scambia con E e si butta quando è scarica.
+Muri e mobili sono solidi per tutti: si passa solo dalle porte e dai varchi. Gli zombie entrano solo dalle porte; un mobile
+subito dietro una porta la fa reggere circa quattro volte tanto. Aggirano i mobili finché esiste un'altra strada, altrimenti li
+sfondano (tre zombie: schedario circa 45 s, scrivania 30 s); sedie e vasi li travolgono, inciampando.
 Al massimo 3 trappole. Acqua e scossa si sommano, l'olio prende fuoco. Da soli ci si rialza una volta per piano.

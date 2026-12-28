@@ -7,6 +7,7 @@ enum { FREE, LOW, HIGH, WALL }          # WALL: muro interno, non si sfonda
 const MIN_ROOM := 13
 const DIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 const UNREACHED := 1 << 29
+const BODY := 0.235                    # raggio dei corpi: passano a filo in un varco di una cella
 
 var w := 36
 var h := 26
@@ -58,7 +59,7 @@ func _layout(rng: RandomNumberGenerator) -> void:
 	if exit.is_empty():
 		return
 	for i in mini(4 + (level - 1) / 2, 7):
-		var e := _opening(rng, order[(i + 1) % rooms.size()], "door" if rng.randf() < 0.6 else "window")
+		var e := _opening(rng, order[(i + 1) % rooms.size()], "door")
 		if not e.is_empty():
 			entries.append(e)
 	for c in _front_cells(exit, 3):
@@ -238,7 +239,7 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 func _playable() -> bool:
 	if exit.is_empty() or entries.size() < 3 or rooms.size() < 4 or furn.size() < 14:
 		return false
-	compute_flow([cell_of(exit.pos + exit.dir * 0.75)])
+	compute_flow([cell_of(exit.pos + exit.dir * 0.75)], true)
 	var pts: Array = [start]
 	for e in entries: pts.append(e.pos + e.dir * 0.25)
 	for r in rooms: pts.append(nearest_free(Vector2(r.get_center()) * CELL))
@@ -249,7 +250,7 @@ func _playable() -> bool:
 			return false
 		while next[c] >= 0:
 			c = next[c]
-			if kind[c] >= HIGH:
+			if kind[c] != FREE:
 				return false
 	return true
 
@@ -281,14 +282,6 @@ static func center(c: Vector2i) -> Vector2:
 func kind_at(p: Vector2) -> int:
 	var c := cell_of(p)
 	return kind[c.y * w + c.x] if inside(c) else HIGH
-
-
-func height_at(p: Vector2) -> float:
-	var c := cell_of(p)
-	if not inside(c) or kind[idx(c)] != LOW:
-		return 0.0
-	var f: Dictionary = furn[owner_id[idx(c)]]
-	return DB.TOPPLED_HEIGHT if f.toppled else DB.FURN[f.type].tall
 
 
 static func footprint(type: String, rot: int, toppled: bool) -> Vector2i:
@@ -374,25 +367,127 @@ func topple_result(id: int, from: Vector2) -> Dictionary:
 	return {"c": c, "rot": rot} if can_place(id, f.type, c, rot, true) else {}
 
 
+## Punto libero più vicino, sempre dalla stessa parte dei muri.
 func nearest_free(p: Vector2) -> Vector2:
-	var c := cell_of(p).clamp(Vector2i.ZERO, Vector2i(w - 1, h - 1))
+	var lo := Vector2.ONE * (BODY + 0.01)
+	p = p.clamp(lo, Vector2(w, h) * CELL - lo)
+	var c := cell_of(p)
 	if kind[idx(c)] == FREE:
-		return p.clamp(Vector2(0.1, 0.1), Vector2(w, h) * CELL - Vector2(0.1, 0.1))
-	for r in range(1, 12):
-		var best := Vector2.INF
-		for y in range(-r, r + 1):
-			for x in range(-r, r + 1):
-				var q := c + Vector2i(x, y)
-				if inside(q) and kind[idx(q)] == FREE and center(q).distance_squared_to(p) < best.distance_squared_to(p):
-					best = center(q)
-		if best != Vector2.INF:
-			return best
+		return settle(p, BODY)
+	for same_side in [true, false]:
+		for r in range(1, 12):
+			var best := Vector2.INF
+			for y in range(-r, r + 1):
+				for x in range(-r, r + 1):
+					var q := c + Vector2i(x, y)
+					if inside(q) and kind[idx(q)] == FREE and center(q).distance_squared_to(p) < best.distance_squared_to(p):
+						if not same_side or not walled(p, center(q)):
+							best = center(q)
+			if best != Vector2.INF:
+				return best
 	return p
 
 
+## C'è un muro fra due punti?
+func walled(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.05)
+	for i in range(1, n):
+		var c := cell_of(a.lerp(b, float(i) / n))
+		if inside(c) and kind[c.y * w + c.x] == WALL:
+			return true
+	return false
+
+
+## Spinge un cerchio fuori dalle celle occupate che tocca. skip: mobile da ignorare.
+func settle(p: Vector2, r: float, skip := -9) -> Vector2:
+	for pass_n in 3:
+		var moved := false
+		for y in range(floori((p.y - r) / CELL), floori((p.y + r) / CELL) + 1):
+			for x in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
+				if x >= 0 and y >= 0 and x < w and y < h:
+					var i := y * w + x
+					if kind[i] == FREE or owner_id[i] == skip:
+						continue
+				var lo := Vector2(x, y) * CELL
+				var near := p.clamp(lo, lo + Vector2(CELL, CELL))
+				var d := p - near
+				var q := d.length_squared()
+				if q >= r * r - 0.000001:
+					continue
+				moved = true
+				if q > 0.000001:
+					p = near + d / sqrt(q) * r
+				else:                                      # centro dentro la cella: esce dal lato libero più vicino
+					var best := INF
+					var to := p
+					for k in 4:
+						var dir := DIRS[k]
+						var n := Vector2i(x, y) + dir
+						if not inside(n) or (kind[idx(n)] != FREE and owner_id[idx(n)] != skip):
+							continue
+						var edge := lo + Vector2(CELL, CELL) * 0.5 + Vector2(dir) * (CELL * 0.5 + r)
+						var dd := absf((edge - p).dot(Vector2(dir)))
+						if dd < best:
+							best = dd
+							to = p + Vector2(dir) * dd
+					p = to
+		if not moved:
+			break
+	return p
+
+
+## Sposta un corpo di "step" scivolando lungo gli ostacoli. Passi corti: niente attraversamenti a nessuna velocità.
+func slide(p: Vector2, step: Vector2, r := BODY, skip := -9) -> Vector2:
+	var n := maxi(1, ceili(step.length() / 0.12))
+	for i in n:
+		var q := settle(p + step / n, r, skip)
+		var c := cell_of(q)
+		if not inside(c) or (kind[c.y * w + c.x] != FREE and owner_id[c.y * w + c.x] != skip) or q.distance_squared_to(p) > 0.09:
+			break
+		p = q
+	return p
+
+
+## Il cerchio sta qui senza toccare nulla?
+func fits(p: Vector2, r: float, skip := -9) -> bool:
+	for y in range(floori((p.y - r) / CELL), floori((p.y + r) / CELL) + 1):
+		for x in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
+			if x >= 0 and y >= 0 and x < w and y < h and (kind[y * w + x] == FREE or owner_id[y * w + x] == skip):
+				continue
+			var lo := Vector2(x, y) * CELL
+			if p.distance_squared_to(p.clamp(lo, lo + Vector2(CELL, CELL))) < r * r - 0.0001:
+				return false
+	return true
+
+
+## Spazio libero davanti a un punto (muri e mobili, anche bassi), fino a maxd.
+func gap(p: Vector2, d: Vector2, maxd: float) -> float:
+	var t := 0.0
+	while t < maxd:
+		t += 0.06
+		var c := cell_of(p + d * t)
+		if not inside(c) or kind[c.y * w + c.x] != FREE:
+			return t - 0.06
+	return maxd
+
+
+func area_of(f: Dictionary) -> Rect2:
+	var r := rect_of(f)
+	return Rect2(Vector2(r.position) * CELL, Vector2(r.size) * CELL)
+
+
+## Un mobile sta subito dietro questa porta?
+func propped(e: Dictionary) -> bool:
+	for c in _front_cells(e, 2):
+		if inside(c) and owner_id[idx(c)] >= 0 and not DB.FURN[furn[owner_id[idx(c)]].type].has("light"):
+			return true
+	return false
+
+
 # ---------- percorsi ----------
-## Dijkstra a secchi dai bersagli verso l'esterno. Aggirare costa meno che scavalcare, che costa meno che sfondare.
-func compute_flow(targets: Array) -> void:
+## Dijkstra a secchi dai bersagli verso l'esterno. Un mobile si sfonda solo se non esiste nessun'altra strada;
+## sedie e vasi (light) si travolgono inciampando. on_foot: percorsi di una persona, che non sfonda nulla.
+func compute_flow(targets: Array, on_foot := false) -> void:
 	var n := w * h
 	dist.resize(n)
 	dist.fill(UNREACHED)
@@ -415,7 +510,7 @@ func compute_flow(targets: Array) -> void:
 				continue
 			var cx := i % w
 			var cy := i / w
-			var extra := _enter_cost(i)
+			var extra := _enter_cost(i, on_foot)
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
 					var x := cx + dx
@@ -440,11 +535,13 @@ func compute_flow(targets: Array) -> void:
 		d += 1
 
 
-func _enter_cost(i: int) -> int:
-	match kind[i]:
-		LOW: return 45
-		HIGH: return 110 + int(furn[owner_id[i]].hp * 0.4)
-	return 0
+func _enter_cost(i: int, on_foot: bool) -> int:
+	if kind[i] == FREE:
+		return 0
+	var f: Dictionary = furn[owner_id[i]]
+	if DB.FURN[f.type].has("light") and not on_foot:
+		return 70
+	return 2500 + int(f.hp * 0.5)
 
 
 ## Raggio 2D: distanza percorsa prima di un muro o di un mobile alto (i mobili bassi non fermano i colpi).

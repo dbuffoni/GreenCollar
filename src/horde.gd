@@ -8,9 +8,11 @@ signal exploded(pos: Vector2, radius: float)
 signal screamed(pos: Vector2)
 signal hit_player(peer: int, dmg: float)
 signal hit_furn(id: int, dmg: float)
+signal kicked(id: int, dir: Vector2)          # sedia o vaso travolto
 
-enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN }    # gli ultimi due: stordito, ma si vede diverso
-const RADIUS := 0.27
+enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED e FALLEN: stordito, ma si vede diverso
+	BREAK_LOW, TRIP, TRIP_FALL }                                       # mobile basso; inciampa e si riprende; inciampa e cade
+const RADIUS := Room.BODY
 const MAX := 220
 
 class Z:
@@ -38,9 +40,14 @@ class Z:
 	var burn := 0.0
 	var stun_as := S.STUN
 	var slow := 0.0
+	var trip := 0.0                # secondi di inciampo ancora da smaltire
+	var trip_cd := 0.0
+	var look := 0.0                # prossimo sguardo ai cadaveri per terra
+	var go := Vector2.ZERO         # slancio mentre inciampa
 
 var room: Room
 var list: Array[Z] = []
+var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
 var players := {}              # peer -> Vector2, solo chi è in piedi
 var hp_scale := 1.0
 var _next_id := 1
@@ -53,6 +60,7 @@ var rng := RandomNumberGenerator.new()
 func setup(r: Room, level: int) -> void:
 	room = r
 	list.clear()
+	bodies.clear()
 	hp_scale = 1.0 + 0.12 * (level - 1)
 	_dirty = true
 
@@ -110,6 +118,8 @@ func tick(dt: float) -> void:
 func _step(z: Z, dt: float) -> void:
 	var want := Vector2.ZERO
 	z.timer -= dt
+	z.trip_cd -= dt
+	z.look -= dt
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
 		var depth: float = (z.pos - e.pos).dot(e.dir)
@@ -123,7 +133,7 @@ func _step(z: Z, dt: float) -> void:
 		else:
 			z.state = S.ENTER
 			var inner: Vector2 = z.pos + e.dir * maxf(0.3, 0.25 - depth)
-			if depth > -0.45 and room.kind_at(inner) >= Room.HIGH:
+			if depth > -0.45 and room.kind_at(inner) != Room.FREE:
 				_break(z, room.owner_id[room.idx(Room.cell_of(inner))])
 			else:
 				want = e.dir * z.speed
@@ -132,6 +142,10 @@ func _step(z: Z, dt: float) -> void:
 		z.state = z.stun_as
 		if z.stun <= 0.0:
 			z.stun_as = S.STUN
+	elif z.trip > 0.0:
+		z.trip -= dt
+		want = z.go
+		z.go = z.go.move_toward(Vector2.ZERO, dt * (3.5 if z.state == S.TRIP_FALL else 1.2))
 	else:
 		if DB.ZOMBIES[z.type].has("scream"):
 			z.scream -= dt
@@ -155,7 +169,7 @@ func _think(z: Z) -> Vector2:
 	var bd := 1.05
 	for p in players:
 		var d: float = z.pos.distance_to(players[p])
-		if d < bd:
+		if d < bd and room.ray(z.pos, (players[p] - z.pos) / maxf(d, 0.01), d) >= d - 0.05 and not room.walled(z.pos, players[p]):      # non si morde attraverso i muri
 			bd = d
 			best = p
 	if z.state == S.ATTACK and z.timer > 0.0:          # colpo in corso: colpisce a metà, si può schivare
@@ -177,7 +191,7 @@ func _think(z: Z) -> Vector2:
 	if not room.inside(c):
 		return Vector2.ZERO
 	var i := room.idx(c)
-	if room.kind[i] >= Room.HIGH:                      # un mobile gli è stato spinto addosso
+	if room.kind[i] != Room.FREE:                      # un mobile gli è stato spinto addosso
 		z.pos = room.nearest_free(z.pos)
 		return Vector2.ZERO
 	var j := room.next[i]
@@ -186,20 +200,17 @@ func _think(z: Z) -> Vector2:
 			if Room.cell_of(players[p]) == c:
 				return (players[p] - z.pos).limit_length(1.0) * z.speed
 		return Vector2.ZERO
-	if room.kind[j] == Room.HIGH:
-		var to := Room.center(Vector2i(j % room.w, j / room.w)) - z.pos
-		z.yaw = atan2(to.x, to.y)
-		_break(z, room.owner_id[j])
-		return to * 0.5
+	_trip_on_bodies(z)
+	if z.trip > 0.0:
+		return z.go
+	if room.kind[j] != Room.FREE:
+		return _obstacle(z, j)
 	var j2 := room.next[j]                             # guarda due celle avanti: curve più morbide
 	var goal := j
 	if j2 >= 0 and not (room.kind[i] | room.kind[j] | room.kind[j2]):
 		goal = _own_way(z, c, i, j)
 	var v := Room.center(Vector2i(goal % room.w, goal / room.w)) - z.pos
-	var sp := z.speed
-	if room.kind[i] == Room.LOW or room.kind[j] == Room.LOW:
-		sp = minf(sp * 0.45, 0.9)                        # scavalcare è lento
-	return v.normalized() * sp
+	return v.normalized() * z.speed
 
 
 ## Ognuno preferisce celle diverse a parità (quasi) di percorso: il gruppo si sparpaglia invece di marciare in fila.
@@ -246,10 +257,81 @@ func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
 
 
 func _break(z: Z, fid: int) -> void:
-	z.state = S.BREAK
+	var f: Dictionary = room.furn[fid]
+	z.state = S.BREAK_LOW if f.toppled or DB.FURN[f.type].h == DB.H.LOW else S.BREAK
 	if z.timer <= 0.0:
 		z.timer = 0.8
-		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * 1.1 * DB.ZOMBIES[z.type].get("brk", 1.0))
+		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * DB.BREAK_DMG * DB.ZOMBIES[z.type].get("brk", 1.0))
+
+
+## Davanti a un mobile che chiude la strada: prima ci arriva addosso, poi lo prende a colpi. Sedie e vasi li travolge.
+func _obstacle(z: Z, j: int) -> Vector2:
+	var fid := room.owner_id[j]
+	var f: Dictionary = room.furn[fid]
+	var area := room.area_of(f)
+	var to := z.pos.clamp(area.position, area.end) - z.pos
+	var d := to.length()
+	if d > RADIUS + 0.1:
+		return (Room.center(Vector2i(j % room.w, j / room.w)) - z.pos).normalized() * z.speed
+	z.yaw = lerp_angle(z.yaw, atan2(to.x, to.y), 0.25)
+	if DB.FURN[f.type].has("light"):
+		if z.trip_cd <= 0.0:
+			trip(z, to / maxf(d, 0.01))
+			hit_furn.emit(fid, 25.0)
+			kicked.emit(fid, to)
+		return Vector2.ZERO
+	_break(z, fid)
+	return Vector2.ZERO
+
+
+## Inciampa: se davanti c'è posto e andava forte può finire lungo disteso.
+func trip(z: Z, dir: Vector2) -> void:
+	var fall := rng.randf() < (0.6 if z.speed > 2.0 or z.burst > 0.0 else 0.3) and room.gap(z.pos, dir, 1.7) > 1.5
+	z.state = S.TRIP_FALL if fall else S.TRIP
+	z.trip = 2.3 if fall else 1.0
+	z.trip_cd = z.trip + rng.randf_range(3.0, 9.0)
+	z.go = dir * clampf(z.speed, 0.7, 1.8)
+	z.yaw = atan2(dir.x, dir.y)
+
+
+func _trip_on_bodies(z: Z) -> void:
+	if z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "boss"]:
+		return
+	z.look = 0.3
+	for b in bodies:
+		if b.distance_squared_to(z.pos) < 0.2:
+			if rng.randf() < 0.14:
+				trip(z, Vector2(sin(z.yaw), cos(z.yaw)))
+			return
+
+
+## Un mobile sta per occupare questo spazio: chi c'è viene spinto via. False se non c'è posto (resta tutto fermo).
+func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool:
+	var f: Dictionary = room.furn[id]
+	var r := Rect2i(c, Room.footprint(f.type, rot, toppled))
+	var area := Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL)
+	var old := [f.c, f.rot, f.toppled]
+	var moved := []
+	for z in list:
+		if z.entry < 0 and z.pos.distance_squared_to(z.pos.clamp(area.position, area.end)) < RADIUS * RADIUS:
+			moved.append(z)
+	if moved.is_empty():
+		return true
+	if moved.size() > 5:                                 # la calca regge la spinta
+		return false
+	room.set_furn(id, c, rot, toppled)
+	var to := []
+	for z: Z in moved:
+		var q := room.settle(z.pos + d * 0.1, RADIUS)
+		if not room.fits(q, RADIUS - 0.01) or room.walled(z.pos, q) or q.distance_to(z.pos) > 1.2:
+			room.set_furn(id, old[0], old[1], old[2])
+			return false
+		to.append(q)
+	room.set_furn(id, old[0], old[1], old[2])
+	for i in moved.size():
+		moved[i].pos = to[i]
+		moved[i].stun = maxf(moved[i].stun, 0.3)
+	return true
 
 
 func _move(z: Z, want: Vector2, dt: float) -> void:
@@ -265,13 +347,19 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 					continue
 				var d := z.pos - o.pos
 				var q := d.length_squared()
-				if q < 0.3025:                               # 0,55 m tra i centri
+				var gap := 0.74 if o.state == S.BREAK or o.state == S.BREAK_LOW else 0.55      # chi mena colpi si fa largo
+				if q < gap * gap:
 					if q < 0.0001:
 						d = Vector2(0.01 * (1 if z.id > o.id else -1), 0.005)
 						q = d.length_squared()
 					var m := sqrt(q)
-					sep += d / m * (0.55 - m)
+					sep += d / m * (gap - m)
 	var v := (want + sep * 7.0).limit_length(maxf(z.speed * 1.7, 2.0)) + z.kb
+	for p in players:                                 # non sta dentro chi sta mordendo
+		var d: Vector2 = z.pos - players[p]
+		var m := d.length()
+		if m < 0.62 and m > 0.001 and p > 0:
+			v += d / m * (0.62 - m) * 14.0
 	z.kb = z.kb.move_toward(Vector2.ZERO, dt * 16.0)
 	var step := v * dt
 	if z.entry >= 0:
@@ -281,14 +369,11 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		var depth: float = r.dot(e.dir)
 		if not e.open:
 			depth = minf(depth, -0.5)
-		elif z.state == S.BREAK:
+		elif z.state == S.BREAK or z.state == S.BREAK_LOW:
 			depth = minf(depth, -0.3)
 		z.pos = e.pos + e.dir * depth + lat * clampf(r.dot(lat), -0.5, 0.5)
 		return
-	if step.x != 0.0 and room.kind_at(z.pos + Vector2(step.x + signf(step.x) * 0.18, 0)) < Room.HIGH:
-		z.pos.x += step.x
-	if step.y != 0.0 and room.kind_at(z.pos + Vector2(0, step.y + signf(step.y) * 0.18)) < Room.HIGH:
-		z.pos.y += step.y
+	z.pos = room.slide(z.pos, step)
 
 
 func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
@@ -300,6 +385,9 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 	z.stun = maxf(z.stun, stun * heavy)
 	if z.hp <= 0.0:
 		list.erase(z)
+		bodies.append(z.pos)
+		if bodies.size() > 40:
+			bodies.pop_front()
 		died.emit(z.id, dir)
 		if z.entry < 0:
 			dropped.emit(z.pos)

@@ -38,7 +38,7 @@ func _initialize() -> void:
 			var dirs := PackedVector2Array()
 			for j in d.pellets: dirs.append(Vector2(1, 0).rotated(deg_to_rad(randf_range(-d.spread, d.spread))))
 			w.rpc_id(1, "sv_fire", i, o, dirs)
-		await create_timer(0.12).timeout
+		await create_timer(0.5 if d.get("mode", "") == "blast" else 0.12).timeout
 		var fxs: bool = (not d.has("burn") or z.burn > 0.0) and (not d.has("slow") or z.slow > 0.0)
 		ok(z.hp < 500.0 and fxs, "arma: %s (%d danni%s)" % [d.name, 500.0 - z.hp, ", a gruppo" if z2.hp < 500.0 else ""])
 	for i in DB.TRAPS.size():

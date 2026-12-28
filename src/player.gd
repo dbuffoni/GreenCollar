@@ -5,7 +5,7 @@ extends Node3D
 const Props := preload("res://assets/characters/props.gd")
 const SPEED := 3.3
 const SPRINT := 4.8
-const R := 0.24
+const R := Room.BODY
 const COLORS: Array[Color] = [Color(1, 1, 1), Color(0.65, 0.8, 1.25), Color(1.3, 0.75, 0.65), Color(1.2, 1.15, 0.6)]
 
 var world: World
@@ -45,15 +45,22 @@ var hover := -1
 var stats := {"shots": 0, "moves": 0}
 var _next_push := 0.0
 var _alt := false
-var _slide := Vector2.ZERO
-var _slide_t := 0.0
 var _tpos := Vector2.ZERO
-var _y := 0.0
 var _tree: AnimationTree
 var _aim: AimModifier
 var _model: Node3D
 var _gun: Node3D
 var _gun_id := -1
+var _fingers: Node                  # dita chiuse sull'arma
+var _hands: GripModifier
+var _hold := {}                     # presa: {id, n (normale della faccia), rel (dal centro del mobile), t}
+var _moving := 0.0                  # il mobile si è mosso da poco
+var _push_dir := 1.0                # 1 spinge, -1 tira
+var _topple_t := 0.0
+var _settle := 0.0                 # tempo per entrare nella nuova posa anche da fermi
+var _shift := Vector2.ZERO          # scarto del corpo dalla posizione di gioco mentre tiene un mobile
+var _families := {}                 # famiglie di animazioni di spinta presenti
+var recoil := 0.0
 var _upper := 1.0
 var _send := 0.0
 var _anim := ""
@@ -66,7 +73,11 @@ var _act_t := 0.0
 var _down_t := 0.0
 ## gesto -> [animazione, velocità, durata a schermo]
 const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
-	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5]}
+	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
+	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
+var _slung := false
+var _raise := 0.0
+var _clip_speed := {}
 
 
 func _ready() -> void:
@@ -82,11 +93,14 @@ func _ready() -> void:
 	var extra: AnimationLibrary = load("res://assets/characters/marine_extra.res").duplicate()
 	extra.add_animation("aim2", _freeze(extra.get_animation("rifle_aim"), 1.0))
 	ap.add_animation_library("x", extra)
+	_measure(ap)
 	_build_tree(ap)
 	var sk: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
 	_aim = AimModifier.new()
 	_aim.socket = _model.find_child("socket_hand_r", true, false)
 	sk.add_child(_aim)
+	_hands = GripModifier.new()
+	sk.add_child(_hands)
 	var idx := maxi(0, world.players.size() - 1) % COLORS.size()
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		var m: StandardMaterial3D = mi.get_active_material(0).duplicate()
@@ -248,6 +262,9 @@ func _switch(bt: AnimationNodeBlendTree, id: String, inputs: Array, fade: float)
 func _build_tree(ap: AnimationPlayer) -> void:
 	var bt := AnimationNodeBlendTree.new()
 	var loco := {"pistol_idle": "pistol_idle", "walk": "walk", "run": "run", "rifle_run": "x/rifle_run", "push": "x/push"}
+	for k: String in _families:
+		loco["push_" + k] = "x/push_" + k
+		loco["pull_" + k] = "x/pull_" + k
 	_switch(bt, "loco", loco.keys(), 0.18)
 	for k: String in loco:
 		_node(bt, "l_" + k, loco[k])
@@ -326,7 +343,7 @@ func _pose(dt: float) -> String:
 	if _down_t > 0.0:
 		_down_t = 0.0
 		act("get_up")
-	if _act_t > 0.0 and (_act == "dodge" or vel.length() < 0.5):      # chi si muove interrompe il gesto
+	if _act_t > 0.0 and (_act in ["dodge", "topple", "spin"] or vel.length() < 0.5):      # chi si muove interrompe il gesto
 		return _act
 	_act_t = 0.0
 	if using and vel.length() < 0.3 and world.downed_near(self) != null:
@@ -338,12 +355,21 @@ func teleport(p: Vector2) -> void:
 	pos = p
 	_tpos = p
 	grab = -1
-	_slide_t = 0.0
+	_hold = {}
 
 
+## Punta vera della canna. Se è troppo vicina a un muro il colpo parte da prima.
 func muzzle() -> Vector3:
 	var a := Vector3(sin(aim_yaw), 0, cos(aim_yaw))
-	return global_position + Vector3(0, 1.38, 0) + a * (0.55 + DB.WEAPONS[weapon].muzzle)
+	var m: float = DB.WEAPONS[weapon].muzzle
+	var at := global_position + Vector3(0, 1.38, 0) + a * (0.55 + m)
+	if _gun and is_instance_valid(_gun) and _gun.is_inside_tree() and not _slung and _gun_id == weapon and _upper > 0.5:
+		at = _gun.global_position - _gun.global_basis.z * m
+	var flat := Vector2(at.x, at.z) - pos
+	var free := world.room.ray(pos, flat.normalized(), 1.8) - 0.06
+	if flat.length() > free:
+		at = Vector3(pos.x, at.y, pos.y) + Vector3(flat.x, 0, flat.y).normalized() * maxf(free, 0.2)
+	return at
 
 
 # ---------- giocatore locale ----------
@@ -416,26 +442,33 @@ func _local(dt: float) -> void:
 	if grab >= 0 and not world.room.furn.has(grab):
 		grab = -1
 	if c.use_just and world.downed_near(self) == null:
-		grab = -1 if grab >= 0 else hover
-	if grab >= 0:
+		if grab >= 0:
+			grab = -1
+		elif hover >= 0:
+			_take(hover)
+	if grab >= 0 and _topple_t <= 0.0:
 		_push(c.move)
 		if c.rotate:
 			world.rpc_id(1, "sv_rotate", grab)
-		if c.topple:
+			act("spin")
+	if _topple_t > 0.0:                                    # la spallata parte, poi il mobile cade
+		_topple_t -= dt
+		if _topple_t <= 0.0:
 			world.rpc_id(1, "sv_topple", grab)
-	elif c.topple and hover >= 0:
-		world.rpc_id(1, "sv_topple", hover)
+			grab = -1
+	elif c.topple and hover >= 0 and _can_topple(hover) and (grab >= 0 or _take(hover)):
+		_topple_t = 0.42
+		act("topple")
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
 		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if adren > 0.0 else 1.0)
-		if world.room.kind_at(pos) == Room.LOW:
-			sp *= 0.45
-		vel = c.move * sp
+		vel = _around_zombies(c.move * sp, dt)
 		if _dash > 0.0:
 			_dash -= dt
 			vel = _dash_dir * 15.0
-		for k in ceili(vel.length() * dt / 0.2):            # passi corti: lo scatto non attraversa i muri
-			_walk(vel * dt / ceilf(vel.length() * dt / 0.2))
+		if world.room.kind_at(pos) != Room.FREE:
+			pos = world.room.nearest_free(pos)
+		pos = world.room.slide(pos, vel * dt)
 	else:
 		vel = Vector2.ZERO
 	_ability(c)
@@ -443,19 +476,181 @@ func _local(dt: float) -> void:
 	_trap(c)
 
 
-func _walk(step: Vector2) -> void:
-	var r := world.room
-	if r.kind_at(pos) == Room.HIGH:
-		pos = r.nearest_free(pos)
-	for ax in 2:
-		var s := Vector2(step.x, 0) if ax == 0 else Vector2(0, step.y)
-		var l := s.length()
-		if l < 0.00001:
+## Gli zombie sono corpi: ci si scansa, non ci si passa in mezzo.
+func _around_zombies(v: Vector2, _dt: float) -> Vector2:
+	for z: HordeView.V in world.hview.items.values():
+		var d := z.pos - pos
+		var m := d.length()
+		if m < 0.55 and m > 0.01 and v.dot(d) > 0.0:
+			v -= d / m * v.dot(d / m) * 0.8
+	return v
+
+
+# ---------- presa dei mobili ----------
+func _can_topple(id: int) -> bool:
+	var f: Dictionary = world.room.furn.get(id, {})
+	return not f.is_empty() and DB.FURN[f.type].topple and not f.toppled
+
+
+func _take(id: int) -> bool:
+	var h := _hold_for(id, pos)
+	if h.is_empty():
+		say("Non c'è posto per afferrarlo da qui")
+		return false
+	_hold = h
+	grab = id
+	var f: Dictionary = world.room.furn[id]
+	if f.type == "chair":                                  # la sedia si prende dallo schienale
+		var rot := Room.DIRS.find(Vector2i(-h.n))
+		if rot >= 0 and rot != f.rot:
+			world.rpc_id(1, "sv_face", id, rot)
+	return true
+
+
+## Il mobile è girato o è cambiato: ci si rimette al posto giusto.
+func regrip() -> void:
+	if grab >= 0:
+		_hold = _hold_for(grab, pos)
+		if _hold.is_empty():
+			grab = -1
+
+
+## Il posto migliore per tenere un mobile: di fronte a una faccia, a braccia comode, senza toccare altro.
+func _hold_for(id: int, from: Vector2) -> Dictionary:
+	var f: Dictionary = world.room.furn.get(id, {})
+	if f.is_empty():
+		return {}
+	var d: Dictionary = DB.FURN[f.type]
+	var area := world.room.area_of(f)
+	var mid := area.get_center()
+	var skin := RoomView.skin(f)                           # misure vere del modello, non delle celle
+	var best := {}
+	var bs := 1.5
+	for n: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+		var lat := Vector2(-n.y, n.x)
+		var half := absf(area.size.dot(lat)) * 0.5
+		var room_side := maxf(0.0, half - minf(half, maxf(d.w, 0.25)))
+		var dist := maxf(d.d, absf(area.size.dot(n)) * 0.5 - skin.face(n) + R + 0.01)
+		var want := clampf((from - mid).dot(lat), -room_side, room_side)
+		for k in [want, 0.0, -room_side, room_side]:
+			var rel: Vector2 = n * (skin.face(n) + dist) + lat * k
+			var score := (mid + rel).distance_to(from) + absf(k - want) * 0.2
+			if score < bs and world.room.fits(mid + rel, R - 0.015) and not world.room.walled(from, mid + rel):
+				bs = score
+				best = {"id": id, "n": n, "rel": rel, "face": skin.face(n), "lat": k, "t": 0.16, "dist": dist}
+	return best
+
+
+func _family(d: Dictionary, toppled: bool) -> String:
+	return "sofa" if toppled else d.anim
+
+
+## Quanto arretrare (o accostare) il corpo perché testa, busto e ginocchia sfiorino il mobile senza entrarci.
+func _stand_off(clip: String) -> Vector2:
+	var f: Dictionary = world.room.furn.get(grab, {})
+	if _hold.is_empty() or f.is_empty() or not _cache.has(clip):
+		return Vector2.ZERO
+	var high: float = 0.5 if f.toppled else RoomView.box_of(f.type).size.y
+	var i := 0
+	while i < 3 and high > TIERS[i]:
+		i += 1
+	return _hold.n * (clampf(_cache[clip][i] + 0.03, 0.32, 0.85) - _hold.dist)
+
+
+func _follow(dt: float) -> void:
+	if grab < 0 or _hold.is_empty() or not world.view.furn.has(grab):
+		_moving = 0.0
+		return
+	var c: Vector3 = world.view.furn[grab].position
+	var to: Vector2 = Vector2(c.x, c.z) + _hold.rel
+	var step := to - pos
+	if _hold.t > 0.0:                                     # si avvicina e ci si mette
+		pos = pos.lerp(to, clampf(dt / _hold.t, 0.0, 1.0))
+		_hold.t -= dt
+		vel = Vector2.ZERO
+		return
+	pos = to
+	if step.length() > 0.0005:
+		_moving = 0.22
+		var side: float = step.dot(_hold.n)
+		if absf(side) > step.length() * 0.5:
+			_push_dir = -1.0 if side > 0.0 else 1.0
+		vel = vel.lerp(step / maxf(dt, 0.001), 0.25)
+	else:
+		_moving -= dt
+		if _moving <= 0.0:
+			vel = Vector2.ZERO
+
+
+## Animazione di spinta o tiro propria di questo mobile.
+func _haul() -> String:
+	var f: Dictionary = world.room.furn.get(grab, {})
+	if f.is_empty():
+		return "pistol_idle"
+	var n := ("push_" if _push_dir > 0.0 else "pull_") + _family(DB.FURN[f.type], f.toppled)
+	return n if _clip_speed.has(n) else "push"
+
+
+func _place_hands() -> void:
+	var f: Dictionary = world.room.furn.get(grab, {})
+	if f.is_empty() or not world.view.furn.has(grab):
+		return
+	var d: Dictionary = DB.FURN[f.type]
+	var n: Vector2 = _hold.n
+	var lat := Vector2(-n.y, n.x)                          # verso la sinistra di chi guarda il mobile
+	var c: Vector3 = world.view.furn[grab].position
+	var half: float = RoomView.skin(f).face(lat)
+	var w := minf(d.w, half - 0.04)
+	var k := clampf(_hold.lat, -(half - w), half - w)
+	var h: float = 0.44 if f.toppled else d.hand
+	for i in 2:
+		var q: Vector2 = n * _hold.face + lat * (k + (w if i == 0 else -w))
+		_hands.points[i] = c + Vector3(q.x, h, q.y)
+	_hands.out = Vector3(n.x, 0, n.y)
+	_hands.over = f.toppled or d.hand < 0.6 and f.type != "plant" or f.type in ["desk", "chair", "sofa", "counter", "table"]
+
+
+func _sling() -> void:
+	var s := _model.find_child("socket_back", true, false) as Node3D
+	if _fingers:
+		_fingers.set("active", not _slung)
+	_gun.get_parent().remove_child(_gun)
+	(s if _slung and s else Props.find_socket(_model, "hand_r")).add_child(_gun)
+	_gun.transform = Transform3D.IDENTITY
+	if _slung and s:                                       # di traverso sulla schiena, canna in basso
+		var up := Basis(Vector3.UP, body_yaw) * Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, -PI / 2)
+		_gun.basis = s.global_basis.orthonormalized().inverse() * up
+
+
+func _measure(ap: AnimationPlayer) -> void:
+	var sk: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
+	var lib := ap.get_animation_library("x")
+	for full: String in lib.get_animation_list():
+		if not (full.begins_with("push_") or full.begins_with("pull_")):
 			continue
-		var ahead := pos + s + s / l * R
-		var side := Vector2(s.y, s.x) / l * R * 0.8
-		if r.kind_at(ahead + side) != Room.HIGH and r.kind_at(ahead - side) != Room.HIGH:
-			pos += s
+		var an := lib.get_animation(full)
+		_clip_speed[full] = absf(an.get_meta("speed", 0.8))
+		_families[full.substr(5)] = true
+		if _cache.has(full):
+			continue
+		ap.play("x/" + full)
+		var far: Array[float] = [0.0, 0.0, 0.0, 0.0]
+		for k in 12:
+			ap.seek(an.length * k / 12.0, true)
+			for b: String in BULK:
+				var q := sk.get_bone_global_pose(sk.find_bone(b)).origin
+				for i in 4:                                # conta solo ciò che sta sotto l'altezza del mobile
+					if q.y - BULK[b] < TIERS[i]:
+						far[i] = maxf(far[i], q.z + BULK[b])
+		_cache[full] = far
+		ap.stop()
+
+
+const TIERS := [0.62, 0.9, 1.2, 9.0]
+const BULK := {"Head": 0.14, "Neck1": 0.1, "Chest": 0.17, "Spine2": 0.17, "Hips": 0.15, "LeftShin": 0.09, "RightShin": 0.09, "LeftToeBase": 0.09, "RightToeBase": 0.09}
+
+
+static var _cache := {}
 
 
 ## Spinta: passi di una cella chiesti al server. In diagonale alterna i due assi, così segue lo schermo.
@@ -475,10 +670,8 @@ func _push(mv: Vector2) -> void:
 	world.rpc_id(1, "sv_push", grab, opts)
 
 
-## Il server ha accettato: chi spinge scorre insieme al mobile.
-func slide(d: Vector2, dur: float) -> void:
-	_slide = d / dur
-	_slide_t = dur
+## Il server ha accettato la spinta: la posizione segue il mobile (_follow).
+func slide(_d: Vector2, _dur: float) -> void:
 	stats.moves += 1
 
 
@@ -495,12 +688,21 @@ func _shoot(c: Dictionary) -> void:
 	cooldown = w.rate / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)
 	stats.shots += 1
 	var dirs := PackedVector2Array()
-	if w.get("mode", "") != "melee":
-		world.fx.flash(muzzle(), Color(1, 0.75, 0.4) if w.get("mode", "") != "chain" else Color(0.4, 0.75, 1.0))
+	fired(Vector2(sin(aim_yaw), cos(aim_yaw)))
 	for i in w.pellets:
 		var y: float = aim_yaw + deg_to_rad(randf_range(-w.spread, w.spread))
 		dirs.append(Vector2(sin(y), cos(y)))
 	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
+
+
+## Il colpo parte: volata, bossolo e rinculo (anche per i compagni).
+func fired(d: Vector2) -> void:
+	var id: String = DB.WEAPONS[weapon].id
+	world.fx.shot(id, muzzle(), d)
+	var k: float = Fx.GUNS.get(id, {}).get("k", 0.0)
+	recoil = minf(recoil + k, 2.2)
+	if local:
+		world.fx.kick -= d * k * 0.07
 
 
 func next_trap() -> void:
@@ -556,25 +758,25 @@ func _process(dt: float) -> void:
 		return
 	if local:
 		_local(dt)
-		if _slide_t > 0.0:
-			var k := minf(dt, _slide_t)
-			pos += _slide * k
-			_slide_t -= dt
-			vel = _slide
+		_follow(dt)
 		_send -= dt
 		if _send <= 0.0:
 			_send = 0.05
 			world.rpc("cl_state", pos, aim_yaw, weapon, grab, using, sprinting)
 	else:
 		var old := pos
-		pos = pos.lerp(_tpos, 1.0 - exp(-dt * 16.0))
-		vel = vel.lerp((pos - old) / maxf(dt, 0.001), 0.3)
+		if grab >= 0 and _hold.get("id", -1) != grab:
+			_hold = _hold_for(grab, _tpos)
+		if grab < 0:
+			_hold = {}
+			pos = pos.lerp(_tpos, 1.0 - exp(-dt * 16.0))
+			vel = vel.lerp((pos - old) / maxf(dt, 0.001), 0.3)
+		_follow(dt)
 	_animate(dt)
 
 
 func _animate(dt: float) -> void:
-	_y = lerpf(_y, world.room.height_at(pos), 1.0 - exp(-dt * 12.0))
-	position = Vector3(pos.x, _y, pos.y)
+	position = Vector3(pos.x, 0, pos.y)
 	var sp := vel.length()
 	var ty := aim_yaw
 	var back := 1.0
@@ -584,8 +786,8 @@ func _animate(dt: float) -> void:
 			ty += PI
 			back = -1.0
 	if grab >= 0 and world.room.furn.has(grab):                       # guarda il mobile che spinge
-		var f := (Vector2(world.room.rect_of(world.room.furn[grab]).position) + Vector2(world.room.rect_of(world.room.furn[grab]).size) * 0.5) * Room.CELL - pos
-		ty = atan2(f.x, f.y)
+		if not _hold.is_empty():
+			ty = atan2(-_hold.n.x, -_hold.n.y)
 	if not down:
 		body_yaw = lerp_angle(body_yaw, ty, 1.0 - exp(-dt * 12.0))
 	_model.rotation.y = body_yaw
@@ -593,14 +795,22 @@ func _animate(dt: float) -> void:
 	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
 	var pose := _pose(dt)
 	var pushing := grab >= 0
-	var a := "push" if pushing else ("pistol_idle" if sp < 0.3 else ("walk" if sp < 2.0 else ("rifle_run" if sprinting and _two_handed() else "run")))
+	_settle -= dt
+	var a := _haul() if pushing else ("pistol_idle" if sp < 0.3 else ("walk" if sp < 2.0 else ("rifle_run" if sprinting and _two_handed() else "run")))
 	if a != _anim:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
-	_tree.set("parameters/ts/scale", (clampf(sp / 0.9, 0.0, 2.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+		_settle = 0.3
+	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 1.8) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
 	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
+	var on: bool = pushing and (_settle <= 0.05 or _hands.weight > 0.5) and not _hold.is_empty() and _hold.t <= 0.0 and pose in ["alive", "topple", "spin"] and _topple_t < 0.42
+	_hands.weight = move_toward(_hands.weight, 1.0 if on else 0.0, dt * (7.0 if on else 10.0))
+	if pushing and not _hold.is_empty():
+		_place_hands()
+	_shift = _shift.lerp(_stand_off(a) if pushing else Vector2.ZERO, 1.0 - exp(-dt * 10.0))
+	_model.position = Vector3(_shift.x, 0, _shift.y)
 	_swing = maxf(0.0, _swing - dt)
 	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
 	if pose != _full:
@@ -609,15 +819,26 @@ func _animate(dt: float) -> void:
 	if not local:
 		reloading -= dt
 	if reloading > 0.0 and not _reload_on:
+		world.fx.dump_shells(DB.WEAPONS[weapon].id, muzzle() - Vector3(sin(aim_yaw), 0.15, cos(aim_yaw)) * 0.3)
 		act("reload")
 		_tree.set("parameters/rts/scale", _reload_len["two" if _two_handed() else "one"] / maxf(reloading, 0.3))
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif reloading <= 0.0 and _reload_on:
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	_reload_on = reloading > 0.0
-	if _gun and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
+	var hung: bool = pushing or _hands.weight > 0.3
+	if _gun and hung != _slung:               # con le mani sul mobile l'arma sta sulla schiena
+		_slung = hung
+		_sling()
+	recoil = move_toward(recoil, 0.0, dt * (4.0 + recoil * 14.0))
+	if _gun and not _slung and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
 		var hand := (_gun.get_parent() as Node3D).global_basis.orthonormalized()
-		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI)
+		var w: Dictionary = DB.WEAPONS[weapon]           # davanti a un muro la canna si alza invece di entrarci
+		var need: float = 0.62 + w.muzzle
+		var room_ahead := world.room.ray(pos, Vector2(sin(aim_yaw), cos(aim_yaw)), need)
+		_raise = lerpf(_raise, acos(clampf((room_ahead - 0.45) / (need - 0.45), 0.15, 1.0)), 1.0 - exp(-dt * 14.0))
+		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI) * Basis(Vector3.RIGHT, _raise + recoil * 0.22)
+		_gun.position = hand.inverse() * (level.z * recoil * 0.07)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
 	if _gun_id != weapon:
 		_gun_id = weapon
@@ -626,4 +847,5 @@ func _animate(dt: float) -> void:
 		if _gun:
 			_gun.queue_free()
 		_gun = RoomView.prop(DB.WEAPONS[weapon].id)
-		Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})
+		_slung = false
+		_fingers = Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})

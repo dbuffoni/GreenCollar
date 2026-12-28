@@ -3,6 +3,43 @@ extends Node3D
 ## Aspetto della stanza: pavimento, muri con spaccato verso la camera, mobili, ingressi, trappole.
 
 const WALL_H := 2.6
+const BASE_H := 1.05         # la parte bassa di un muro resta sempre piena: si vede che di lì non si passa
+const GHOST := 0.86          # trasparenza della parte alta quando il muro copre la vista
+
+## Misure vere di un modello, per appoggiarci le mani e tenere le distanze.
+class Hull:
+	var half: Vector2          # mezza larghezza e mezza profondità nel mondo
+	func face(n: Vector2) -> float:
+		return absf(n.x) * half.x + absf(n.y) * half.y
+
+static var _boxes := {}
+
+static func box_of(type: String) -> AABB:
+	if not _boxes.has(type):
+		var n := prop(type)
+		var bb := AABB()
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			var x := Transform3D.IDENTITY
+			var q: Node = m
+			while q is Node3D:
+				x = (q as Node3D).transform * x
+				q = q.get_parent()
+			bb = x * m.get_aabb() if bb.size == Vector3.ZERO else bb.merge(x * m.get_aabb())
+		n.free()
+		_boxes[type] = bb
+	return _boxes[type]
+
+
+static func skin(f: Dictionary) -> Hull:
+	var b := box_of(f.type)
+	var s := Hull.new()
+	s.half = Vector2(b.size.x, b.size.y if f.toppled else b.size.z) * 0.5
+	if f.type == "plant":
+		s.half = Vector2(0.16, 0.16)                 # conta il vaso, non le foglie
+	if f.rot % 2 == 1:
+		s.half = Vector2(s.half.y, s.half.x)
+	return s
+
 var room: Room
 var furn := {}        # id -> Node3D
 var sides: Array[Node3D] = []
@@ -24,6 +61,7 @@ func build(r: Room) -> void:
 	room = r
 	for c in get_children():
 		c.queue_free()
+	_side_g.clear()
 	furn.clear(); sides.clear(); entry_nodes.clear(); traps.clear(); _flicker.clear(); inner.clear(); items.clear(); turrets.clear()
 	var size := Vector2(r.w, r.h) * Room.CELL
 	var fl := MeshInstance3D.new()
@@ -102,7 +140,7 @@ func _inner_walls(m: Material) -> void:
 	for wl in room.walls:
 		var n := Node3D.new()
 		add_child(n)
-		inner.append({"node": n, "vert": wl.vert, "pos": (wl.at + 0.5) * Room.CELL})
+		inner.append({"node": n, "vert": wl.vert, "pos": (wl.at + 0.5) * Room.CELL, "a": wl.a * Room.CELL, "b": wl.b * Room.CELL, "g": 0.0})
 		var ds: Array = wl.doors.duplicate()
 		ds.sort()
 		var a: int = wl.a
@@ -119,41 +157,68 @@ func _inner_walls(m: Material) -> void:
 
 
 func _block(n: Node3D, wl: Dictionary, a: float, b: float, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.5, WALL_H, b - a) if wl.vert else Vector3(b - a, WALL_H, 0.5)
-	mi.mesh = bm
-	mi.material_override = m
 	var p: float = (wl.at + 0.5) * Room.CELL
-	mi.position = Vector3(p, WALL_H / 2, (a + b) / 2) if wl.vert else Vector3((a + b) / 2, WALL_H / 2, p)
-	n.add_child(mi)
+	for k in 2:
+		var hh := BASE_H if k == 0 else WALL_H - BASE_H
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.5, hh, b - a) if wl.vert else Vector3(b - a, hh, 0.5)
+		mi.mesh = bm
+		mi.material_override = m
+		var y := hh / 2 + (0.0 if k == 0 else BASE_H)
+		mi.position = Vector3(p, y, (a + b) / 2) if wl.vert else Vector3((a + b) / 2, y, p)
+		if k == 1:
+			mi.set_meta("top", true)
+		n.add_child(mi)
 
 
 func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(b - a, WALL_H, 0.2)
-	mi.mesh = bm
-	mi.material_override = m
 	var mid := (a + b) / 2
-	mi.position = [Vector3(mid, 0, -0.1), Vector3(size.x + 0.1, 0, mid), Vector3(mid, 0, size.y + 0.1), Vector3(-0.1, 0, mid)][s]
-	mi.position.y = WALL_H / 2
-	if s % 2 == 1:
-		mi.rotation.y = PI / 2
-	side.add_child(mi)
+	for k in 2:
+		var hh := BASE_H if k == 0 else WALL_H - BASE_H
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(b - a, hh, 0.2)
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = [Vector3(mid, 0, -0.1), Vector3(size.x + 0.1, 0, mid), Vector3(mid, 0, size.y + 0.1), Vector3(-0.1, 0, mid)][s]
+		mi.position.y = hh / 2 + (0.0 if k == 0 else BASE_H)
+		if s % 2 == 1:
+			mi.rotation.y = PI / 2
+		if k == 1:
+			mi.set_meta("top", true)
+		side.add_child(mi)
 
 
-## I muri tra camera e stanza si abbassano.
+## I muri fra camera e stanza restano in piedi: solo la parte alta diventa trasparente, come vetro.
 func cutaway(cam_dir: Vector2, p: Vector2, dt: float) -> void:
 	for i in inner:
 		var side: float = (i.pos - p.x) * cam_dir.x if i.vert else (i.pos - p.y) * cam_dir.y
-		i.node.scale.y = lerpf(i.node.scale.y, 0.16 if side > -0.2 else 1.0, 1.0 - exp(-dt * 9.0))
+		_ghost(i.node, i, side > -0.2, dt)
 	var inward := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
+	_side_g.resize(sides.size())
 	for s in sides.size():
-		sides[s].scale.y = 0.1 if inward[s].dot(cam_dir) < -0.1 else 1.0
+		if _side_g[s] == null:
+			_side_g[s] = {"g": 0.0}
+		_ghost(sides[s], _side_g[s], inward[s].dot(cam_dir) < -0.1, dt)
 	var all: Array = room.entries + [room.exit]
 	for i in entry_nodes.size():
-		entry_nodes[i].node.scale.y = 0.35 if all[i].dir.dot(cam_dir) < -0.1 else 1.0
+		_ghost(entry_nodes[i].node, entry_nodes[i], all[i].dir.dot(cam_dir) < -0.1, dt)
+
+
+func _ghost(n: Node3D, state: Dictionary, on: bool, dt: float) -> void:
+	var old: float = state.get("g", 0.0)
+	var g := move_toward(old, 1.0 if on else 0.0, dt * 4.0)
+	if g == old and state.has("set"):
+		return
+	state["g"] = g
+	state["set"] = true
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # stipiti e ante a metà strada
+		m.transparency = g * part
+
+
+var _side_g := []
 
 
 func add_furn(f: Dictionary) -> void:
@@ -188,16 +253,53 @@ func place_furn(f: Dictionary, dur: float) -> void:
 	tw.tween_property(m, "transform", mt, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-func shake_furn(id: int) -> void:
-	if furn.has(id):
-		var m: Node3D = furn[id].get_node("M")
+var _bars := {}           # id -> barra di resistenza, visibile per un po' dopo ogni colpo
+
+## Colpo sul mobile: sobbalza, si inclina sempre di più man mano che cede e mostra quanto resta.
+func hurt_furn(id: int, left: float) -> void:
+	if not furn.has(id):
+		return
+	var f: Dictionary = room.furn[id]
+	var m: Node3D = furn[id].get_node("M")
+	var worn := (1.0 - left)
+	if not f.toppled:
+		var lean := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.05 * worn
 		var tw := create_tween()
-		tw.tween_property(m, "rotation:z", 0.05, 0.05)
-		tw.tween_property(m, "rotation:z", 0.0, 0.12)
+		tw.tween_property(m, "rotation", lean + Vector3(randf_range(-0.05, 0.05), 0, 0.045 * signf(randf() - 0.5)), 0.05)
+		tw.tween_property(m, "rotation", lean, 0.14)
+	if not _bars.has(id) or not is_instance_valid(_bars[id].node):
+		var n := Node3D.new()
+		for k in 2:
+			var q := MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.8, 0.09)
+			q.mesh = qm
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mat.billboard_keep_scale = true
+			mat.no_depth_test = true
+			mat.render_priority = 5 + k
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color = Color(0, 0, 0, 0.6)
+			q.material_override = mat
+			q.name = "Q%d" % k
+			n.add_child(q)
+		n.position.y = (0.5 if f.toppled else box_of(f.type).size.y) + 0.35
+		furn[id].add_child(n)
+		_bars[id] = {"node": n, "t": 0.0}
+	var b: Dictionary = _bars[id]
+	b.t = 3.0
+	b.node.visible = true
+	var fill: MeshInstance3D = b.node.get_node("Q1")
+	fill.scale = Vector3(maxf(left, 0.02) * 0.96, 0.6, 1)
+	fill.material_override.albedo_color = Color(1.0, 0.25, 0.15).lerp(Color(0.45, 0.95, 0.5), left)
 
 
 func remove_furn(id: int) -> void:
 	if furn.has(id):
+		_bars.erase(id)
 		furn[id].queue_free()
 		furn.erase(id)
 
@@ -215,12 +317,19 @@ func highlight(id: int, on: bool) -> void:
 		mi.material_overlay = m
 
 
-func open_entry(i: int) -> void:
+## La porta cede: cade nella stanza se c'è posto, altrimenti va in pezzi contro il mobile che la puntellava.
+func open_entry(i: int, fx: Fx = null) -> void:
 	var e := entry_nodes[i]
 	if e.open:
 		return
 	e.open = true
 	var leaf: Node3D = e.leaf
+	var en: Dictionary = room.entries[i]
+	if fx:
+		fx.door_burst(Vector3(en.pos.x, 0, en.pos.y), en.dir)
+	if room.gap(en.pos + en.dir * 0.05, en.dir, 2.3) < 2.2:
+		leaf.visible = false
+		return
 	var tw := create_tween().set_parallel()
 	tw.tween_property(leaf, "rotation:x", PI / 2 * 0.97, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(leaf, "position", Vector3(0, 0.06, 0.15), 0.35)
@@ -323,6 +432,10 @@ func remove_trap(id: int) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	for id in _bars.keys():
+		_bars[id].t -= dt
+		if _bars[id].t <= 0.0 and is_instance_valid(_bars[id].node):
+			_bars[id].node.visible = false
 	for n in items.values():
 		var m: Node3D = n.get_node("M")
 		m.rotation.y = _t * 1.6

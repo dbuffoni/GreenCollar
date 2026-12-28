@@ -6,6 +6,10 @@ for s in rooms1 rooms2 logic perks chaos perf; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
 for t in human run arsenal menu; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
+for a in a b; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_solid.gd -- $a >"$D/solid_$a" 2>&1 & pids+=($!); done
+for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table"; do
+  timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- x $g >"$D/hold_${g// /_}" 2>&1 & pids+=($!)
+done
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
 cat "$D"/* | grep -v '^Godot Engine\|^$'
 if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi

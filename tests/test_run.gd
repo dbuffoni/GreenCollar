@@ -83,5 +83,22 @@ func _initialize() -> void:
 	siege(60.0); w._boss_z = null; await wait(0.2)
 	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(1.4)
 	ok(w.phase == World.P.WIN, "piano 10 superato: vittoria")
+	w.new_room(2); await wait(0.2)                          # porta puntellata: resiste di più
+	w.phase = World.P.PREP; w.phase_t = 0.0
+	for f in w.room.furn.keys(): w.cl_furn_gone(f)
+	var secs := []
+	for held in [false, true]:
+		var e: Dictionary = w.room.entries[0]
+		if held:
+			for y in w.room.h: for x in w.room.w:
+				if w.room.propped(e) or not w.room.can_place(-5, "desk", Vector2i(x, y), 0, false): continue
+				w.room.add_furn({"id": 777, "type": "desk", "c": Vector2i(x, y), "rot": 0, "toppled": false, "hp": 100.0})
+				if not w.room.propped(e): w.room.remove_furn(777)
+		ok(w.room.propped(e) == held, "porta %s" % ("puntellata" if held else "libera"))
+		w.doors.clear(); e.open = false
+		var t := 0.0
+		while not e.open and t < 60.0: w._assault(0, 0.1); t += 0.1
+		secs.append(t)
+	ok(secs[1] > secs[0] * 3.0, "la porta puntellata regge %.0f s invece di %.0f" % [secs[1], secs[0]])
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	quit(fails)

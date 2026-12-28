@@ -80,14 +80,15 @@ func _initialize() -> void:
 		await hold(KEY_G, 0.1)
 		if w.traps.size() > 0: placed = true; break
 	ok(placed, "G piazza una trappola")
+	for i in w.items.keys(): w.cl_item_gone(i)        # con un'arma vicina E la scambia, non afferra
 	for i in w.room.furn.keys():                    # mobile: mettiti accanto, girato verso di lui
 		var r := w.room.rect_of(w.room.furn[i])
 		var mid := (Vector2(r.position) + Vector2(r.size) * 0.5) * Room.CELL
 		p.teleport(w.room.nearest_free(mid)); await process_frame; await process_frame
-		if p.hover >= 0: break
+		if p.hover >= 0 and not p._hold_for(p.hover, p.pos).is_empty(): break
 	if p.hover >= 0:
 		await hold(KEY_E, 0.05)
-		ok(p.grab >= 0, "E afferra")
+		ok(p.grab >= 0, "E afferra" + ("" if p.grab >= 0 else ": hover %d, presa %s, fase %d a %.1f, hp %.0f giù %s, oggetti %s" % [p.hover, p._hold_for(p.hover, p.pos).keys(), w.phase, w.phase_t, p.hp, p.down, w.items.values().filter(func(i): return i.pos.distance_to(p.pos) < 2)]))
 		for k in [KEY_W, KEY_A, KEY_S, KEY_D]: await hold(k, 0.8)
 		ok(p.stats.moves > 0, "WASD spinge il mobile (%d passi)" % p.stats.moves)
 		await hold(KEY_E, 0.05)

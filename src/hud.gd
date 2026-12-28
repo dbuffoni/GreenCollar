@@ -221,6 +221,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func _traps(m: Player) -> String:
 	var s := "%d/%d  " % [m.trap_count(), DB.MAX_TRAPS]
 	for i in DB.TRAPS.size():
+		if m.stock[i] <= 0:
+			continue
 		s += ("[color=#66ddff]> %s x%d[/color]  " if i == m.trap_sel else "%s x%d  ") % [DB.TRAPS[i].name, m.stock[i]]
 	return s
 

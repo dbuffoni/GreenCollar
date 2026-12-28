@@ -66,7 +66,7 @@ func think(dt: float) -> Dictionary:
 			tgt = v.pos
 	if tgt != Vector2.INF:
 		c.aim = atan2(tgt.x - p.pos.x, tgt.y - p.pos.y)
-		if near < DB.WEAPONS[p.weapon].range * 0.75:
+		if near < DB.WEAPONS[p.weapon].range * (0.75 if DB.WEAPONS[p.weapon].range > 5.0 else 1.0):
 			c.fire = true
 			c.fire_just = _click <= 0.0
 			if c.fire_just:
@@ -149,4 +149,4 @@ func _prep(c: Dictionary) -> void:
 		c.trap = true
 		_click = 0.8
 		_did += 1
-		p.trap_sel = _did % DB.TRAPS.size()
+		p.next_trap()

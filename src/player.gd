@@ -29,6 +29,7 @@ var adren := 0.0
 var offer: Array[int] = []
 var offer_left := 0
 var _dash := 0.0
+var _swing := 0.0           # fendente in corso: il busto spazza da destra a sinistra
 var _dash_dir := Vector2.ZERO
 var msg := ""
 var msg_t := 0.0
@@ -301,7 +302,7 @@ func _human() -> Dictionary:
 	if Input.is_action_just_pressed("next_weapon"):
 		c["weapon"] = special if weapon == 0 else 0
 	if Input.is_action_just_pressed("next_trap"):
-		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
+		next_trap()
 	return c
 
 
@@ -426,30 +427,49 @@ func _shoot(c: Dictionary) -> void:
 	cooldown = w.rate / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)
 	stats.shots += 1
 	var dirs := PackedVector2Array()
+	if w.get("mode", "") != "melee":
+		world.fx.flash(muzzle(), Color(1, 0.75, 0.4) if w.get("mode", "") != "chain" else Color(0.4, 0.75, 1.0))
 	for i in w.pellets:
 		var y: float = aim_yaw + deg_to_rad(randf_range(-w.spread, w.spread))
 		dirs.append(Vector2(sin(y), cos(y)))
-	world.fx.flash(muzzle())
 	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
 
 
+func next_trap() -> void:
+	for k in DB.TRAPS.size():
+		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
+		if stock[trap_sel] > 0:
+			return
+
+
+func swing() -> void:
+	_swing = 0.28
+
+
 func trap_cell() -> Vector2i:
-	var p := pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * 1.1
-	var s: Vector2i = DB.TRAPS[trap_sel].size
+	var s := World.trap_size(trap_sel, trap_rot())
+	var p := pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * (0.8 + maxi(s.x, s.y) * 0.17)
 	return Room.cell_of(p - Vector2(s - Vector2i.ONE) * Room.CELL * 0.5)
 
 
+## Il davanti della trappola segue la mira, a scatti di 90°.
+func trap_rot() -> int:
+	return posmod(roundi(aim_yaw / (PI / 2)), 4)
+
+
 func _trap(c: Dictionary) -> void:
+	if stock[trap_sel] <= 0 and trap_count() > 0:
+		next_trap()
 	var cell := trap_cell()
-	var s: Vector2i = DB.TRAPS[trap_sel].size
-	var good := world.trap_ok(trap_sel, cell) and stock[trap_sel] > 0
+	var s := World.trap_size(trap_sel, trap_rot())
+	var good := world.trap_ok(trap_sel, cell, trap_rot()) and stock[trap_sel] > 0
 	ghost.visible = grab < 0 and stock[trap_sel] > 0 and world.phase == World.P.PREP
 	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
 	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
 	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.25) if good else Color(1, 0.2, 0.1, 0.25)
 	if c.trap and good and grab < 0:
 		stock[trap_sel] -= 1
-		world.rpc_id(1, "sv_trap", trap_sel, cell)
+		world.rpc_id(1, "sv_trap", trap_sel, cell, trap_rot())
 
 
 # ---------- comune ----------
@@ -507,13 +527,14 @@ func _animate(dt: float) -> void:
 	_upper = move_toward(_upper, 0.0 if sprinting or down or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
-	_aim.yaw = aim_yaw - body_yaw
+	_swing = maxf(0.0, _swing - dt)
+	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
 	var want := "down" if down else "alive"
 	if _tree.get("parameters/full/current_state") != want:
 		_tree.set("parameters/full/transition_request", want)
 	if _gun and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
 		var hand := (_gun.get_parent() as Node3D).global_basis.orthonormalized()
-		var level := Basis(Vector3.UP, aim_yaw + PI)
+		var level := Basis(Vector3.UP, body_yaw + _aim.yaw + PI)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
 	if _gun_id != weapon:
 		_gun_id = weapon

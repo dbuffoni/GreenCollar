@@ -35,6 +35,8 @@ class Z:
 	var next_pause := 0.0
 	var burst := 0.0               # scatto improvviso
 	var scream := 3.0
+	var burn := 0.0
+	var slow := 0.0
 
 var room: Room
 var list: Array[Z] = []
@@ -99,6 +101,9 @@ func tick(dt: float) -> void:
 			_hash[k] = [z]
 	for z in list:
 		_step(z, dt)
+	for z in list.filter(func(o: Z) -> bool: return o.burn > 0.0):
+		z.burn -= dt
+		damage(z, 22.0 * dt, Vector2.ZERO, 0.0)
 
 
 func _step(z: Z, dt: float) -> void:
@@ -134,6 +139,9 @@ func _step(z: Z, dt: float) -> void:
 					o.burst = 2.5
 					o.pause = 0.0
 		want = _stagger(z, _think(z), dt)
+		if z.slow > 0.0:
+			z.slow -= dt
+			want *= 0.4
 	if z.stun <= 0.0 and want != Vector2.ZERO:
 		z.yaw = lerp_angle(z.yaw, atan2(want.x, want.y), minf(1.0, dt * 9.0))
 	_move(z, want, dt)
@@ -298,6 +306,58 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 	return false
 
 
+func effects(z: Z, src: Dictionary) -> void:
+	z.slow = maxf(z.slow, src.get("slow", 0.0))
+	z.burn = maxf(z.burn, src.get("burn", 0.0))
+
+
+## Getto o fendente: tutti quelli nell'arco davanti, senza muri di mezzo.
+func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
+	var kills := 0
+	var hits := 0
+	for z in in_radius(o, wpn.range):
+		var r := z.pos - o
+		var l := r.length()
+		if l > 0.7 and absf(rad_to_deg(r.angle_to(d))) > wpn.arc:
+			continue
+		if l > 0.3 and room.ray(o, r / l, l) < l - 0.3:
+			continue
+		hits += 1
+		effects(z, wpn)
+		if damage(z, wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0)):
+			kills += 1
+	return {"end": minf(wpn.range, room.ray(o, d, wpn.range)), "hits": hits, "kills": kills, "pts": PackedVector2Array()}
+
+
+## Fulmine: prende il primo sulla linea di tiro (tolleranza ampia) e salta ai vicini.
+func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
+	var reach := room.ray(o, d, wpn.range)
+	var cur: Z = null
+	var bt := reach + 0.3
+	for z in list:
+		var r := z.pos - o
+		if r.dot(d) > 0.0 and r.dot(d) < bt and absf(r.cross(d)) < 0.9:
+			bt = r.dot(d)
+			cur = z
+	var pts := PackedVector2Array()
+	var done := {}
+	var kills := 0
+	while cur and done.size() < wpn.jumps:
+		done[cur.id] = true
+		pts.append(cur.pos)
+		if damage(cur, wpn.dmg * mul, d, 0.0, wpn.stun):
+			kills += 1
+		var nxt: Z = null
+		var nd := 3.0
+		for z in list:
+			var q := z.pos.distance_to(cur.pos)
+			if q < nd and not done.has(z.id):
+				nd = q
+				nxt = z
+		cur = nxt
+	return {"end": bt if pts.size() > 0 else reach, "hits": 0, "kills": kills, "pts": pts}
+
+
 ## Colpo istantaneo: restituisce {"end": distanza, "hits": n, "kills": n}.
 func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionary:
 	var reach := room.ray(o, d, wpn.range)
@@ -312,7 +372,8 @@ func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionar
 	var hits := 0
 	for f in found:
 		var mul := pow(0.75, hits) * dmg_mul
-		if damage(f[1], wpn.dmg * mul, d, wpn.kb):
+		effects(f[1], wpn)
+		if damage(f[1], wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0)):
 			kills += 1
 		hits += 1
 		if hits > wpn.pierce:

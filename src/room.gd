@@ -73,9 +73,9 @@ func _layout(rng: RandomNumberGenerator) -> void:
 	# oggetti: un'arma in quasi ogni stanza, trappole sparse
 	for i in rooms.size():
 		if i != order[1]:
-			_item(rng, rooms[i], "weapon", rng.randi_range(1, DB.WEAPONS.size() - 1))
+			_item(rng, rooms[i], "weapon", DB.random_of(DB.WEAPONS, rng, level, 1))
 		if rng.randf() < 0.7:
-			_item(rng, rooms[i], "trap", rng.randi_range(0, DB.TRAPS.size() - 1))
+			_item(rng, rooms[i], "trap", DB.random_of(DB.TRAPS, rng, level))
 
 
 func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle non userebbe il seme del piano

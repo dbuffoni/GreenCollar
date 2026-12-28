@@ -233,12 +233,35 @@ func open_exit() -> void:
 	create_tween().tween_property(leaf, "position:y", -2.2, 0.8)
 
 
-func add_trap(id: int, type: int, c: Vector2i) -> void:
+func add_trap(id: int, type: int, c: Vector2i, rot: int) -> void:
 	var n := prop(DB.TRAPS[type].id)
-	var s: Vector2i = DB.TRAPS[type].size
+	var s := World.trap_size(type, rot)
 	n.position = Vector3(c.x + s.x * 0.5, 0, c.y + s.y * 0.5) * Room.CELL
+	n.rotation.y = rot * PI / 2
 	add_child(n)
 	traps[id] = n
+
+
+func burn_trap(id: int) -> void:
+	if traps.has(id):
+		var f := Fx.fire(0.7)
+		traps[id].add_child(f)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1, 0.5, 0.15)
+		l.light_energy = 4.0
+		l.omni_range = 5.0
+		l.position.y = 0.8
+		traps[id].add_child(l)
+
+
+func fall_trap(id: int) -> void:
+	var n: Node3D = traps[id]
+	traps.erase(id)
+	var fwd := n.basis.z * 0.4
+	var tw := create_tween()
+	tw.tween_property(n, "transform", Transform3D(n.basis * Basis(Vector3.RIGHT, PI / 2), n.position + fwd + Vector3(0, 0.4, 0)), 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(n, "position:y", -1.0, 1.5).set_delay(5.0)
+	tw.tween_callback(n.queue_free)
 
 
 func add_item(id: int, k: String, type: int, p: Vector2) -> void:
@@ -246,7 +269,7 @@ func add_item(id: int, k: String, type: int, p: Vector2) -> void:
 	n.position = Vector3(p.x, 0, p.y)
 	var m := prop(DB.WEAPONS[type].id if k == "weapon" else DB.TRAPS[type].id)
 	m.name = "M"
-	m.scale = Vector3.ONE * (1.7 if k == "weapon" else (0.5 if DB.TRAPS[type].size.x > 1 else 1.4))
+	m.scale = Vector3.ONE * (1.7 if k == "weapon" else (1.4 if DB.TRAPS[type].size.x == 1 else (0.5 if DB.TRAPS[type].size.x == 2 else 0.4)))
 	m.position.y = 0.75
 	n.add_child(m)
 	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.3, 0.85, 1.0)

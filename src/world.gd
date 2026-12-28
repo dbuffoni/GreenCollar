@@ -132,7 +132,7 @@ func sv_ready() -> void:
 		if room.entries[i].open:
 			rpc_id(id, "cl_open", i)
 	for t in traps:
-		rpc_id(id, "cl_trap", t, traps[t].type, traps[t].c)
+		rpc_id(id, "cl_trap", t, traps[t].type, traps[t].c, traps[t].rot)
 	for t in items:
 		rpc_id(id, "cl_item", t, items[t].kind, items[t].type, items[t].pos, items[t].ammo)
 	rpc_id(id, "cl_phase", phase, phase_t, exit_open)
@@ -301,6 +301,11 @@ func _spawner(dt: float) -> void:
 
 # ---------- danni ----------
 func _hurt(q: int, dmg: float) -> void:
+	if q < 0 and traps.has(-q):
+		traps[-q].hp -= dmg
+		if traps[-q].hp <= 0.0:
+			rpc("cl_trap_fire", -q, true, Vector2.ZERO)
+		return
 	if god or not _vit.has(q) or _vit[q].down:
 		return
 	var v: Dictionary = _vit[q]
@@ -434,7 +439,7 @@ func sv_ability(dir: Vector2) -> void:
 					break
 		"turret":
 			_trap_id += 1
-			rpc("cl_turret", _trap_id, room.nearest_free(ahead), q)
+			rpc("cl_turret", _trap_id, room.nearest_free(ahead), q, 15.0)
 	rpc("cl_ability", q, id)
 
 
@@ -445,8 +450,8 @@ func cl_furn_new(f: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_turret(id: int, p: Vector2, q: int) -> void:
-	turrets[id] = {"pos": p, "t": 15.0, "cd": 0.5, "owner": q}
+func cl_turret(id: int, p: Vector2, q: int, time: float) -> void:
+	turrets[id] = {"pos": p, "t": time, "cd": 0.5, "owner": q}
 	view.add_turret(id, p)
 
 
@@ -482,7 +487,8 @@ func cl_ability(q: int, id: String) -> void:
 func _server_turrets(dt: float) -> void:
 	for id in turrets.keys():
 		var t: Dictionary = turrets[id]
-		t.t -= dt
+		if phase == P.SIEGE:
+			t.t -= dt
 		t.cd -= dt
 		if t.t <= 0.0:
 			rpc("cl_turret_gone", id)
@@ -695,15 +701,30 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	w.pierce += int(pl.stat("pierce"))
 	w.kb *= 1.0 + pl.stat("kb")
 	var kills_now := 0
+	var pts := PackedVector2Array()
 	for d in dirs:
 		var mul := 1.0 + pl.stat("dmg")
 		if horde.rng.randf() < pl.stat("crit"):
 			mul *= 2.5
-		var r := horde.shoot(o, d.normalized(), w, mul)
+		var r: Dictionary
+		match w.get("mode", ""):
+			"cone":
+				r = horde.arc(o, d.normalized(), w, mul)
+				if w.has("burn"):
+					_ignite(o, d.normalized(), w.range)
+			"melee": r = horde.arc(o, d.normalized(), w, mul)
+			"chain": r = horde.chain(o, d.normalized(), w, mul)
+			"blast":
+				r = horde.shoot(o, d.normalized(), w, 0.2)
+				var at := o + d.normalized() * maxf(0.0, r.end - 0.15)
+				r["pts"] = PackedVector2Array([at])
+				r.kills += _blast(at, w.radius, w.dmg * mul, w.kb)
+			_: r = horde.shoot(o, d.normalized(), w, mul)
+		pts.append_array(r.get("pts", PackedVector2Array()))
 		kills_now += r.kills
 		ends.append(r.end)
 		hits.append(r.hits)
-	rpc("cl_shot", q, wpn, o, dirs, ends, hits)
+	rpc("cl_shot", q, wpn, o, dirs, ends, hits, pts)
 	if pl.stat("leech") > 0.0:
 		_leech[q] = _leech.get(q, 0) + kills_now
 		if _leech[q] >= 10:
@@ -712,19 +733,38 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 
 
 @rpc("authority", "call_local", "unreliable")
-func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: PackedFloat32Array, hits: PackedByteArray) -> void:
+func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: PackedFloat32Array, hits: PackedByteArray, pts: PackedVector2Array) -> void:
 	var p: Player = players.get(q)
 	if p == null:
 		return
 	var from := p.muzzle()
 	if not p.local:
 		fx.flash(from)
+	var mode: String = DB.WEAPONS[wpn].get("mode", "")
 	for i in dirs.size():
 		var e := o + dirs[i] * ends[i]
-		fx.tracer(from, Vector3(e.x, 1.25, e.y))
-		if hits[i] > 0:
-			fx.blood(Vector3(e.x, 1.2, e.y), dirs[i])
-			hview.flash_at(e)
+		match mode:
+			"cone":
+				fx.jet(from, dirs[i], DB.WEAPONS[wpn].has("burn"))
+			"melee":
+				p.swing()
+				if hits[i] > 0:
+					fx.blood(Vector3(e.x, 1.2, e.y), dirs[i])
+			"chain":
+				var a := from
+				for q2 in pts:
+					var b := Vector3(q2.x, 1.1, q2.y)
+					fx.tracer(a, b, true)
+					a = b
+				fx.flash(a, Color(0.4, 0.75, 1.0), 6.0, 0.2)
+			_:
+				fx.tracer(from, Vector3(e.x, 1.25, e.y))
+				if hits[i] > 0:
+					fx.blood(Vector3(e.x, 1.2, e.y), dirs[i])
+					hview.flash_at(e)
+	if mode == "blast":
+		for q2 in pts:
+			fx.boom(Vector3(q2.x, 0.4, q2.y))
 	if p.local:
 		fx.shake = maxf(fx.shake, 0.09 if dirs.size() > 1 else 0.025)
 
@@ -740,9 +780,9 @@ func _new_item(k: String, type: int, p: Vector2, ammo: Array) -> void:
 func _loot(p: Vector2) -> void:
 	if horde.rng.randf() < DB.DROP_CHANCE and room.kind_at(p) == Room.FREE:
 		if horde.rng.randf() < 0.55:
-			_new_item("weapon", horde.rng.randi_range(1, DB.WEAPONS.size() - 1), p, [])
+			_new_item("weapon", DB.random_of(DB.WEAPONS, horde.rng, level, 1), p, [])
 		else:
-			_new_item("trap", horde.rng.randi_range(0, DB.TRAPS.size() - 1), p, [])
+			_new_item("trap", DB.random_of(DB.TRAPS, horde.rng, level), p, [])
 
 
 @rpc("authority", "call_local", "reliable")
@@ -787,71 +827,169 @@ func item_near(p: Vector2) -> int:
 	return best
 
 
-func trap_ok(type: int, c: Vector2i) -> bool:
-	var r := Rect2i(c, DB.TRAPS[type].size)
+static func trap_size(type: int, rot: int) -> Vector2i:
+	var s: Vector2i = DB.TRAPS[type].size
+	return Vector2i(s.y, s.x) if rot % 2 == 1 else s
+
+
+func trap_ok(type: int, c: Vector2i, rot := 0) -> bool:
+	var r := Rect2i(c, trap_size(type, rot))
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var k := Vector2i(x, y)
 			if not room.inside(k) or room.kind[room.idx(k)] != Room.FREE:
 				return false
+	var liquid := [DB.TRAPS[type].id, ""]
 	for t in traps.values():
-		if r.intersects(Rect2i(t.c, DB.TRAPS[t.type].size)):
+		liquid[1] = DB.TRAPS[t.type].id
+		if "water" in liquid and "electric" in liquid:      # il pavimento elettrico si può mettere nell'acqua
+			continue
+		if r.intersects(Rect2i(t.c, trap_size(t.type, t.rot))):
 			return false
 	return true
 
 
 @rpc("any_peer", "call_local", "reliable")
-func sv_trap(type: int, c: Vector2i) -> void:
-	if type >= 0 and type < DB.TRAPS.size() and trap_ok(type, c):
-		_trap_id += 1
-		rpc("cl_trap", _trap_id, type, c)
-		traps[_trap_id]["mul"] = 1.0 + players[_caller()].stat("trap")
+func sv_trap(type: int, c: Vector2i, rot: int) -> void:
+	var q := _caller()
+	if type < 0 or type >= DB.TRAPS.size() or rot < 0 or rot > 3 or not players.has(q) or not trap_ok(type, c, rot):
+		return
+	_trap_id += 1
+	if DB.TRAPS[type].kind == "sentry":
+		rpc("cl_turret", _trap_id, (Vector2(c) + Vector2(trap_size(type, rot)) * 0.5) * Room.CELL, q, DB.TRAPS[type].time)
+		return
+	rpc("cl_trap", _trap_id, type, c, rot)
+	traps[_trap_id]["mul"] = 1.0 + players[q].stat("trap")
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_trap(id: int, type: int, c: Vector2i) -> void:
-	traps[id] = {"type": type, "c": c, "charges": DB.TRAPS[type].charges, "cd": 0.8}
-	view.add_trap(id, type, c)
+func cl_trap(id: int, type: int, c: Vector2i, rot: int) -> void:
+	traps[id] = {"type": type, "c": c, "rot": rot, "charges": DB.TRAPS[type].charges, "cd": 0.8, "hp": DB.TRAPS[type].get("hp", 0.0), "fire": 0.0}
+	view.add_trap(id, type, c, rot)
+
+
+func _trap_area(t: Dictionary) -> Rect2:
+	return Rect2(Vector2(t.c) * Room.CELL, Vector2(trap_size(t.type, t.rot)) * Room.CELL)
 
 
 func _server_traps(dt: float) -> void:
 	for id in traps.keys():
+		if not traps.has(id):
+			continue
 		var t: Dictionary = traps[id]
 		var d: Dictionary = DB.TRAPS[t.type]
+		var mul: float = t.get("mul", 1.0)
+		var area := _trap_area(t)
+		if t.fire > 0.0:                                 # olio in fiamme
+			t.fire -= dt
+			for z in horde.in_rect(area.grow(0.2)):
+				z.burn = maxf(z.burn, 2.0)
+			if t.fire <= 0.0:
+				rpc("cl_trap_fire", id, true, Vector2.ZERO)
+				continue
 		t.cd -= dt
-		if t.cd > 0.0:
+		if t.cd > 0.0 or phase != P.SIEGE:
 			continue
-		var area := Rect2(Vector2(t.c) * Room.CELL, Vector2(d.size) * Room.CELL)
-		var on := horde.in_rect(area)
-		if on.is_empty():
-			continue
-		t.charges -= 1
 		var mid := area.get_center()
-		if d.id == "mine":
-			for z in horde.in_radius(mid, d.radius):
-				var v := z.pos - mid
-				horde.damage(z, t.get("mul", 1.0) * d.dmg * (1.0 - 0.5 * v.length() / d.radius), v.normalized(), d.kb, 0.6)
-			for f in room.furn.values():
-				if Room.center(f.c).distance_to(mid) < 1.6:
-					_hurt_furn.call_deferred(f.id, 60.0)
-		else:
-			t.cd = d.period
-			for z in on:
-				horde.damage(z, d.dmg * t.get("mul", 1.0), Vector2.ZERO, 0.0, d.stun)
-		rpc("cl_trap_fire", id, t.charges <= 0)
+		var dir := Vector2(Room.DIRS[t.rot])
+		var end := Vector2.ZERO
+		match d.kind:
+			"area":
+				var on := horde.in_rect(area.grow(d.get("reach", 0.0)))
+				if d.id == "electric":                      # l'acqua collegata estende la scossa
+					for w in traps.values():
+						if DB.TRAPS[w.type].id == "water" and _trap_area(w).grow(0.3).intersects(area):
+							for z in horde.in_rect(_trap_area(w)):
+								if not on.has(z):
+									on.append(z)
+				if on.is_empty():
+					continue
+				t.cd = d.period
+				for z in on:
+					horde.effects(z, d)
+					horde.damage(z, d.dmg * mul, (z.pos - mid).normalized(), d.get("kb", 0.0), d.get("stun", 0.0))
+				if d.charges == 0:
+					continue
+			"mine":
+				if horde.in_rect(area.grow(d.get("reach", 0.0))).is_empty():
+					continue
+				_blast(mid, d.radius, d.dmg * mul, d.kb)
+				for f in room.furn.values():
+					if Room.center(f.c).distance_to(mid) < d.radius * 0.7:
+						_hurt_furn.call_deferred(f.id, 60.0)
+			"fall":
+				var hitbox := Rect2(mid + dir * 1.3 - Vector2(0.9, 0.9), Vector2(1.8, 1.8))
+				var under := horde.in_rect(hitbox)
+				if under.size() < 2 and not under.any(func(z: Horde.Z) -> bool: return DB.ZOMBIES[z.type].has("brk")):
+					continue
+				for z in under:
+					horde.damage(z, d.dmg * mul, dir, 2.0, d.stun)
+			"laser":
+				var reach := room.ray(mid + dir * 0.3, dir, 16.0)
+				var hit := false
+				for z in horde.list.duplicate():
+					var r: Vector2 = z.pos - mid
+					if r.dot(dir) > 0.0 and r.dot(dir) < reach and absf(r.cross(dir)) < 0.35:
+						hit = true
+						horde.damage(z, d.dmg * mul, dir, 0.0)
+				if not hit:
+					continue
+				t.cd = d.period
+				end = mid + dir * reach
+			_: continue
+		t.charges -= 1
+		rpc("cl_trap_fire", id, t.charges <= 0, end)
+
+
+## Esplosione amica: non ferisce i giocatori. Dà fuoco all'olio. Restituisce le uccisioni.
+func _blast(p: Vector2, r: float, dmg: float, kb: float) -> int:
+	var n := 0
+	for z in horde.in_radius(p, r):
+		var v := z.pos - p
+		if horde.damage(z, dmg * (1.0 - 0.5 * v.length() / r), v.normalized(), kb, 0.6):
+			n += 1
+	for t in traps.values():
+		if DB.TRAPS[t.type].id == "oil" and _trap_area(t).grow(r * 0.5).has_point(p):
+			_burn_oil(t)
+	return n
+
+
+func _ignite(o: Vector2, d: Vector2, reach: float) -> void:
+	for t in traps.values():
+		if DB.TRAPS[t.type].id == "oil" and t.fire <= 0.0:
+			for k in range(1, int(reach) + 1):
+				if _trap_area(t).has_point(o + d * k):
+					_burn_oil(t)
+					break
+
+
+func _burn_oil(t: Dictionary) -> void:
+	if t.fire <= 0.0:
+		t.fire = 7.0
+		rpc("cl_oil", traps.find_key(t))
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_trap_fire(id: int, gone: bool) -> void:
+func cl_oil(id: int) -> void:
+	view.burn_trap(id)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
 	if not traps.has(id):
 		return
 	var t: Dictionary = traps[id]
-	var s: Vector2i = DB.TRAPS[t.type].size
-	var p := Vector3(t.c.x + s.x * 0.5, 0, t.c.y + s.y * 0.5) * Room.CELL
-	if DB.TRAPS[t.type].id == "mine":
-		fx.boom(p)
-	else:
-		fx.flash(p + Vector3(0, 0.6, 0), Color(0.4, 0.8, 1.0), 6.0, 0.3)
+	var mid := _trap_area(t).get_center()
+	var p := Vector3(mid.x, 0, mid.y)
+	match DB.TRAPS[t.type].id:
+		"mine", "copybomb": fx.boom(p)
+		"electric": fx.flash(p + Vector3(0, 0.6, 0), Color(0.4, 0.8, 1.0), 6.0, 0.3)
+		"laser": fx.tracer(p + Vector3(0, 0.42, 0), Vector3(end.x, 0.42, end.y))
+		"vending":
+			fx.shake = 0.25
+			view.fall_trap(id)
+			traps.erase(id)
+			return
 	if gone:
 		traps.erase(id)
 		view.remove_trap(id)
@@ -887,6 +1025,10 @@ func _physics_process(dt: float) -> void:
 	for q in players:
 		if not _vit[q].down:
 			horde.players[q] = players[q].pos
+	if phase == P.SIEGE:                          # le esche contano come bersagli, con id negativo
+		for id in traps:
+			if DB.TRAPS[traps[id].type].kind == "decoy":
+				horde.players[-id] = _trap_area(traps[id]).get_center()
 	if phase <= P.SIEGE:
 		horde.tick(dt)
 		_server_traps(dt)

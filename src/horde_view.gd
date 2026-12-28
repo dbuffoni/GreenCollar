@@ -3,11 +3,26 @@ extends MultiMeshInstance3D
 ## Disegna tutta l'orda con un MultiMesh. Riceve bersagli (dal server locale o dalla rete) e interpola.
 
 const CAP := 320
-## clip -> [animazione, inizio, fine, loop]
+## clip -> [animazione, inizio, fine, loop, fotogrammi di sutura]. Con sutura la coda sfuma nell'inizio.
+## Gli attacchi durano 1 s di gioco e colpiscono al 45%, come decide il server. Se una "x/" manca, la variante non si usa.
 const CLIPS := {
-	"idle": ["idle", 0.0, -1.0, true], "walk": ["walk", 0.0, -1.0, true], "sprint": ["sprint", 0.0, -1.0, true],
-	"attack": ["attack", 0.7, 2.7, true], "stun": ["reaction", 0.0, 1.6, true], "death": ["m/death", 0.0, -1.0, false],
+	"idle": ["idle", 0.0, -1.0, true, 0], "walk": ["walk", 0.0, -1.0, true, 0], "sprint": ["sprint", 0.0, -1.0, true, 0],
+	"attack": ["attack", 0.7, 2.7, true, 0], "stun": ["reaction", 0.0, 1.6, true, 0], "death": ["m/death", 0.0, -1.0, false, 0],
+	"walk_limp": ["x/walk_limp", 0.0, -1.0, true, 0], "walk_arms": ["x/walk_arms", 0.0, -1.0, true, 0],
+	"walk_lurch": ["x/walk_lurch", 0.0, -1.0, true, 0], "run_hunched": ["x/run_hunched", 0.0, -1.0, true, 0],
+	"crawl": ["x/crawl", 0.0, -1.0, true, 0],
+	"attack_swipe": ["x/attack_swipe", 0.6, 2.6, true, 8], "attack_bite": ["x/attack_bite", 1.2, 3.2, true, 10],
+	"bang_fists": ["x/bang_fists", 0.0, -1.0, true, 10], "bang_claw": ["x/bang_claw", 0.0, -1.0, true, 10],
+	"bang_shoulder": ["x/bang_shoulder", 0.0, -1.0, true, 10],
+	"shocked": ["x/electrocuted", 0.0, -1.0, true, 8], "fallen": ["x/knockdown", 0.0, -1.0, false, 0],
+	"death_back": ["x/death_back", 0.0, -1.0, false, 0], "death_crumple": ["x/death_crumple", 0.0, -1.0, false, 0],
+	"death_spin": ["x/death_spin", 0.0, -1.0, false, 0],
 }
+const WALKS := ["walk", "walk_limp", "walk_arms", "walk_lurch"]
+const RUNS := ["sprint", "run_hunched"]
+const BITES := ["attack", "attack_swipe", "attack_bite"]
+const BANGS := ["attack", "bang_fists", "bang_claw", "bang_shoulder"]
+const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
 class V:
 	var type := 0
@@ -29,6 +44,9 @@ class V:
 	var rate := 1.0          # ritmo personale delle animazioni
 	var size := 1.0
 	var ph := 0.0
+	var move := "walk"       # le sue varianti
+	var bite := "attack"
+	var bang := "attack"
 
 var height_fn: Callable
 var items := {}
@@ -47,6 +65,7 @@ func _ready() -> void:
 	var sk: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
 	ap.add_animation_library("m", load("res://assets/characters/marine_animations.tres"))
+	ap.add_animation_library("x", load("res://assets/characters/infected_extra.res"))
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/horde.gdshader")
 	var src: BaseMaterial3D = mi.get_active_material(0)
@@ -121,23 +140,31 @@ func _bake(root: Node3D, sk: Skeleton3D, ap: AnimationPlayer, skin: Skin) -> Ima
 	var row := 0
 	for c in CLIPS:
 		var d: Array = CLIPS[c]
+		if not ap.has_animation(d[0]):
+			continue
 		var an := ap.get_animation(d[0])
 		var end: float = d[2] if d[2] > 0.0 else an.length
 		var frames := int(round((end - d[1]) * 30.0))
-		_range[c] = [row, frames / 30.0, d[3]]
+		_range[c] = [row, frames / 30.0, d[3], an.get_meta("speed", 0.0)]
+		var first := row * bn * 12
 		ap.play(d[0])
 		var hips := sk.find_bone("Hips")
 		for f in frames + 2:                       # due righe in più: interpolazione e chiusura del loop
 			var ff := f % frames if d[3] else mini(f, frames - 1)
-			ap.seek(d[1] + ff / 30.0, true)
+			ap.seek(minf(d[1] + ff / 30.0, an.length - 0.01), true)
+			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			var hp0 := rel * sk.get_bone_global_pose(hips).origin
 			var fix := Transform3D.IDENTITY       # attacco e stordimento restano sul posto: la posizione la decide il server
-			if c in ["attack", "stun"]:
+			if c in ["stun", "shocked"] or c.begins_with("attack") or c.begins_with("bang"):
 				fix.origin = Vector3(-hp0.x, 0, -hp0.z)
 			for i in bn:
 				var x := fix * rel * sk.get_bone_global_pose(bone_of[i]) * skin.get_bind_pose(i)
 				for r in 3:
-					data.append_array([x.basis.x[r], x.basis.y[r], x.basis.z[r], x.origin[r]])
+					var q := [x.basis.x[r], x.basis.y[r], x.basis.z[r], x.origin[r]]
+					if mix > 0.0:
+						for j in 4:
+							q[j] = lerpf(q[j], data[first + (i * 3 + r) * 4 + j], mix)
+					data.append_array(q)
 			row += 1
 	return ImageTexture.create_from_image(Image.create_from_data(bn * 3, row, false, Image.FORMAT_RGBAF, data.to_byte_array()))
 
@@ -160,11 +187,20 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.size = 0.93 + 0.13 * fmod(id * 0.3247, 1.0)
 		var g := 0.8 + 0.25 * fmod(id * 0.618, 1.0)
 		v.tint = DB.ZOMBIES[type].tint * Color(g, g * (0.94 + 0.1 * fmod(id * 0.41, 1.0)), g)
+		v.move = "crawl" if DB.ZOMBIES[type].id == "crawler" and _range.has("crawl") else _pick(RUNS if DB.ZOMBIES[type].clip == "sprint" else WALKS, id)
+		v.bite = _pick(BITES, id / 3)
+		v.bang = _pick(BANGS, id / 5)
 		items[id] = v
 	v.tpos = pos
 	v.tyaw = yaw
 	v.state = state
 	v.seen = time
+
+
+## Una variante fra quelle disponibili, sempre la stessa per lo stesso zombie.
+func _pick(from: Array, k: int) -> String:
+	var have := from.filter(func(c: String) -> bool: return _range.has(c))
+	return have[(k * 7 + k / 4) % have.size()]
 
 
 func apply_snapshot(b: PackedByteArray) -> void:
@@ -180,7 +216,7 @@ func kill(id: int, dir: Vector2) -> Vector2:
 	items.erase(id)
 	v.dead = 0.0
 	v.vel = dir * 2.2
-	_set_clip(v, "death")
+	_set_clip(v, _pick(DEATHS, id))
 	v.t = 0.25
 	corpses.append(v)
 	if corpses.size() > 60:
@@ -204,7 +240,9 @@ func _set_clip(v: V, c: String) -> void:
 		v.prev = _frame(v)
 		v.blend = 1.0
 		v.clip = c
-		if c == "attack":          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
+		if c in ["fallen", "shocked"]:
+			v.t = 0.0
+		elif c == v.bite or c == v.bang:          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
 			v.t = 0.0 if v.state == Horde.S.ATTACK else v.ph
 
 
@@ -223,18 +261,22 @@ func _process(dt: float) -> void:
 		var d: Dictionary = DB.ZOMBIES[v.type]
 		var sp := 1.0
 		match v.state:
-			Horde.S.ATTACK: _set_clip(v, "attack"); sp = 2.0
+			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
 			Horde.S.BANG, Horde.S.BREAK:           # alterna colpi e attese, ognuno coi suoi tempi
 				var busy := v.state == Horde.S.BREAK or sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.35
-				_set_clip(v, "attack" if busy else "idle")
+				_set_clip(v, v.bang if busy else "idle")
 				sp = 1.4 * v.rate
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
+			Horde.S.SHOCKED: _set_clip(v, "shocked" if _range.has("shocked") else "stun"); sp = 1.4
+			Horde.S.FALLEN: _set_clip(v, "fallen" if _range.has("fallen") else "stun"); sp = 1.6
 			_:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
-					_set_clip(v, d.clip)
-					sp = clampf(real / d.clip_speed, 0.5, 2.2)
+					var c := "crawl" if v.y > 0.35 and _range.has("crawl") else v.move     # sui mobili bassi va carponi
+					_set_clip(v, c)
+					var cs: float = _range[c][3] if _range[c][3] > 0.0 else d.clip_speed
+					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
 		v.t += dt * sp
 		v.y = lerpf(v.y, height_fn.call(v.pos), 1.0 - exp(-dt * 10.0))
 		if n < CAP:

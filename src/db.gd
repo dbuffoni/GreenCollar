@@ -13,6 +13,10 @@ const FURN := {
 	"sofa": {"size": Vector2i(4, 2), "h": H.LOW, "tall": 0.5, "push": 0.50, "hp": 240, "topple": false},
 	"plant": {"size": Vector2i(1, 1), "h": H.LOW, "tall": 0.4, "push": 0.18, "hp": 40, "topple": false},
 	"partition": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.5, "push": 0.20, "hp": 90, "topple": false},
+	"rack": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.9, "push": 0.58, "hp": 420, "topple": true},
+	"counter": {"size": Vector2i(4, 1), "h": H.LOW, "tall": 0.9, "push": 0.48, "hp": 260, "topple": false},
+	"fridge": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.88, "push": 0.50, "hp": 380, "topple": true},
+	"table": {"size": Vector2i(5, 2), "h": H.LOW, "tall": 0.75, "push": 0.55, "hp": 300, "topple": false},
 }
 const TOPPLED_HEIGHT := 0.5
 const TOPPLED_LEN := 4      # celle occupate da un mobile alto quando è a terra
@@ -46,7 +50,7 @@ const WEAPONS: Array[Dictionary] = [
 	{"id": "launcher", "name": "Lanciagranate", "dmg": 150.0, "rate": 0.8, "auto": false, "mag": 6, "reload": 3.0, "reserve": 12,
 		"pellets": 1, "spread": 0.8, "range": 14.0, "pierce": 0, "kb": 8.0, "muzzle": 0.47, "lvl": 4, "mode": "blast", "radius": 2.6},
 	{"id": "tesla", "name": "Arma elettrica", "dmg": 30.0, "rate": 0.45, "auto": false, "mag": 12, "reload": 2.0, "reserve": 48,
-		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "stun": 0.7},
+		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7},
 	{"id": "extinguisher", "name": "Estintore", "dmg": 2.0, "rate": 0.07, "auto": true, "mag": 160, "reload": 1.0, "reserve": 0,
 		"pellets": 1, "spread": 1.0, "range": 4.5, "pierce": 0, "kb": 1.6, "muzzle": 0.3, "lvl": 2, "mode": "cone", "arc": 20.0, "slow": 2.5},
 	{"id": "bat", "name": "Mazza chiodata", "dmg": 60.0, "rate": 0.5, "auto": false, "mag": 45, "reload": 0.5, "reserve": 0,
@@ -58,12 +62,12 @@ const WEAPONS: Array[Dictionary] = [
 const MAX_TRAPS := 3        # trappole trasportabili in tutto
 ## start: quante a inizio partita. charges: quante volte scatta (0 = sempre). kind decide il comportamento in world.gd.
 const TRAPS: Array[Dictionary] = [
-	{"id": "electric", "kind": "area", "name": "Pavimento elettrico", "size": Vector2i(2, 2), "start": 1, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
+	{"id": "electric", "kind": "area", "as": 6, "name": "Pavimento elettrico", "size": Vector2i(2, 2), "start": 1, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
 	{"id": "mine", "kind": "mine", "name": "Mina-graffettatrice", "size": Vector2i(1, 1), "start": 1, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0, "lvl": 1},
 	{"id": "water", "kind": "area", "name": "Pozza d'acqua", "size": Vector2i(3, 3), "start": 0, "charges": 0, "period": 0.3, "dmg": 0.0, "slow": 0.6, "lvl": 1},
-	{"id": "oil", "kind": "area", "name": "Olio per stampanti", "size": Vector2i(3, 3), "start": 0, "charges": 22, "period": 0.8, "dmg": 2.0, "stun": 0.9, "lvl": 1},
+	{"id": "oil", "kind": "area", "as": 7, "name": "Olio per stampanti", "size": Vector2i(3, 3), "start": 0, "charges": 22, "period": 0.8, "dmg": 2.0, "stun": 0.9, "lvl": 1},
 	{"id": "tacks", "kind": "area", "name": "Puntine", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.45, "dmg": 9.0, "slow": 0.9, "lvl": 1},
-	{"id": "tripwire", "kind": "area", "name": "Filo teso", "size": Vector2i(3, 1), "start": 0, "charges": 8, "period": 1.2, "dmg": 12.0, "stun": 2.0, "lvl": 1},
+	{"id": "tripwire", "kind": "area", "as": 7, "name": "Filo teso", "size": Vector2i(3, 1), "start": 0, "charges": 8, "period": 1.2, "dmg": 12.0, "stun": 2.0, "lvl": 1},
 	{"id": "copybomb", "kind": "mine", "name": "Fotocopiatrice esplosiva", "size": Vector2i(2, 2), "start": 0, "charges": 1, "radius": 3.6, "dmg": 260.0, "kb": 10.0, "reach": 0.5, "lvl": 3},
 	{"id": "vending", "kind": "fall", "name": "Distributore in bilico", "size": Vector2i(2, 2), "start": 0, "charges": 1, "dmg": 320.0, "stun": 1.5, "lvl": 2},
 	{"id": "fan", "kind": "area", "name": "Ventilatore a lame", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.3, "dmg": 16.0, "kb": 5.0, "reach": 0.25, "lvl": 2},
@@ -114,6 +118,9 @@ const THEMES: Array[Dictionary] = [
 	{"name": "Sala relax", "floor": Color(0.13, 0.09, 0.08), "light": Color(1.0, 0.72, 0.45), "desks": false, "items": [["sofa", 3], ["plant", 4], ["bookshelf", 1], ["desk", 1], ["chair", 3]]},
 	{"name": "Copisteria", "floor": Color(0.085, 0.12, 0.115), "light": Color(0.75, 0.95, 1.0), "desks": false, "items": [["copier", 4], ["cabinet", 2], ["desk", 2], ["partition", 2]]},
 	{"name": "Direzione", "floor": Color(0.12, 0.075, 0.07), "light": Color(1.0, 0.8, 0.55), "desks": false, "items": [["desk", 2], ["chair", 3], ["sofa", 1], ["bookshelf", 3], ["plant", 2]]},
+	{"name": "Sala server", "floor": Color(0.07, 0.085, 0.10), "light": Color(0.55, 0.8, 1.0), "desks": false, "items": [["rack", 6], ["desk", 1], ["chair", 1]]},
+	{"name": "Mensa", "floor": Color(0.13, 0.13, 0.12), "light": Color(1.0, 0.95, 0.8), "desks": false, "items": [["fridge", 1], ["counter", 2], ["desk", 2], ["chair", 4]]},
+	{"name": "Sala riunioni", "floor": Color(0.085, 0.09, 0.12), "light": Color(1.0, 0.9, 0.75), "desks": false, "items": [["table", 1], ["chair", 5], ["cabinet", 2], ["plant", 2], ["partition", 1]]},
 ]
 
 

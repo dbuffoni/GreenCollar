@@ -285,7 +285,34 @@ def decoy():     # 1x1: sveglia/interfono
 def laser():     # 1x1, spara lungo -Y
     box((0, 0, .06), (.3, .3, .1), "black", .02); box((0, 0, .3), (.16, .2, .4), "grey", .02); cyl((0, -.13, .42), .04, .08, "redglow", "Y")
 
-ALL = [smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
+# ---------- arredi, seconda serie ----------
+def rack():       # 2x2, armadio server
+    box((0, 0, .95), (.86, .84, 1.88), "black", .02); box((0, -.43, .97), (.72, .02, 1.7), "gun", .004)
+    random.seed(9)
+    for i in range(11):
+        z = .2 + i * .152; box((0, -.445, z), (.68, .02, .115), "steel" if i % 4 == 0 else "grey", .004)
+        for k in range(5): box((-.28 + k * .055, -.458, z), (.022, .008, .022), random.choice(["glow", "glow", "redglow", "black"]), 0)
+    for x in (-.39, .39): box((x, -.44, .97), (.03, .03, 1.74), "steel", .004)
+
+def counter():    # 4x1, bancone della mensa
+    box((0, .01, .43), (1.94, .44, .84), "white", .012); box((0, 0, .875), (1.98, .49, .05), "wood2", .01)
+    for x in (-.72, -.24, .24, .72): box((x, -.22, .45), (.45, .02, .7), "grey", .008); box((x, -.236, .74), (.16, .015, .02), "steel", .003)
+    box((-.55, 0, .9), (.5, .34, .012), "steel", .004); cyl((-.55, .17, 1.0), .014, .2, "steel"); cyl((-.55, .1, 1.09), .012, .15, "steel", "Y")
+    box((.45, .02, 1.02), (.26, .3, .24), "black", .02); box((.45, -.135, 1.05), (.16, .01, .08), "redglow", 0); cyl((.72, -.05, .95), .04, .1, "red"); cyl((.82, .06, .95), .04, .1, "yellow")
+
+def fridge():     # 2x2, si rovescia
+    box((0, 0, .95), (.82, .76, 1.86), "white", .03); box((0, -.385, 1.36), (.78, .03, .98), "white", .015); box((0, -.385, .44), (.78, .03, .78), "white", .015)
+    for z, h in ((1.2, .4), (.66, .24)): box((-.31, -.42, z), (.03, .035, h), "steel", .008)
+    for x, z, c in ((.1, 1.55, "yellow"), (.2, 1.42, "red"), (-.02, 1.4, "paper")): box((x, -.403, z), (.09, .006, .09), c, 0, (0, x * 60, 0))
+
+def table():      # 5x2, tavolo riunioni
+    box((0, 0, .73), (2.42, .94, .055), "wood2", .02)
+    for x in (-.8, .8): box((x, 0, .36), (.1, .56, .7), "steel", .012); box((x, 0, .025), (.18, .8, .05), "black", .01)
+    cyl((0, 0, .775), .1, .035, "black"); cyl((0, 0, .8), .02, .02, "redglow")
+    for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.8, -.24, 4)): box((x, y, .762), (.21, .29, .008), "paper", 0, (0, 0, r))
+    cyl((-.4, .22, .81), .036, .1, "white"); box((-.75, .22, .77), (.33, .23, .018), "black", .004); box((-.75, .345, .87), (.33, .02, .21), "black", .004, (-14, 0, 0))
+
+ALL = [rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
        water, oil, tacks, tripwire, copybomb, vending, fan, sentry, decoy, laser, turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:

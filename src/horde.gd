@@ -9,7 +9,7 @@ signal screamed(pos: Vector2)
 signal hit_player(peer: int, dmg: float)
 signal hit_furn(id: int, dmg: float)
 
-enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN }
+enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN }    # gli ultimi due: stordito, ma si vede diverso
 const RADIUS := 0.27
 const MAX := 220
 
@@ -36,6 +36,7 @@ class Z:
 	var burst := 0.0               # scatto improvviso
 	var scream := 3.0
 	var burn := 0.0
+	var stun_as := S.STUN
 	var slow := 0.0
 
 var room: Room
@@ -128,7 +129,9 @@ func _step(z: Z, dt: float) -> void:
 				want = e.dir * z.speed
 	elif z.stun > 0.0:
 		z.stun -= dt
-		z.state = S.STUN
+		z.state = z.stun_as
+		if z.stun <= 0.0:
+			z.stun_as = S.STUN
 	else:
 		if DB.ZOMBIES[z.type].has("scream"):
 			z.scream -= dt
@@ -309,6 +312,8 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 func effects(z: Z, src: Dictionary) -> void:
 	z.slow = maxf(z.slow, src.get("slow", 0.0))
 	z.burn = maxf(z.burn, src.get("burn", 0.0))
+	if src.has("as"):
+		z.stun_as = src.as
 
 
 ## Getto o fendente: tutti quelli nell'arco davanti, senza muri di mezzo.
@@ -345,6 +350,7 @@ func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	while cur and done.size() < wpn.jumps:
 		done[cur.id] = true
 		pts.append(cur.pos)
+		effects(cur, wpn)
 		if damage(cur, wpn.dmg * mul, d, 0.0, wpn.stun):
 			kills += 1
 		var nxt: Z = null

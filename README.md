@@ -1,10 +1,11 @@
 # Green Collar
 
+## Descrizione del progetto
 Rogue-lite cooperativo per 1-4 giocatori, in isometrica, in un grattacielo di uffici invaso da colleghi zombie. Si spostano i mobili per
 barricarsi, si piazzano trappole e si resiste alle orde: più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, dieci personaggi,
 16 armi, smembramento, un Amministratore da battere ai piani 5 e 10.
 
-## Istruzioni per Claude
+## Istruzioni del progetto (per Claude)
 - Rispondi in italiano, diretto; davanti a una scelta dai una raccomandazione motivata.
 - **Nel progetto Claude** si ragiona su idee, regole, bilanciamento e codice: niente si può avviare, quindi le proposte vanno dette da provare.
   **Claude Code**, in locale, modifica il codice, lancia i test e produce gli asset. Una decisione pronta si chiude con un blocco da

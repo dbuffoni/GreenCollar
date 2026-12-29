@@ -36,6 +36,31 @@ const CLIPS := {
 	"run_flail": ["run_flail", 0.0, -1.0, true, 0],
 	"run_fast": ["run_fast", 0.0, -1.0, true, 0],
 }
+## Reazioni ai colpi e morti di Gore, solo per i corpi che si smembrano. Tagliate intorno al colpo.
+const HITS := {
+	"hit_left": ["hit_left", 1.0, 1.75, false, 0],
+	"hit_right": ["hit_right", 0.1, 1.0, false, 0],
+	"hit_chest": ["hit_chest", 0.25, 1.5, false, 0],
+	"hit_gut": ["hit_gut", 0.15, 1.3, false, 0],
+	"hit_head": ["hit_head", 0.95, 1.9, false, 0],
+	"hit_back": ["hit_back", 0.15, 1.1, false, 0],
+	"hit_leg": ["hit_leg", 1.0, 2.3, false, 0],
+	"hit_blast": ["hit_blast", 0.9, 2.1, false, 0],
+	"hit_bat_left": ["hit_bat_left", 1.5, 2.8, false, 0],
+	"hit_bat_right": ["hit_bat_right", 1.3, 2.6, false, 0],
+	"lose_arm_left": ["lose_arm_left", 1.2, 2.6, false, 0],
+	"lose_arm_right": ["lose_arm_right", 1.2, 2.7, false, 0],
+	"lose_leg_left": ["lose_leg_left", 0.6, 2.0, false, 0],
+	"lose_leg_right": ["lose_leg_right", 0.7, 2.2, false, 0],
+	"death_headless": ["death_headless", 0.8, 3.4, false, 0],
+	"death_headless_b": ["death_headless_b", 0.6, 3.3, false, 0],
+	"death_blast": ["death_blast", 0.25, 2.4, false, 0],
+	"death_blast_b": ["death_blast_b", 0.4, 2.3, false, 0],
+	"death_bat": ["death_bat", 0.35, 2.0, false, 0],
+	"death_bat_b": ["death_bat_b", 0.55, 2.6, false, 0],
+	"death_bat_c": ["death_bat_c", 0.3, 2.98, false, 0],
+	"death_cut": ["death_cut", 1.0, 3.2, false, 0],
+}
 ## Animazioni solo sue: walk = andatura, act e act2 = azioni speciali. Stesso formato di CLIPS.
 const OWN := {
 	"z01_ceo": {"walk_own": ["ceo_walk", 0.0, -1.0, true, 0], "act": ["ceo_point", 0.15, 2.2, false, 0], "act2": ["ceo_rage", 0.0, 2.0, false, 0]},
@@ -104,6 +129,8 @@ static func light(m: Mesh, max_tris: int) -> ArrayMesh:
 
 
 static func key(body: String) -> String:
+	if body in Gore.BODIES:
+		return str(hash([CLIPS, HITS, ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordeView.FURY]))
 	return str(hash([CLIPS, OWN[body], ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordeView.FURY]))
 
 
@@ -130,6 +157,10 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 	var row := 0
 	var all := CLIPS.duplicate()
 	all.merge(OWN[body])
+	if body in Gore.BODIES:
+		all.merge(HITS)
+		for i in bn:
+			out.rest.append(rel * sk.get_bone_global_rest(bone_of[i]).origin)
 	for c: String in all:
 		var d: Array = all[c]
 		if not ap.has_animation(d[0]):
@@ -158,7 +189,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			var hp0 := rel * sk.get_bone_global_pose(hips).origin
 			var fix := Transform3D(Basis.IDENTITY, Vector3(0, -lift, 0))
-			if c in ["stun", "shocked", "act", "act2", "trip", "trip_fall"] or c.begins_with("attack") or c in HordeView.SMASH:      # restano sul posto: la posizione la decide il server
+			if c in ["stun", "shocked", "act", "act2", "trip", "trip_fall"] or c.begins_with("attack") or c.begins_with("hit_") or c.begins_with("lose_") or c in HordeView.SMASH:      # restano sul posto: la posizione la decide il server
 				fix.origin = Vector3(-hp0.x, -lift, -hp0.z)
 			if c in HordeView.SMASH:
 				for b: String in REACH:

@@ -2,6 +2,7 @@ class_name Horde
 extends RefCounted
 ## Simulazione dell'orda, solo sul server. Dati puri: niente nodi, niente motore fisico.
 
+signal hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2)      # reazione al colpo e parti perse (Gore)
 signal died(id: int, dir: Vector2)
 signal dropped(pos: Vector2)
 signal exploded(pos: Vector2, radius: float)
@@ -56,6 +57,8 @@ class Z:
 	var burn := 0.0
 	var stun_as := S.STUN
 	var slow := 0.0
+	var cut := 0                   # parti perse (Gore)
+	var react := 0.0               # pausa prima della prossima reazione leggera
 	var trip := 0.0                # secondi di inciampo ancora da smaltire
 	var trip_cd := 0.0
 	var look := 0.0                # prossimo sguardo ai cadaveri per terra
@@ -80,6 +83,7 @@ var _hash := {}
 var _flow_t := 0.0
 var _dirty := true
 var rng := RandomNumberGenerator.new()
+var gore_rng := RandomNumberGenerator.new()      # a parte: i tagli non cambiano il resto della partita
 
 
 func setup(r: Room, level: int) -> void:
@@ -156,6 +160,7 @@ func _step(z: Z, dt: float) -> void:
 	z.timer -= dt
 	z.trip_cd -= dt
 	z.look -= dt
+	z.react -= dt
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
 		var depth: float = (z.pos - e.pos).dot(e.dir)
@@ -193,6 +198,8 @@ func _step(z: Z, dt: float) -> void:
 			_acting(z, dt)
 			return
 		want = _stagger(z, _think(z), dt)
+		if z.cut & Gore.LEGS:                       # senza una gamba si trascina
+			want = want.limit_length(0.65)
 		if z.slow > 0.0:
 			z.slow -= dt
 			want *= 0.4
@@ -456,7 +463,7 @@ func _think(z: Z) -> Vector2:
 		if not z.struck and z.timer < 0.55:
 			z.struck = true
 			if best == z.target and best != 0:
-				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg)
+				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut))
 		return Vector2.ZERO
 	if best != 0:
 		z.state = S.ATTACK
@@ -549,7 +556,7 @@ func _break(z: Z, fid: int) -> void:
 	z.state = S.BREAK_LOW if f.toppled or DB.FURN[f.type].h == DB.H.LOW else S.BREAK
 	if z.timer <= 0.0:
 		z.timer = 0.8
-		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * DB.BREAK_DMG * DB.ZOMBIES[z.type].get("brk", 1.0))
+		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut) * DB.BREAK_DMG * DB.ZOMBIES[z.type].get("brk", 1.0))
 
 
 ## Davanti a un mobile che chiude la strada: prima ci arriva addosso, poi lo prende a colpi. Sedie e vasi li travolge.
@@ -583,7 +590,7 @@ func trip(z: Z, dir: Vector2) -> void:
 
 
 func _trip_on_bodies(z: Z) -> void:
-	if z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "ceo"]:
+	if z.cut & Gore.LEGS or z.trip_cd > 0.0 or z.look > 0.0 or DB.ZOMBIES[z.type].id in ["crawler", "ceo"]:
 		return
 	z.look = 0.3
 	if memo.get("id", "") == "wet" and rng.randf() < 0.05:
@@ -671,7 +678,7 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 	z.pos = room.slide(z.pos, step)
 
 
-func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
+func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) -> bool:
 	if z.hp <= 0.0:
 		return false
 	z.hp -= dmg
@@ -682,6 +689,8 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 		z.grip -= dmg
 		if z.grip <= 0.0 and z.hp > 0.0:
 			z.stun = maxf(z.stun, 1.2)
+	if by.get("how", "") != "" and Gore.has(z.type):
+		_gore(z, dir, by)
 	if z.hp <= 0.0:
 		stop_act(z)
 		list.erase(z)
@@ -695,6 +704,20 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0) -> bool:
 				exploded.emit(z.pos, DB.ZOMBIES[z.type].boom)
 		return true
 	return false
+
+
+## Il colpo si vede: pezzi che si staccano, corpo che reagisce.
+func _gore(z: Z, dir: Vector2, by: Dictionary) -> void:
+	var g := Gore.strike(z, dir, by, z.hp <= 0.0, gore_rng)
+	z.cut |= g.part
+	if z.entry >= 0 and z.hp > 0.0:                    # sulla porta spinge e basta
+		g.clip = ""
+	if g.secs > 0.0 and g.clip != "":
+		z.react = g.secs + 0.5
+		if g.secs > 0.5 and (g.secs > 0.8 or z.state != S.ATTACK):      # un graffio non ferma né un passo né un morso
+			z.stun = maxf(z.stun, g.secs * (1.0 if g.part else 0.6))
+	if g.clip != "" or g.part:
+		hurt.emit(z.id, g.clip, g.part, by.how, g.secs, dir)
 
 
 func effects(z: Z, src: Dictionary) -> void:
@@ -717,7 +740,7 @@ func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 			continue
 		hits += 1
 		effects(z, wpn)
-		if damage(z, wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0)):
+		if damage(z, wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn)}):
 			kills += 1
 	return {"end": minf(wpn.range, room.ray(o, d, wpn.range)), "hits": hits, "kills": kills, "pts": PackedVector2Array()}
 
@@ -767,7 +790,7 @@ func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionar
 	for f in found:
 		var mul := pow(0.75, hits) * dmg_mul
 		effects(f[1], wpn)
-		if damage(f[1], wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0)):
+		if damage(f[1], wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn) if dmg_mul > 0.0 else "", "near": f[0], "off": -(f[1].pos - o).cross(d)}):
 			kills += 1
 		hits += 1
 		if hits > wpn.pierce:

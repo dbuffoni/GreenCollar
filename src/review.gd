@@ -162,6 +162,7 @@ func pick(b: String, c: String) -> void:
 	_v.body = _hv.bodies[b]
 	_v.dead = 0.0
 	_v.clip = clip
+	_v.cut = Gore.SHOW.get(clip, 0)
 	t = 0.0
 	_wait = 0.0
 	_walked = 0.0
@@ -236,7 +237,7 @@ func _stage() -> void:
 		_events.append([0.0, func() -> void: Sfx.at("attack", here, 0.0, 1.0 / s)])
 	if clip.begins_with("death"):
 		_wide = 1.25
-		_look = Vector3(0, -0.25, {"death": 0.7, "death_back": -0.6, "death_crumple": -0.4}.get(clip, -0.3))
+		_look = Vector3(0, -0.25, {"death": 0.7, "death_back": -0.6, "death_crumple": -0.4, "death_headless": 0.7, "death_headless_b": 0.8, "death_cut": 0.8, "death_bat_c": 0.7}.get(clip, -0.3))
 		_events.append([0.0, func() -> void: Sfx.at("burst" if body == "z03_manager" else "die", here, 0.0, 1.0 / s)])
 		_events.append([0.26, func() -> void: Sfx.at("body_fall", here)])
 	if clip in ["fallen", "crawl"]:

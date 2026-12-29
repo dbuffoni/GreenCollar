@@ -71,6 +71,13 @@ ognuno per sé e ottengono lo stesso risultato. La clip si sceglie per velocità
 e a gruppetti (`World._spawner`), con la stessa quantità media di prima. Le clip nascono in `AssetPipeline/work/osn_gaits`; per aggiungerne
 una: `selection.json`, `HordeBaker.CLIPS`, `Gait.SPEED`, `Catalog.COMMON`, poi `bake_staff.sh`. Prova: `tests/test_gait.gd`.
 
+### Impatti e smembramento (`gore.gd`), in prova sull'Impiegato
+Il server decide in `Gore.strike` che cosa si stacca e quale reazione parte, secondo arma, distanza, lato e un po' di caso (`Gore.CUT`);
+`cl_hurt` lo dice a tutti. Lo shader dell'orda schiaccia la parte persa sull'articolazione, così il moncone si chiude da solo; il pezzo che
+vola è la stessa mesh con visibile solo quella parte. Chi perde un braccio fa meno male, chi perde una gamba striscia.
+Clip in `AssetPipeline/work/osn_hits` e `HordeBaker.HITS`, codici A60-A81. Per un altro corpo: aggiungerlo a `Gore.BODIES` e rifare
+`bake_staff.sh`. Per provarlo: *Modalità sviluppatore*, *Prova impatti*, oppure `-- prova=bat`. Prove: `tests/test_gore.gd`, `tests/gore_sheet.gd`.
+
 ### Codici e modalità sviluppatore
 Ogni personaggio e ogni animazione ha un codice univoco con descrizione, per esempio `Z04.A32`: elenco in `CATALOGO.md`, che si
 genera da `src/catalog.gd` con `$GODOT --headless --path . -s res://tools/catalogo.gd` (un test controlla che sia aggiornato).

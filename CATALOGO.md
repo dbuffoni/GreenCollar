@@ -102,6 +102,35 @@ Velocità naturale; in gioco ognuna si adatta di circa un quarto in più o in me
 | **A55** | Scatto | 4,20 |
 | **A03** | Corsa | 5,46 |
 
+## Impatti
+
+Per ora solo per: Z07.
+
+| numero | nome | descrizione |
+|---|---|---|
+| **A60** | Colpo alla spalla sinistra | La spalla sinistra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato. |
+| **A61** | Colpo alla spalla destra | La spalla destra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato. |
+| **A62** | Colpo al petto | Incassa col busto, si chiude in avanti e fa un passo indietro. Revolver, pistola e armi automatiche. |
+| **A63** | Colpo allo stomaco | Si piega in due e si rialza. Revolver, pistola e armi automatiche. |
+| **A64** | Colpo al volto | La testa scatta indietro. Revolver, pistola e armi automatiche. |
+| **A65** | Colpo alla schiena | Preso da dietro, è spinto in avanti. |
+| **A66** | Colpo al ginocchio | Una gamba cede, poi si rialza. Revolver, pistola e armi automatiche. |
+| **A67** | Rosata in pieno | Barcolla all'indietro. Fucile a pompa, doppietta, fucile di precisione, balestra ed esplosioni. |
+| **A68** | Mazzata da sinistra | Il corpo intero frusta verso destra. Mazza e ascia, se sopravvive. |
+| **A69** | Mazzata da destra | Il corpo intero frusta verso sinistra. Mazza e ascia, se sopravvive. |
+| **A70** | Perde il braccio sinistro | Il braccio si stacca e il corpo gira su se stesso. |
+| **A71** | Perde il braccio destro | Il braccio si stacca e il corpo gira su se stesso. |
+| **A72** | Perde la gamba sinistra | Cade a terra; da lì in poi striscia. |
+| **A73** | Perde la gamba destra | Cade a terra; da lì in poi striscia. |
+| **A74** | Morte senza testa | Il corpo decapitato resta in piedi un attimo, poi crolla. |
+| **A75** | Morte per rosata | Sbalzato all'indietro. Fucile a pompa, doppietta, fucile di precisione, balestra ed esplosioni. |
+| **A76** | Morte per mazzata | Vola via e si schianta a terra. |
+| **A77** | Morte per ascia | Resta immobile, poi si accascia. |
+| **A78** | Morte senza testa, seconda | Il corpo decapitato fa ancora qualche passo cieco, poi cade. |
+| **A79** | Morte per rosata, seconda | Perde l'appoggio e finisce di schiena, gambe all'aria. |
+| **A80** | Morte per mazzata, seconda | Gira su se stesso a braccia larghe e crolla su un fianco. |
+| **A81** | Morte per mazzata, terza | Piegato in avanti dal colpo, cade di faccia. |
+
 ## Animazioni proprie
 
 | codice | personaggio | nome | descrizione |
@@ -141,7 +170,7 @@ Velocità naturale; in gioco ognuna si adatta di circa un quarto in più o in me
 
 **Z06 Contabile**: Z06.A01 Attesa, Z06.A02 Camminata, Z06.A03 Corsa, Z06.A04 Colpo base, Z06.A05 Stordito, Z06.A06 Morte: crollo lento, Z06.A07 Camminata zoppa, Z06.A08 Camminata a braccia tese, Z06.A09 Camminata sbandata, Z06.A10 Corsa curva, Z06.A11 Strisciata, Z06.A12 Artigliata, Z06.A13 Morso, Z06.A14 Pugni alla porta, Z06.A15 Graffi, Z06.A16 Spallata alla porta, Z06.A17 Pugni al mobile alto, Z06.A18 Carica di spalla, Z06.A19 Spinta, Z06.A20 Pugni al mobile basso, Z06.A21 Allungo oltre l'ostacolo, Z06.A22 Calcio, Z06.A23 Inciampo, Z06.A24 Inciampo con caduta, Z06.A25 Folgorato, Z06.A26 Atterrato, Z06.A27 Morte: all'indietro, Z06.A28 Morte: gambe che cedono, Z06.A29 Morte: giravolta, Z06.A40 Camminata trascinata, Z06.A41 Camminata accartocciata, Z06.A42 Camminata rigida, Z06.A43 Camminata gobba, Z06.A44 Camminata a scatti, Z06.A45 Camminata inciampata, Z06.A46 Passo da predatore, Z06.A47 Passo deciso, Z06.A48 A quattro zampe, Z06.A50 Corsetta goffa, Z06.A51 Corsa zoppa, Z06.A52 Corsa sbandata, Z06.A53 Corsa a mani avanti, Z06.A54 Corsa agitata, Z06.A55 Scatto, Z06.A32 Presa, Z06.A33 Stretta
 
-**Z07 Impiegato**: Z07.A01 Attesa, Z07.A02 Camminata, Z07.A03 Corsa, Z07.A04 Colpo base, Z07.A05 Stordito, Z07.A06 Morte: crollo lento, Z07.A07 Camminata zoppa, Z07.A08 Camminata a braccia tese, Z07.A09 Camminata sbandata, Z07.A10 Corsa curva, Z07.A11 Strisciata, Z07.A12 Artigliata, Z07.A13 Morso, Z07.A14 Pugni alla porta, Z07.A15 Graffi, Z07.A16 Spallata alla porta, Z07.A17 Pugni al mobile alto, Z07.A18 Carica di spalla, Z07.A19 Spinta, Z07.A20 Pugni al mobile basso, Z07.A21 Allungo oltre l'ostacolo, Z07.A22 Calcio, Z07.A23 Inciampo, Z07.A24 Inciampo con caduta, Z07.A25 Folgorato, Z07.A26 Atterrato, Z07.A27 Morte: all'indietro, Z07.A28 Morte: gambe che cedono, Z07.A29 Morte: giravolta, Z07.A40 Camminata trascinata, Z07.A41 Camminata accartocciata, Z07.A42 Camminata rigida, Z07.A43 Camminata gobba, Z07.A44 Camminata a scatti, Z07.A45 Camminata inciampata, Z07.A46 Passo da predatore, Z07.A47 Passo deciso, Z07.A48 A quattro zampe, Z07.A50 Corsetta goffa, Z07.A51 Corsa zoppa, Z07.A52 Corsa sbandata, Z07.A53 Corsa a mani avanti, Z07.A54 Corsa agitata, Z07.A55 Scatto
+**Z07 Impiegato**: Z07.A01 Attesa, Z07.A02 Camminata, Z07.A03 Corsa, Z07.A04 Colpo base, Z07.A05 Stordito, Z07.A06 Morte: crollo lento, Z07.A07 Camminata zoppa, Z07.A08 Camminata a braccia tese, Z07.A09 Camminata sbandata, Z07.A10 Corsa curva, Z07.A11 Strisciata, Z07.A12 Artigliata, Z07.A13 Morso, Z07.A14 Pugni alla porta, Z07.A15 Graffi, Z07.A16 Spallata alla porta, Z07.A17 Pugni al mobile alto, Z07.A18 Carica di spalla, Z07.A19 Spinta, Z07.A20 Pugni al mobile basso, Z07.A21 Allungo oltre l'ostacolo, Z07.A22 Calcio, Z07.A23 Inciampo, Z07.A24 Inciampo con caduta, Z07.A25 Folgorato, Z07.A26 Atterrato, Z07.A27 Morte: all'indietro, Z07.A28 Morte: gambe che cedono, Z07.A29 Morte: giravolta, Z07.A40 Camminata trascinata, Z07.A41 Camminata accartocciata, Z07.A42 Camminata rigida, Z07.A43 Camminata gobba, Z07.A44 Camminata a scatti, Z07.A45 Camminata inciampata, Z07.A46 Passo da predatore, Z07.A47 Passo deciso, Z07.A48 A quattro zampe, Z07.A50 Corsetta goffa, Z07.A51 Corsa zoppa, Z07.A52 Corsa sbandata, Z07.A53 Corsa a mani avanti, Z07.A54 Corsa agitata, Z07.A55 Scatto, Z07.A60 Colpo alla spalla sinistra, Z07.A61 Colpo alla spalla destra, Z07.A62 Colpo al petto, Z07.A63 Colpo allo stomaco, Z07.A64 Colpo al volto, Z07.A65 Colpo alla schiena, Z07.A66 Colpo al ginocchio, Z07.A67 Rosata in pieno, Z07.A68 Mazzata da sinistra, Z07.A69 Mazzata da destra, Z07.A70 Perde il braccio sinistro, Z07.A71 Perde il braccio destro, Z07.A72 Perde la gamba sinistra, Z07.A73 Perde la gamba destra, Z07.A74 Morte senza testa, Z07.A75 Morte per rosata, Z07.A76 Morte per mazzata, Z07.A77 Morte per ascia, Z07.A78 Morte senza testa, seconda, Z07.A79 Morte per rosata, seconda, Z07.A80 Morte per mazzata, seconda, Z07.A81 Morte per mazzata, terza
 
 **Z08 Addetto pulizie**: Z08.A01 Attesa, Z08.A02 Camminata, Z08.A03 Corsa, Z08.A04 Colpo base, Z08.A05 Stordito, Z08.A06 Morte: crollo lento, Z08.A07 Camminata zoppa, Z08.A08 Camminata a braccia tese, Z08.A09 Camminata sbandata, Z08.A10 Corsa curva, Z08.A11 Strisciata, Z08.A12 Artigliata, Z08.A13 Morso, Z08.A14 Pugni alla porta, Z08.A15 Graffi, Z08.A16 Spallata alla porta, Z08.A17 Pugni al mobile alto, Z08.A18 Carica di spalla, Z08.A19 Spinta, Z08.A20 Pugni al mobile basso, Z08.A21 Allungo oltre l'ostacolo, Z08.A22 Calcio, Z08.A23 Inciampo, Z08.A24 Inciampo con caduta, Z08.A25 Folgorato, Z08.A26 Atterrato, Z08.A27 Morte: all'indietro, Z08.A28 Morte: gambe che cedono, Z08.A29 Morte: giravolta, Z08.A40 Camminata trascinata, Z08.A41 Camminata accartocciata, Z08.A42 Camminata rigida, Z08.A43 Camminata gobba, Z08.A44 Camminata a scatti, Z08.A45 Camminata inciampata, Z08.A46 Passo da predatore, Z08.A47 Passo deciso, Z08.A48 A quattro zampe, Z08.A50 Corsetta goffa, Z08.A51 Corsa zoppa, Z08.A52 Corsa sbandata, Z08.A53 Corsa a mani avanti, Z08.A54 Corsa agitata, Z08.A55 Scatto, Z08.A31 Passo da gorilla, Z08.A32 Lancio del mobile
 

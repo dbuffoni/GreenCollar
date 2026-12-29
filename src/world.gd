@@ -36,6 +36,8 @@ var mouse_active := true
 var bot_mode := false
 var god := false               # solo per misure
 var bench := 0
+var trial := ""                # prova impatti (modalità sviluppatore)
+var _refill_t := 0.0
 var first := 1
 var server := false
 var doors := PackedFloat32Array()      # assalto che ogni porta regge ancora, in secondi
@@ -116,6 +118,8 @@ func _ready() -> void:
 			rpc("cl_died", id, d)
 			if _by != "" and goal.id == _by:
 				_goal(1))
+		horde.hurt.connect(func(id: int, clip: String, part: int, how: String, secs: float, d: Vector2) -> void:
+			rpc("cl_hurt", id, Gore.CLIPS.find(clip), part, Gore.HOWS.find(how), secs, d))
 		horde.dropped.connect(_loot)
 		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
 		horde.acted.connect(staff.acted)
@@ -146,6 +150,9 @@ func sv_ready() -> void:
 	for q in players:
 		rpc_id(id, "cl_spawn", q)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
+	for z in horde.list:                               # chi arriva dopo vede i mutilati come sono
+		if z.cut:
+			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
 	rpc("cl_spawn", id)
 	_vit[id] = {"hp": 100.0, "down": false, "bleed": 0.0, "revive": 0.0}
 	var fs := room.furn.values()
@@ -208,8 +215,15 @@ func new_room(lvl: int) -> void:
 	horde.sd = seed_value
 	horde.memo = memo
 	horde.roster = roster
-	for i in room.items:
-		_new_item(i.kind, i.type, i.pos, [])
+	if trial != "":                                      # tutte le armi intorno a chi parte
+		for i in range(1, DB.WEAPONS.size()):
+			_new_item("weapon", i, room.nearest_free(room.start + Vector2.from_angle(i * TAU / DB.WEAPONS.size() * 2.0) * (1.5 if i % 2 else 2.4)), [])
+		var arm := DB.WEAPONS.find_custom(func(w: Dictionary) -> bool: return w.id == trial)
+		if arm > 0:
+			cl_got.call_deferred("weapon", arm, [DB.WEAPONS[arm].mag, DB.WEAPONS[arm].reserve])
+	else:
+		for i in room.items:
+			_new_item(i.kind, i.type, i.pos, [])
 	if memo.id == "stock":
 		for i in 5:
 			var p := room.nearest_free(Vector2(horde.rng.randf_range(1.0, room.w * Room.CELL - 1.0), horde.rng.randf_range(1.0, room.h * Room.CELL - 1.0)))
@@ -254,6 +268,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	fx.clear()
 	fx.room = room
 	hview.room = room
+	hview.fx = fx
 	view.build(room)
 	_lights(memo.id == "blackout")
 	for q in players:
@@ -266,7 +281,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 func cl_phase(p: int, t: float, ex: bool) -> void:
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
 		print("ESITO %s piano=%d t=%.0f uccisi=%d serie=%d obiettivo=%s %d/%d circolare=%s" % ["superato" if p == P.CLEAR else "morti", level, t, kills, combo_best, goal.id, goal_n, goal.n, memo.id])
-	if p != phase and p >= P.CLEAR:
+	if p != phase and p >= P.CLEAR and trial == "":
 		_record(p)
 	if p != phase:
 		match p:
@@ -303,7 +318,7 @@ func cl_open(i: int) -> void:
 func _server_phase(dt: float) -> void:
 	match phase:
 		P.PREP:
-			if phase_t >= (2.0 if bench > 0 else DB.PREP_TIME):
+			if phase_t >= (2.0 if bench > 0 else 5.0 if trial != "" else DB.PREP_TIME):
 				rpc("cl_phase", P.SIEGE, 0.0, false)
 				doors.clear()
 				_boss_z = null
@@ -323,7 +338,7 @@ func _server_phase(dt: float) -> void:
 				var b := maxf(0.0, _boss_z.hp / _boss_z.get_meta("max"))
 				if absf(b - boss) > 0.004:
 					rpc("cl_boss", b)
-			if not exit_open and phase_t >= DB.TIERS[0].time and (_boss_z == null or _boss_z.hp <= 0.0):
+			if trial == "" and not exit_open and phase_t >= DB.TIERS[0].time and (_boss_z == null or _boss_z.hp <= 0.0):
 				rpc("cl_phase", P.SIEGE, phase_t, true)
 			var up := 0
 			var at := 0
@@ -356,6 +371,19 @@ func _server_phase(dt: float) -> void:
 
 
 func _spawner(dt: float) -> void:
+	if trial != "":
+		for i in room.entries.size():
+			if not room.entries[i].open:
+				rpc("cl_open", i)
+		_refill_t -= dt
+		if _refill_t <= 0.0:
+			_refill_t = 0.8
+			for k: int in me().ammo:                       # scorta sempre piena; mazza ed estintore non si consumano
+				if DB.WEAPONS[k].reserve > 0: me().ammo[k][1] = DB.WEAPONS[k].reserve
+				elif DB.WEAPONS[k].reserve == 0: me().ammo[k][0] = DB.WEAPONS[k].mag
+			if horde.list.size() < 16:
+				horde.spawn(0, horde.rng.randi() % room.entries.size())
+		return
 	if bench > 0:
 		while horde.list.size() < bench:
 			if horde.spawn(horde.rng.randi() % 2, horde.rng.randi() % room.entries.size()) == null:
@@ -823,6 +851,16 @@ func cl_furn_gone(id: int) -> void:
 	view.remove_furn(id)
 
 
+## Un colpo che si vede (Gore): la reazione, i pezzi che volano, il sangue.
+@rpc("authority", "call_local", "reliable")
+func cl_hurt(id: int, clip: int, part: int, how: int, secs: float, dir: Vector2) -> void:
+	var p := hview.hurt(id, Gore.CLIPS[clip], part, Gore.HOWS[how], secs, dir)
+	if part and p != Vector2.INF:
+		var m := me()
+		if m and m.pos.distance_to(p) < 9.0:
+			fx.shake = maxf(fx.shake, 0.16 if Gore.HOWS[how] in ["homer", "axe", "blast"] else 0.10)
+
+
 @rpc("authority", "call_local", "reliable")
 func cl_died(id: int, dir: Vector2) -> void:
 	kills += 1
@@ -1075,6 +1113,7 @@ func _homer(q: int, w: Dictionary) -> bool:
 		return false
 	w.kb *= 1.8
 	w["stun"] = 1.8
+	w["flying"] = true
 	return true
 
 
@@ -1338,7 +1377,7 @@ func _blast(p: Vector2, r: float, dmg: float, kb: float) -> int:
 	var n := 0
 	for z in horde.in_radius(p, r):
 		var v := z.pos - p
-		if horde.damage(z, dmg * (1.0 - 0.5 * v.length() / r), v.normalized(), kb, 0.6):
+		if horde.damage(z, dmg * (1.0 - 0.5 * v.length() / r), v.normalized(), kb, 0.6, {"how": "blast"}):
 			n += 1
 	for t in traps.values():
 		if DB.TRAPS[t.type].id == "oil" and _trap_area(t).grow(r * 0.5).has_point(p):

@@ -1,5 +1,5 @@
 extends Node
-## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
+## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | prova[=ARMA] | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
 var port := 27800
 var menu: Control
 var status: Label
@@ -7,6 +7,7 @@ var ip: LineEdit
 var world: World
 var bot := false
 var bench := 0
+var trial := ""                 # prova impatti: "-" oppure l'arma con cui cominciare
 var leave := 60.0
 var zoom := 0.0
 var first := 1               # piano di partenza, per i test
@@ -36,7 +37,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func() -> void: _back("Chi ospitava ha chiuso la partita"))
 	var mode := ""
 	for a in OS.get_cmdline_user_args():
-		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review"): mode = a
+		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("prova"): mode = a
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
 		elif a.begins_with("port="): port = int(a.substr(5))
@@ -51,6 +52,7 @@ func _ready() -> void:
 		"solo": _solo()
 		"host": _host()
 		"": pass
+		_ when mode.begins_with("prova"): _trial(mode.substr(6))
 		_ when mode.begins_with("review"): _review(mode.substr(7))
 		_: _join(mode.substr(5))
 
@@ -220,6 +222,8 @@ func _menu() -> void:
 	dev.visible = false
 	_button(d[1], "Revisione personaggi", _review)
 	_text(d[1], 16).text = "Ogni zombie e ogni sua animazione da vicino,\ncon codice, descrizione e foto"
+	_button(d[1], "Prova impatti", _trial)
+	_text(d[1], 16).text = "Solo Impiegati, tutte le armi a terra,\nmunizioni infinite e nessun danno"
 	_button(d[1], "Torna al menu", func() -> void: _dev(false))
 	var p := _overlay(Color(0, 0, 0, 0.72), "PAUSA CAFFÈ")
 	pause = p[0]
@@ -239,6 +243,16 @@ func _dev(on: bool) -> void:
 	dev.visible = on
 	menu.visible = not on
 	(dev if on else menu).find_children("*", "Button", true, false)[0].grab_focus()
+
+
+## Una stanza per provare armi, impatti e smembramento.
+func _trial(arm := "") -> void:
+	if world or review:
+		return
+	dev.visible = false
+	trial = arm if arm != "" else "-"
+	_solo()
+	trial = ""
 
 
 func _review(code := "") -> void:
@@ -303,7 +317,8 @@ func _start() -> void:
 	world.bot_mode = bot
 	world.bench = bench
 	world.first = first
-	world.god = bench > 0
+	world.god = bench > 0 or trial != ""
+	world.trial = trial
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	if zoom > 0.0:

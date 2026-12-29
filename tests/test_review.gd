@@ -86,9 +86,9 @@ func _initialize() -> void:
 func photos(r: Review, list: Array) -> void:
 	root.unfocusable = true
 	for a: String in list:
-		if a.begins_with("passi="):                      # tutte le andature comuni, cinque istanti l'una
-			var b: String = Catalog.find(a.trim_prefix("passi=") + ".A01")[0]
-			var gs := Gait.SPEED.keys()
+		if a.begins_with("passi=") or a.begins_with("impatti="):      # tutte le andature comuni, o gli impatti: cinque istanti l'una
+			var b: String = Catalog.find(a.get_slice("=", 1) + ".A01")[0]
+			var gs: Array = Gait.SPEED.keys() if a.begins_with("passi=") else Catalog.HITS.keys()
 			var big := Image.create(10 * 240, ceili(gs.size() / 2.0) * 200, false, Image.FORMAT_RGB8)
 			r.view(2)
 			r._pitch = 0.2
@@ -96,7 +96,7 @@ func photos(r: Review, list: Array) -> void:
 				r.pick(b, gs[i])
 				r.playing = false
 				for k in 5:
-					r.seek(r.length() * k / 5.0)
+					r.seek(r.length() * k / (5.0 if r.loops() else 4.05))
 					var im := Image.load_from_file(await r.photo(Review.folder.path_join("_t.png")))
 					im.convert(Image.FORMAT_RGB8)
 					if k > 0: im = im.get_region(Rect2i(im.get_width() / 2 - im.get_height() * 6 / 10, 0, im.get_height() * 12 / 10, im.get_height()))
@@ -104,7 +104,7 @@ func photos(r: Review, list: Array) -> void:
 					im.resize(240, 200)
 					big.blit_rect(im, Rect2i(0, 0, 240, 200), Vector2i((i % 2 * 5 + k) * 240, i / 2 * 200))
 			DirAccess.remove_absolute(Review.folder.path_join("_t.png"))
-			big.save_png(Review.folder.path_join("passi_" + a.trim_prefix("passi=") + ".png"))
+			big.save_png(Review.folder.path_join(a.replace("=", "_") + ".png"))
 			continue
 		if a.begins_with("foglio="):
 			var at := Catalog.find(a.trim_prefix("foglio=") + ".A01")

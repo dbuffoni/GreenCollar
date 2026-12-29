@@ -6,4 +6,5 @@ extends Resource
 @export var shadow: ArrayMesh
 @export var bones: ImageTexture
 @export var clips := {}                    # clip -> [prima riga, durata s, loop, velocità m/s, sporgenza, sporgenza bassa]
+@export var rest := PackedVector3Array()   # per osso: articolazione a riposo, nel modello (serve ai tagli)
 @export var hand := PackedFloat32Array()   # per riga: mano destra (12 numeri) nel modello

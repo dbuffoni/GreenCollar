@@ -92,7 +92,7 @@ func _process(dt: float) -> void:
 			var k := DB.tier_for(t)
 			top.text = "ASSEDIO  %d:%02d   uccisi %d" % [int(t) / 60, int(t) % 60, world.kills]
 			var nxt := "" if k + 1 >= DB.TIERS.size() else "%s tra %d s" % [DB.TIERS[k + 1].name, ceili(DB.TIERS[k + 1].time - t)]
-			sub.text = ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else ("Elimina l'AMMINISTRATORE per aprire l'uscita" if not world.exit_open else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt])
+			sub.text = "Prova impatti: E per cambiare arma, Esc per uscire" if world.trial != "" else ("L'uscita si apre tra %d s" % ceili(DB.TIERS[0].time - t)) if k < 0 else ("Elimina l'AMMINISTRATORE per aprire l'uscita" if not world.exit_open else "USCITA APERTA (luce verde)   bottino: %s   %s" % [DB.TIERS[k].name, nxt])
 			sub.modulate = Color.WHITE if k < 0 else DB.TIERS[k].color
 		World.P.CLEAR:
 			top.text = "PIANO %d SUPERATO" % world.level

@@ -62,6 +62,31 @@ const COMMON := {
 	"run_flail": [54, "Corsa agitata", "Corre scomposto, con le braccia che salgono e scendono davanti al petto."],
 	"run_fast": [55, "Scatto", "Corsa a tutta velocità, testa in avanti."],
 }
+## Reazioni ai colpi e morti per arma, per ora solo sui corpi di Gore.BODIES.
+const HITS := {
+	"hit_left": [60, "Colpo alla spalla sinistra", "La spalla sinistra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato."],
+	"hit_right": [61, "Colpo alla spalla destra", "La spalla destra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato."],
+	"hit_chest": [62, "Colpo al petto", "Incassa col busto, si chiude in avanti e fa un passo indietro. Revolver, pistola e armi automatiche."],
+	"hit_gut": [63, "Colpo allo stomaco", "Si piega in due e si rialza. Revolver, pistola e armi automatiche."],
+	"hit_head": [64, "Colpo al volto", "La testa scatta indietro. Revolver, pistola e armi automatiche."],
+	"hit_back": [65, "Colpo alla schiena", "Preso da dietro, è spinto in avanti."],
+	"hit_leg": [66, "Colpo al ginocchio", "Una gamba cede, poi si rialza. Revolver, pistola e armi automatiche."],
+	"hit_blast": [67, "Rosata in pieno", "Barcolla all'indietro. Fucile a pompa, doppietta, fucile di precisione, balestra ed esplosioni."],
+	"hit_bat_left": [68, "Mazzata da sinistra", "Il corpo intero frusta verso destra. Mazza e ascia, se sopravvive."],
+	"hit_bat_right": [69, "Mazzata da destra", "Il corpo intero frusta verso sinistra. Mazza e ascia, se sopravvive."],
+	"lose_arm_left": [70, "Perde il braccio sinistro", "Il braccio si stacca e il corpo gira su se stesso."],
+	"lose_arm_right": [71, "Perde il braccio destro", "Il braccio si stacca e il corpo gira su se stesso."],
+	"lose_leg_left": [72, "Perde la gamba sinistra", "Cade a terra; da lì in poi striscia."],
+	"lose_leg_right": [73, "Perde la gamba destra", "Cade a terra; da lì in poi striscia."],
+	"death_headless": [74, "Morte senza testa", "Il corpo decapitato resta in piedi un attimo, poi crolla."],
+	"death_blast": [75, "Morte per rosata", "Sbalzato all'indietro. Fucile a pompa, doppietta, fucile di precisione, balestra ed esplosioni."],
+	"death_bat": [76, "Morte per mazzata", "Vola via e si schianta a terra."],
+	"death_cut": [77, "Morte per ascia", "Resta immobile, poi si accascia."],
+	"death_headless_b": [78, "Morte senza testa, seconda", "Il corpo decapitato fa ancora qualche passo cieco, poi cade."],
+	"death_blast_b": [79, "Morte per rosata, seconda", "Perde l'appoggio e finisce di schiena, gambe all'aria."],
+	"death_bat_b": [80, "Morte per mazzata, seconda", "Gira su se stesso a braccia larghe e crolla su un fianco."],
+	"death_bat_c": [81, "Morte per mazzata, terza", "Piegato in avanti dal colpo, cade di faccia."],
+}
 const OWN_N := {"walk_own": 31, "act": 32, "act2": 33}
 ## corpo -> clip -> [nome, descrizione]
 const OWN := {
@@ -99,19 +124,19 @@ static func who(body: String) -> String:
 
 ## Le animazioni di un corpo, in ordine di numero.
 static func clips(body: String) -> Array:
-	return COMMON.keys() + OWN[body].keys()
+	return COMMON.keys() + OWN[body].keys() + (HITS.keys() if body in Gore.BODIES else [])
 
 
 static func code(body: String, clip: String) -> String:
-	return "%s.A%02d" % [who(body), OWN_N[clip] if OWN_N.has(clip) else COMMON[clip][0]]
+	return "%s.A%02d" % [who(body), OWN_N[clip] if OWN_N.has(clip) else (HITS.get(clip, COMMON.get(clip)))[0]]
 
 
 static func title(body: String, clip: String) -> String:
-	return OWN[body][clip][0] if OWN_N.has(clip) else COMMON[clip][1]
+	return OWN[body][clip][0] if OWN_N.has(clip) else HITS.get(clip, COMMON.get(clip))[1]
 
 
 static func text(body: String, clip: String) -> String:
-	return OWN[body][clip][1] if OWN_N.has(clip) else COMMON[clip][2]
+	return OWN[body][clip][1] if OWN_N.has(clip) else HITS.get(clip, COMMON.get(clip))[2]
 
 
 ## Dal codice al personaggio e all'animazione: [corpo, clip], vuoto se non esiste.
@@ -149,6 +174,8 @@ static func rate(body: String, clip: String, secs: float, mps: float) -> float:
 		return 1.0 if body == "z06_accountant" and clip == "act2" else secs / (d.act[0] if clip == "act" else 1.75)
 	if Gait.SPEED.has(clip):
 		return 1.0                                    # alla sua velocità naturale
+	if HITS.has(clip):
+		return 1.3 if clip.begins_with("death") else secs / (1.3 if "leg_" in clip else 1.1 if clip.begins_with("lose") else 0.9 if "bat" in clip or "blast" in clip else 0.6)
 	if mps > 0.0:
 		return clampf((0.9 if clip == "crawl" else d.speed) / (mps * d.scale), 0.5, 2.4)
 	if clip.begins_with("attack"):
@@ -182,6 +209,9 @@ static func markdown() -> String:
 	by.sort_custom(func(a: String, b: String) -> bool: return Gait.SPEED[a] < Gait.SPEED[b])
 	for c: String in by:
 		s += "| **A%02d** | %s | %s |\n" % [COMMON[c][0], COMMON[c][1], ("%.2f" % Gait.SPEED[c]).replace(".", ",")]
+	s += "\n## Impatti\n\nPer ora solo per: %s.\n\n| numero | nome | descrizione |\n|---|---|---|\n" % ", ".join(Gore.BODIES.map(who))
+	for c: String in HITS:
+		s += "| **A%02d** | %s | %s |\n" % HITS[c]
 	s += "\n## Animazioni proprie\n\n| codice | personaggio | nome | descrizione |\n|---|---|---|---|\n"
 	for b: String in PEOPLE:
 		for c: String in OWN[b]:

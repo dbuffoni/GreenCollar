@@ -18,6 +18,8 @@ const ACT_SOUND := {"junior": "leap", "janitor": "brute", "manager": "retch", "c
 class Body:
 	var clips := {}
 	var hand := PackedFloat32Array()
+	var rest := PackedVector3Array()
+	var pose: Image            # le stesse pose della texture, per sapere dov'è un'articolazione
 	var view: MultiMeshInstance3D
 	var shadow: MultiMeshInstance3D
 	var buf := PackedFloat32Array()
@@ -57,6 +59,39 @@ class V:
 	var bang := "attack"
 	var high := "attack"
 	var low := "attack"
+	var cut := 0             # parti perse (Gore)
+	var hit := ""            # reazione al colpo in corso, e quanto manca
+	var hit_t := 0.0
+	var hit_rate := 1.0
+	var fate := ""           # come morirà
+	var push := 1.0
+	var hold := 0.0          # fermo immagine sul colpo
+	var jets: Array = []     # [osso, secondi]: sangue che zampilla
+	var trail := 0.0
+
+## Un pezzo staccato: la stessa mesh del corpo, con visibile solo quella parte.
+class Bit:
+	var body: Body
+	var part := 0
+	var frame := 0
+	var s := 1.0
+	var tint := Color.WHITE
+	var c: Vector3           # centro e asse del pezzo, nel modello
+	var axis: Vector3
+	var half := 0.1
+	var r := 0.05
+	var p: Vector3
+	var v: Vector3
+	var w: Vector3
+	var b := Basis.IDENTITY
+	var t := 0.0
+	var drip := 0.0
+	var rest := false
+
+const BITS := 40
+var bits: Array[Bit] = []
+var fx: Fx                       # sangue e schegge; senza, non schizza
+var scars := {}                  # id -> parti perse, anche se lo zombie non si è ancora visto
 
 var room: Room
 var items := {}
@@ -95,12 +130,18 @@ func _body(b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
 	var o := Body.new()
 	o.clips = b.clips
 	o.hand = b.hand
+	o.rest = b.rest
+	if not b.rest.is_empty():
+		o.pose = b.bones.get_image()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/horde.gdshader")
 	mat.set_shader_parameter("albedo_tex", albedo)
 	if normal:
 		mat.set_shader_parameter("normal_tex", normal)
 	mat.set_shader_parameter("bones", b.bones)
+	if not b.rest.is_empty():
+		mat.set_shader_parameter("part_bones", Gore.PARTS.values().map(func(p: Array) -> Vector2i: return Vector2i(p[0], p[1])))
+		mat.set_shader_parameter("part_joint", PackedVector3Array(Gore.PARTS.values().map(func(p: Array) -> Vector3: return b.rest[p[0]] - (b.rest[p[2]] - b.rest[p[0]]).normalized() * p[4])))
 	for sh in [false, true]:
 		var m := MultiMeshInstance3D.new()
 		m.multimesh = _multi(b.shadow if sh else b.mesh)
@@ -147,6 +188,8 @@ func _multi(m: Mesh) -> MultiMesh:
 func clear() -> void:
 	items.clear()
 	corpses.clear()
+	bits.clear()
+	scars.clear()
 
 
 func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
@@ -173,6 +216,7 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.bang = _pick(BANGS, id / 5)
 		v.high = _pick(HIGHS, id / 2)
 		v.low = _pick(LOWS, id / 2)
+		v.cut = scars.get(id, 0)
 		items[id] = v
 	v.tpos = pos
 	v.tyaw = yaw
@@ -201,6 +245,11 @@ func _gait(id: int, v: V) -> void:
 	if n == v.turn:
 		return
 	v.turn = n
+	if v.cut & Gore.LEGS:
+		v.move = "crawl"
+		v.dash = "crawl"
+		v.usual = 0.6
+		return
 	var c := Gait.clips(v.type, id, level, sd, n, v.body.clips.has("walk_own"), hurry)
 	v.move = c[0]
 	v.dash = c[1]
@@ -230,13 +279,162 @@ func kill(id: int, dir: Vector2) -> Vector2:
 		return Vector2.INF
 	items.erase(id)
 	v.dead = 0.0
-	v.vel = dir * 2.2
-	_set_clip(v, _pick(DEATHS, id))
-	v.t = 0.25
+	v.vel = dir * 2.2 * v.push
+	scars.erase(id)
+	v.hit = ""
+	_set_clip(v, v.fate if v.fate != "" else _pick(DEATHS, id))
+	v.t = 0.25 if v.fate == "" else 0.0
 	corpses.append(v)
 	if corpses.size() > 60:
 		corpses.pop_front()
 	return v.pos
+
+
+## Dove sta adesso un'articolazione, nel modello.
+func joint(v: V, bone: int) -> Vector3:
+	var f := int(_frame(v))
+	var p := v.body.rest[bone]
+	var o := Vector3.ZERO
+	for r in 3:
+		var q := v.body.pose.get_pixel(bone * 3 + r, f)
+		o[r] = q.r * p.x + q.g * p.y + q.b * p.z + q.a
+	return o
+
+
+func _world(v: V, m: Vector3) -> Vector3:
+	return Vector3(v.pos.x, v.y, v.pos.y) + Basis(Vector3.UP, v.yaw) * m * (DB.ZOMBIES[v.type].scale * v.size)
+
+
+## Il colpo è andato a segno: reazione, pezzi, sangue. Restituisce dove.
+func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2) -> Vector2:
+	if part:
+		scars[id] = scars.get(id, 0) | part
+	var v: V = items.get(id)
+	if v == null or v.body.rest.is_empty():
+		return Vector2.INF
+	if how != "":
+		for p: int in Gore.list(part):
+			_sever(v, p, how, dir)
+	v.cut |= part
+	v.turn = -1
+	_gait(id, v)
+	if clip.begins_with("death"):
+		v.fate = clip
+		v.push = {"pellet": 1.8, "blast": 2.4, "homer": 3.4, "bat": 1.7, "heavy": 2.0}.get(how, 1.0)
+	elif clip != "":
+		v.prev = _frame(v)
+		v.blend = 1.0
+		v.clip = clip
+		v.t = 0.0
+		v.hit = clip
+		v.hit_t = secs
+		v.hit_rate = v.body.clips[clip][1] / secs
+	if part or how in ["bat", "homer", "axe"]:
+		v.hold = 0.10 if how in ["homer", "axe"] else 0.06
+	return v.pos
+
+
+## Stacca una parte: di netto con l'ascia, lontano con la mazza, a pezzi da vicino col fucile.
+func _sever(v: V, part: int, how: String, dir: Vector2) -> void:
+	var d: Array = Gore.PARTS[part]
+	var a := joint(v, d[0])
+	var b := joint(v, d[2])
+	var at := _world(v, a)
+	var to := Vector3(dir.x, 0, dir.y)
+	v.jets.append([d[0], 1.6 if part != Gore.HEAD else 2.2])
+	var smash := part == Gore.HEAD and (how in ["heavy", "blast"] or how in ["pellet", "bat"] and randf() < 0.6)      # la testa scoppia: niente da far volare
+	if fx:
+		fx.puff("drops", at, to + Vector3(0, 0.6, 0), 1.6)
+		fx.puff("mist", at, to, 1.5)
+		fx.stain(Vector2(at.x, at.z) + dir * randf_range(0.5, 1.6), randf_range(0.8, 1.4))
+		for i in (22 if smash else 7):
+			var bone := i % 4 == 0
+			fx.debris.add(at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.05, 0.15), randf_range(-0.08, 0.08)), to * randf_range(0.5, 4.5) + Vector3(randf_range(-1.6, 1.6), randf_range(0.8, 3.6), randf_range(-1.6, 1.6)),
+				Vector3(randf_range(0.012, 0.035), randf_range(0.012, 0.03), randf_range(0.02, 0.05)), Color(0.82, 0.74, 0.60) if bone else Color(0.36, 0.015, 0.015).lerp(Color(0.20, 0.0, 0.01), randf()), 9.0)
+	Sfx.at("melee_hit" if how in ["bat", "homer", "axe"] else "hit_flesh", at, 2.0, 0.8)
+	Sfx.at("burst" if smash else "body_fall", at, -5.0 if smash else -8.0, 1.5)
+	if smash:
+		return
+	var o := Bit.new()
+	o.body = v.body
+	o.part = part
+	o.frame = int(_frame(v))
+	o.s = DB.ZOMBIES[v.type].scale * v.size
+	o.tint = v.tint
+	o.c = (a + b) * 0.5
+	o.axis = (b - a).normalized()
+	o.half = a.distance_to(b) * 0.5 * o.s
+	o.r = d[3]
+	o.b = Basis(Vector3.UP, v.yaw)
+	o.p = _world(v, o.c)
+	var kick: Vector2 = {"homer": Vector2(9.0, 4.2), "bat": Vector2(5.0, 3.0), "axe": Vector2(1.6, 3.8), "blast": Vector2(5.5, 5.0), "pellet": Vector2(4.5, 2.6)}.get(how, Vector2(2.6, 2.6))
+	o.v = to * kick.x * randf_range(0.8, 1.2) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.9 + Vector3(0, kick.y * randf_range(0.8, 1.15), 0)
+	o.w = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(6.0, 13.0)
+	bits.append(o)
+	if bits.size() > BITS:
+		bits.pop_front()
+
+
+func _fly(o: Bit, dt: float) -> void:
+	o.t += dt
+	var u := (o.b * o.axis).normalized()
+	var low := o.r + absf(u.y) * o.half
+	if not o.rest:
+		o.v.y -= 9.8 * dt
+		var np := o.p + o.v * dt
+		if room:
+			var c := Room.cell_of(Vector2(np.x, np.z))
+			if not room.inside(c) or room.kind[room.idx(c)] == Room.WALL and np.y < 2.6:
+				o.v = Vector3(o.v.x * -0.35, o.v.y, o.v.z * -0.35)
+				np = Vector3(o.p.x, np.y, o.p.z)
+		o.p = np
+		if o.w.length() > 0.05:
+			o.b = (Basis(o.w.normalized(), o.w.length() * dt) * o.b).orthonormalized()
+		if o.p.y < low and o.v.y <= 0.0:
+			o.p.y = low
+			if o.v.y < -1.6 and fx:
+				Sfx.at("hit_flesh", o.p, -10.0, 0.7)
+				fx.stain(Vector2(o.p.x, o.p.z), randf_range(0.25, 0.5))
+			o.v = Vector3(o.v.x * 0.55, -o.v.y * 0.28 if o.v.y < -1.2 else 0.0, o.v.z * 0.55)
+			o.w *= 0.45
+		if o.p.y < low + 0.03:                            # a terra si corica e si ferma
+			var flat := u.cross(Vector3(u.x, 0, u.z).normalized())
+			if flat.length() > 0.02:
+				o.b = (Basis(flat.normalized(), minf(flat.length(), dt * 7.0)) * o.b).orthonormalized()
+			elif Vector2(o.v.x, o.v.z).length() < 0.15:
+				o.rest = true
+				o.p.y = o.r
+			o.v.x *= 1.0 - minf(1.0, dt * 5.0)
+			o.v.z *= 1.0 - minf(1.0, dt * 5.0)
+		o.drip -= dt
+		if fx and o.drip <= 0.0 and o.p.y > 0.3:
+			o.drip = 0.07
+			fx.puff("drops", o.p - u * o.half, -o.v * 0.2, 0.4)
+	if o.body.n >= CAP:
+		return
+	var i := o.body.n * 20
+	o.body.n += 1
+	var m := o.b.scaled(Vector3.ONE * o.s)
+	var at := o.p - m * o.c - Vector3(0, maxf(0.0, o.t - 10.0) * 0.12, 0)
+	for r in 3:
+		o.body.buf[i + r * 4] = m.x[r]; o.body.buf[i + r * 4 + 1] = m.y[r]; o.body.buf[i + r * 4 + 2] = m.z[r]; o.body.buf[i + r * 4 + 3] = at[r]
+	o.body.buf[i + 12] = o.tint.r; o.body.buf[i + 13] = o.tint.g; o.body.buf[i + 14] = o.tint.b; o.body.buf[i + 15] = -o.part
+	o.body.buf[i + 16] = o.frame; o.body.buf[i + 17] = 0.0; o.body.buf[i + 18] = 0.0; o.body.buf[i + 19] = 0.0
+
+
+## Zampilli dai monconi, e la scia di chi striscia.
+func _bleed(v: V, dt: float) -> void:
+	for j: Array in v.jets:
+		var before: float = j[1]
+		j[1] -= dt
+		if fx and int(before * 9.0) != int(j[1] * 9.0):
+			fx.puff("drops", _world(v, joint(v, j[0])), Vector3(randf_range(-0.4, 0.4), 1.0, randf_range(-0.4, 0.4)), 0.45 + 0.4 * clampf(j[1], 0.0, 1.0))
+	v.jets = v.jets.filter(func(j: Array) -> bool: return j[1] > 0.0)
+	if fx and v.dead < 0.0 and v.cut & Gore.LEGS:
+		v.trail -= dt * (0.3 + v.real)
+		if v.trail <= 0.0:
+			v.trail = 0.35
+			fx.stain(v.pos, randf_range(0.25, 0.45))
 
 
 func flash_at(p: Vector2) -> void:
@@ -273,6 +471,10 @@ func _process(dt: float) -> void:
 		var v: V = items[id]
 		if time - v.seen > 1.0:
 			items.erase(id)
+			continue
+		if v.hold > 0.0:                                    # fermo immagine: il colpo si sente
+			v.hold -= dt
+			_write(v, DB.ZOMBIES[v.type].scale * v.size)
 			continue
 		var old := v.pos
 		v.pos = v.pos.lerp(v.tpos, k)
@@ -317,6 +519,19 @@ func _process(dt: float) -> void:
 					_set_clip(v, c)
 					var cs: float = Gait.SPEED.get(c, v.body.clips[c][3])
 					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
+		if v.hit_t > 0.0:                                   # la reazione al colpo copre tutto il resto
+			v.hit_t -= dt
+			if v.clip != v.hit:
+				_set_clip(v, v.hit)
+			sp = v.hit_rate
+			lift = 0.0
+		elif v.cut & Gore.LEGS and v.state != Horde.S.CHASE:      # da terra non si alza più nessuno
+			_set_clip(v, "crawl")
+			sp = 0.25 if v.state in [Horde.S.STUN, Horde.S.SHOCKED, Horde.S.FALLEN] else 1.6
+		elif v.cut & Gore.LEFT_ARM and v.cut & Gore.RIGHT_ARM and v.state == Horde.S.ATTACK:
+			_set_clip(v, "attack_bite")
+		if v.cut:
+			_bleed(v, dt)
 		v.t += dt * sp
 		var lean := 0.0
 		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and v.body.clips[v.clip].size() > 5:
@@ -328,8 +543,14 @@ func _process(dt: float) -> void:
 		v.flash = maxf(0.0, v.flash - dt * 5.0)
 	for i in range(corpses.size() - 1, -1, -1):
 		var v := corpses[i]
+		if v.hold > 0.0:
+			v.hold -= dt
+			_write(v, DB.ZOMBIES[v.type].scale * v.size)
+			continue
 		v.dead += dt
-		v.t += dt * 1.9
+		v.t += dt * (1.9 if v.fate == "" else 1.3)
+		if not v.jets.is_empty():
+			_bleed(v, dt)
 		v.pos = room.slide(v.pos, v.vel * dt) if room else v.pos + v.vel * dt
 		v.vel = v.vel.move_toward(Vector2.ZERO, dt * 5.0)
 		v.y = move_toward(v.y, -0.5 if v.dead > 9.0 else 0.0, dt * (0.25 if v.dead > 9.0 else 2.5))
@@ -338,6 +559,10 @@ func _process(dt: float) -> void:
 			corpses.remove_at(i)
 		else:
 			_write(v, DB.ZOMBIES[v.type].scale * v.size)
+	for i in range(bits.size() - 1, -1, -1):
+		_fly(bits[i], dt)
+		if bits[i].t > 12.0:
+			bits.remove_at(i)
 	for b: Body in bodies.values():
 		if b.n > 0:
 			b.view.multimesh.buffer = b.buf
@@ -392,5 +617,5 @@ func _write(v: V, s: float) -> void:
 	_buf[o] = c; _buf[o + 1] = 0.0; _buf[o + 2] = z; _buf[o + 3] = v.pos.x - sin(v.yaw) * v.back
 	_buf[o + 4] = 0.0; _buf[o + 5] = s; _buf[o + 6] = 0.0; _buf[o + 7] = v.y
 	_buf[o + 8] = -z; _buf[o + 9] = 0.0; _buf[o + 10] = c; _buf[o + 11] = v.pos.y - cos(v.yaw) * v.back
-	_buf[o + 12] = v.tint.r; _buf[o + 13] = v.tint.g; _buf[o + 14] = v.tint.b; _buf[o + 15] = 1.0
+	_buf[o + 12] = v.tint.r; _buf[o + 13] = v.tint.g; _buf[o + 14] = v.tint.b; _buf[o + 15] = v.cut
 	_buf[o + 16] = _frame(v); _buf[o + 17] = v.prev; _buf[o + 18] = v.blend; _buf[o + 19] = v.flash

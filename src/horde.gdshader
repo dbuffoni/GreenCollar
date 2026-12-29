@@ -5,6 +5,11 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 varying flat vec3 tint;
 varying flat float flash;
+// Tagli (Gore): in COLOR.a la maschera delle parti perse; negativa = si vede solo quella parte (il pezzo che vola).
+uniform ivec2 part_bones[9];
+uniform vec3 part_joint[9];
+varying float gore;      // 0 = pelle e stoffa, verso 1 = dentro il taglio
+varying float blood;
 
 mat4 bone(int b, int f) {
 	vec4 a = texelFetch(bones, ivec2(b * 3, f), 0);
@@ -15,6 +20,7 @@ mat4 bone(int b, int f) {
 mat4 pose(ivec4 bi, vec4 bw, int f) {
 	return bone(bi.x, f) * bw.x + bone(bi.y, f) * bw.y + bone(bi.z, f) * bw.z + bone(bi.w, f) * bw.w;
 }
+float rest_d(vec3 a, vec3 b) { return distance(a, b); }
 void vertex() {
 	ivec4 bi = ivec4(CUSTOM0 + 0.5);
 	vec4 bw = CUSTOM1 / max(dot(CUSTOM1, vec4(1.0)), 0.001);
@@ -25,10 +31,34 @@ void vertex() {
 	if (INSTANCE_CUSTOM.z > 0.01) {
 		m = m * (1.0 - INSTANCE_CUSTOM.z) + pose(bi, bw, int(INSTANCE_CUSTOM.y)) * INSTANCE_CUSTOM.z;
 	}
+	vec3 rest = VERTEX;
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(mat3(m) * NORMAL);
 	TANGENT = normalize(mat3(m) * TANGENT);
 	BINORMAL = normalize(mat3(m) * BINORMAL);
+	gore = 0.0;
+	blood = 0.0;
+	int mask = int(round(abs(COLOR.a)));
+	if (mask > 0) {
+		bool only = COLOR.a < 0.0;
+		for (int p = 0; p < 9; p++) {
+			if ((mask & (1 << p)) == 0) { continue; }
+			ivec4 lo = ivec4(greaterThanEqual(bi, ivec4(part_bones[p].x)));
+			ivec4 hi = ivec4(lessThanEqual(bi, ivec4(part_bones[p].y)));
+			bool in_part = dot(vec4(lo * hi), bw) > 0.5;
+			if (in_part != only) {      // sparisce: tutto sull'articolazione, e il buco si chiude da solo
+				int b = part_bones[p].x;
+				VERTEX = ((bone(b, f0) * (1.0 - k) + bone(b, f0 + 1) * k) * vec4(part_joint[p], 1.0)).xyz;
+				if (INSTANCE_CUSTOM.z > 0.01) {
+					VERTEX = mix(VERTEX, (bone(b, int(INSTANCE_CUSTOM.y)) * vec4(part_joint[p], 1.0)).xyz, INSTANCE_CUSTOM.z);
+				}
+				gore = 1.0;
+				blood = 1.0;
+			} else {
+				blood = max(blood, 1.0 - smoothstep(0.07, 0.24, rest_d(rest, part_joint[p])));
+			}
+		}
+	}
 	tint = COLOR.rgb;
 	flash = INSTANCE_CUSTOM.w;
 }
@@ -36,5 +66,17 @@ void fragment() {
 	ALBEDO = texture(albedo_tex, UV).rgb * tint;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	ROUGHNESS = 0.85;
+	if (blood > 0.01) {
+		float n = fract(sin(dot(floor(UV * 420.0), vec2(12.99, 78.23))) * 43758.5);
+		float wet = smoothstep(0.25, 0.6, blood + (n - 0.5) * 0.35);
+		ALBEDO = mix(ALBEDO, vec3(0.13, 0.004, 0.006), wet * 0.9);
+		ROUGHNESS = mix(0.85, 0.28, wet);
+		if (gore > 0.03) {      // carne, e l'osso al centro
+			ALBEDO = mix(vec3(0.30, 0.012, 0.014), vec3(0.15, 0.003, 0.006), n);
+			ALBEDO = mix(ALBEDO, vec3(0.80, 0.70, 0.55), smoothstep(0.70, 0.76, gore));
+			NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+			ROUGHNESS = 0.22;
+		}
+	}
 	EMISSION = vec3(1.0, 0.25, 0.15) * flash;
 }

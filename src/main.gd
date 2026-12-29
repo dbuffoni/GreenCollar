@@ -310,6 +310,8 @@ func _process(dt: float) -> void:
 	if quit_at > 0.0 and clock >= quit_at:
 		quit_at = -1.0
 		_report()
+		Sfx.silence()
+		await get_tree().create_timer(0.2, true, false, true).timeout
 		get_tree().quit()
 
 

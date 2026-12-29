@@ -73,6 +73,16 @@ func _exit_tree() -> void:
 		me = null
 
 
+## Prima di chiudere il gioco: spegne tutto e non fa partire altro, così il motore audio libera i suoni.
+static func silence() -> void:
+	if me == null: return
+	var s := me
+	me = null
+	s.set_process(false)
+	for n in s.find_children("*", "", true, false):
+		if n is AudioStreamPlayer3D or n is AudioStreamPlayer: n.stop()
+
+
 func _voice() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.bus = "Stanza"

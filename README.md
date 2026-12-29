@@ -19,7 +19,7 @@ barricarsi, si piazzano trappole e si resiste alle orde: più si resta, migliore
 - Il repo è pubblico: mai password, token o dati personali.
 
 ## Avvio
-Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengono da AssetPipeline (`work/sfx/osn_armi`, `osn_zombi`, `osn_mondo`, `osn_staff`): dopo `--only package` si copia `packages/sfx/<gruppo>/godot/<gruppo>` in `assets/sfx/`.
+Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengono da AssetPipeline (`work/sfx/gc_armi`, `gc_zombi`, `gc_mondo`, `gc_staff`): dopo `--only package` si copia `packages/sfx/<gruppo>/godot/<gruppo>` in `assets/sfx/`.
 
     source ~/Dev/AssetPipeline/env.sh
     $GODOT --path .                      # menu: da solo, ospita, entra (porta UDP 27800)
@@ -56,13 +56,13 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengo
 
 Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [nome ...]`.
 
-Le animazioni nuove nascono in `AssetPipeline/work/osn_infected` e `osn_marine` (Kimodo): si sceglie il campione in
+Le animazioni nuove nascono in `AssetPipeline/work/gc_infected` e `gc_marine` (Kimodo): si sceglie il campione in
 `animations/selection.json` e si importa con `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` ne fa il
 foglio di controllo. I due pacchetti approvati non vengono toccati.
 
 ### Zombie (`assets/characters/staff/<corpo>.res`)
 Nascono dalle foto `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manager --to lods`, poi `tools/anims/bake_staff.sh z03_manager`
-porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/osn_staff`, i tagli in `HordeBaker.OWN`, il carattere in
+porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/gc_staff`, i tagli in `HordeBaker.OWN`, il carattere in
 `DB.ZOMBIES`, la logica in `Horde._special`. Prova: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
 
 | codice | zombie | dal piano | azione che fa solo lui |
@@ -85,7 +85,7 @@ e una parte a sorte degli altri già incontrati (1, 2, 2, 3, 3, 4, 4, 5, 5, 6 ti
 Ventuno andature comuni, da 0,45 a 5,5 m/s (`Gait.SPEED`), più quelle proprie. Il passo di ogni zombie viene da seme del piano, numero e
 turno d'umore: ogni 5-14 secondi può rallentare, cambiare andatura, scattare o stancarsi. Server e computer collegati lo calcolano
 ognuno per sé e ottengono lo stesso risultato. La clip si sceglie per velocità, così i piedi non pattinano. Gli arrivi vanno a ondate
-e a gruppetti (`World._spawner`), con la stessa quantità media di prima. Le clip nascono in `AssetPipeline/work/osn_gaits`; per aggiungerne
+e a gruppetti (`World._spawner`), con la stessa quantità media di prima. Le clip nascono in `AssetPipeline/work/gc_gaits`; per aggiungerne
 una: `selection.json`, `HordeBaker.CLIPS`, `Gait.SPEED`, `Catalog.COMMON`, poi `bake_staff.sh`. Prova: `tests/test_gait.gd`.
 
 ### Impatti e smembramento (`gore.gd`)
@@ -94,7 +94,7 @@ Il server decide in `Gore.strike` che cosa si stacca e quale reazione parte, sec
 vola è la stessa mesh con visibile solo quella parte. Chi perde un braccio fa meno male, chi perde una gamba striscia.
 L'Amministratore da vivo non si mutila, l'Addetto pulizie solo coi colpi forti (`Gore.STRONG`), il Manager esplode sempre a pezzi; chi perde l'arto
 che gli serve perde anche l'azione speciale (`Gore.able`). Chi striscia muore a terra.
-Clip in `AssetPipeline/work/osn_hits` e `HordeBaker.HITS`, codici A60-A81. Per provarlo: *Modalità sviluppatore*, *Prova impatti*, oppure `-- prova=bat`. Prove: `tests/test_gore.gd`, `tests/gore_sheet.gd`.
+Clip in `AssetPipeline/work/gc_hits` e `HordeBaker.HITS`, codici A60-A81. Per provarlo: *Modalità sviluppatore*, *Prova impatti*, oppure `-- prova=bat`. Prove: `tests/test_gore.gd`, `tests/gore_sheet.gd`.
 
 ### Codici e modalità sviluppatore
 Ogni personaggio e ogni animazione ha un codice univoco con descrizione, per esempio `Z04.A32`: elenco in `CATALOGO.md`, che si

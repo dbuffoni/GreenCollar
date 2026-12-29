@@ -2,7 +2,7 @@ class_name Sfx
 extends Node3D
 ## Suoni del gioco. Sfx.at() in un punto, Sfx.ui() senza posizione, Sfx.hold() continuo: dura finché qualcuno lo richiama.
 ## Un suono che manca in assets/sfx tace e basta. I suoni vengono da AssetPipeline (build_sfx.py), vedi README.
-const GROUPS := ["osn_armi", "osn_zombi", "osn_mondo", "osn_staff"]
+const GROUPS := ["gc_armi", "gc_zombi", "gc_mondo", "gc_staff"]
 const VOICES := 40
 ## suono -> [volume in dB, distanza minima fra due partenze in s, voci insieme]. Gli altri: DEFAULT.
 const DEFAULT := [0.0, 0.05, 4]

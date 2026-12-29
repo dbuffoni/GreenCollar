@@ -132,7 +132,7 @@ func build(r: Room) -> void:
 		node.add_child(l)
 		if is_exit:
 			exit_light = l
-			exit_light.light_energy = 0.4
+			exit_light.light_energy = 0.1
 			node.add_child(_square())
 			var sign3d := Label3D.new()
 			sign3d.text = "EXIT"
@@ -377,7 +377,7 @@ func lights_out() -> void:
 
 ## The square on the floor and the green light: leaving is allowed.
 func light_exit(on: bool) -> void:
-	exit_light.light_energy = 3.5 if on else 0.4
+	exit_light.light_energy = 3.5 if on else 0.1
 	exit_square.visible = on
 
 

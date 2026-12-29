@@ -43,9 +43,9 @@ func _initialize() -> void:
 	m._solo()
 	await create_timer(0.4).timeout
 	ok(m.world.phase_t > 0.1 and m.world.me() != null, "nuova partita dopo il menu")
-	var z: int = Save.num("zombie"); var r: int = Save.num("partite")
+	var z: int = Save.num("zombies"); var r: int = Save.num("runs")
 	m.world.kills = 7
 	m.world.cl_phase(World.P.OVER, 1.0, false); m.world.cl_phase(World.P.OVER, 1.1, false)
-	ok(Save.num("zombie") == z + 7 and Save.num("partite") == r + 1, "i primati contano una volta sola")
+	ok(Save.num("zombies") == z + 7 and Save.num("runs") == r + 1, "i primati contano una volta sola")
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	quit(fails)

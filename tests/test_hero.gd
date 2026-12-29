@@ -43,7 +43,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	Save.off = true
-	Save.set_option("personaggio", "marine")
+	Save.set_option("character", "marine")
 	await shot("menu")
 	main._who.pressed.emit()
 	await create_timer(0.3).timeout
@@ -61,11 +61,11 @@ func _initialize() -> void:
 	await create_timer(0.4).timeout
 	ok(main.world.me().hero == 1, "in partita c'è il personaggio scelto")
 	ok(main.world.me()._gun != null and main.world.me()._tree.active, "arma in mano e animazioni attive")
-	for i in range(2, 5): main.world.cl_spawn(i, (i - 1) % DB.HEROES.size())      # gli altri come arrivano dalla rete
+	for i in range(2, 5): main.world.cl_spawn(i, (i - 1) % DB.HEROES.size(), [])      # gli altri come arrivano dalla rete
 	await create_timer(0.3).timeout
 	ok(main.world.players.size() == 4 and main.world.players.values().map(func(p: Player) -> int: return p.slot) == [0, 1, 2, 3], "quattro in squadra, un anello diverso a testa")
 	await shot("squadra")
-	Save.set_option("personaggio", "marine")
+	Save.set_option("character", "marine")
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	main.queue_free()
 	await process_frame

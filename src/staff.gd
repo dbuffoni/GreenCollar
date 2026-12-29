@@ -153,6 +153,8 @@ func slippery(p: Vector2) -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func cl_pool(id: int, kind: String, p: Vector2) -> void:
+	if w.room == null:
+		return
 	var c: Array = POOL[kind]
 	var n := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -176,6 +178,8 @@ func cl_pool(id: int, kind: String, p: Vector2) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_lift(zid: int, fid: int) -> void:
+	if w.room == null:
+		return
 	if not w.room.furn.has(fid):
 		return
 	var f: Dictionary = w.room.furn[fid].duplicate()
@@ -196,6 +200,8 @@ func cl_lift(zid: int, fid: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_throw(zid: int, from: Vector2, to: Vector2, far: bool) -> void:
+	if w.room == null:
+		return
 	if not lifts.has(zid):
 		return
 	var l: Dictionary = lifts[zid]
@@ -210,6 +216,8 @@ func cl_throw(zid: int, from: Vector2, to: Vector2, far: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_held(q: int, zid: int) -> void:
+	if w.room == null:
+		return
 	if not w.players.has(q):
 		return
 	var p: Player = w.players[q]
@@ -225,6 +233,8 @@ func cl_held(q: int, zid: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_fired(q: int, at: Vector2) -> void:
+	if w.room == null:
+		return
 	if not w.players.has(q) or w.me() == null:
 		return
 	var p: Player = w.players[q]
@@ -236,6 +246,8 @@ func cl_fired(q: int, at: Vector2) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_cut(at: Vector2) -> void:
+	if w.room == null:
+		return
 	w.fx.puff("sparks", Vector3(at.x, 0.2, at.y), Vector3.UP, 1.4)
 	w.fx.flash(Vector3(at.x, 0.4, at.y), Color(0.5, 0.8, 1.0), 4.0, 0.2)
 	Sfx.at2("cut", at)
@@ -245,6 +257,8 @@ func cl_cut(at: Vector2) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_guard_shot(zid: int, o: Vector2, d: Vector2, dist: float, hit: bool) -> void:
+	if w.room == null:
+		return
 	shots += 1
 	var from := w.hview.muzzle(zid)
 	if from == Vector3.INF or Vector2(from.x, from.z).distance_to(o) > 1.6:
@@ -287,10 +301,10 @@ func _process(dt: float) -> void:
 		for v: HordeView.V in w.hview.items.values():
 			if not _seen.has(v.type):
 				var z: Dictionary = DB.ZOMBIES[v.type]
-				if z.has("tip") and v.pos.distance_to(w.me().pos) > 13.0:
+				if z.tip != "" and v.pos.distance_to(w.me().pos) > 13.0:
 					continue
 				_seen[v.type] = true
-				if z.has("tip"):
+				if z.tip != "":
 					w.me().say("%s: %s" % [z.name.to_upper(), z.tip])
 					w.me().msg_t = 4.5
 				break

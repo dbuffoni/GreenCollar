@@ -1,37 +1,43 @@
 class_name Shift
-## Il turno di stanotte: la circolare del piano (un imprevisto), l'obiettivo facoltativo e la serie di uccisioni.
-## Circolare e obiettivo dipendono solo da seme e piano: ogni computer li calcola da sé.
+## Tonight's shift: the floor's memo (something unexpected), the optional objective and the kill streak.
+## Memo and objective depend only on seed and floor: every computer works them out by itself.
 const MEMOS: Array[Dictionary] = [
-	{"id": "", "name": "", "desc": ""},
-	{"id": "blackout", "name": "Risparmio energetico", "desc": "Luci spente. Premi di un livello superiore", "lvl": 2},
-	{"id": "rush", "name": "Venerdì corto", "desc": "Zombie più veloci del 30%, ma più fragili", "lvl": 2, "speed": 1.3, "hp": 0.65},
-	{"id": "wet", "name": "Pavimento appena lavato", "desc": "Gli zombie scivolano di continuo", "lvl": 2},
-	{"id": "stock", "name": "Svendita di magazzino", "desc": "Più armi e trappole in giro, ma l'orda è più fitta", "lvl": 2, "spawn": 1.3},
-	{"id": "gas", "name": "Mensa avariata", "desc": "Uno zombie su sei esplode quando muore: attenti a dove li fate cadere", "lvl": 3},
-	{"id": "promo", "name": "Promozioni di massa", "desc": "Arrivano più colossi, e ognuno lascia qualcosa", "lvl": 3},
+	{"id": "", "name": "", "desc": "", "text": ""},
+	{"id": "blackout", "name": "Energy Saving", "desc": "Lights off", "lvl": 2,
+		"text": "From tonight the lights stay off. Anyone who no longer needs to see is asked to lead by example."},
+	{"id": "rush", "name": "Short Friday", "desc": "Zombies are 30% faster but weaker", "lvl": 2, "speed": 1.3, "hp": 0.65,
+		"text": "You may leave early today! Anyone who feels the urge is asked to have another coffee."},
+	{"id": "wet", "name": "Freshly Mopped Floor", "desc": "Zombies keep slipping", "lvl": 2,
+		"text": "Caution, slippery floor. Injuries after death are not covered."},
+	{"id": "stock", "name": "Warehouse Clearance", "desc": "More weapons and traps, but a denser horde", "lvl": 2, "spawn": 1.3,
+		"text": "Everything must go. You too, if possible before midnight."},
+	{"id": "gas", "name": "Spoiled Canteen", "desc": "One zombie in six explodes when it dies", "lvl": 3,
+		"text": "The dish of the day has been withdrawn. Anyone who already ate it should stay away from colleagues."},
+	{"id": "promo", "name": "Mass Promotions", "desc": "More giants, and each one drops something", "lvl": 3,
+		"text": "Congratulations to all those promoted! New uniforms will come in larger sizes."},
 ]
+## Worth Balance.GOAL_BONUS more points. door: do not raise the 9 seconds, a propped first door lasts just under 11.
 const GOALS: Array[Dictionary] = [
-	{"id": "combo", "desc": "Serie da %d uccisioni", "n": 20},
-	{"id": "trap", "desc": "%d zombie uccisi con le trappole", "n": 6},
-	{"id": "crush", "desc": "%d zombie schiacciati ribaltando mobili o distributori", "n": 3},
-	{"id": "door", "desc": "Nessuna porta sfondata per %d secondi d'assedio", "n": 9},
-	{"id": "safe", "desc": "Nessuno a terra per %d secondi d'assedio", "n": 75},
+	{"id": "combo", "desc": "Reach a streak of %d kills", "n": 30},
+	{"id": "trap", "desc": "Kill %d zombies with traps", "n": 12},
+	{"id": "crush", "desc": "Crush %d zombies by toppling furniture or vending machines", "n": 5},
+	{"id": "door", "desc": "No door broken for the first %d seconds of the siege", "n": 9},
+	{"id": "safe", "desc": "Nobody goes down until you leave", "n": 1},
 ]
-## Premi della serie: [uccisioni, titolo, cosa succede]
-const STREAK := [[10, "EFFICIENTE", "+10 salute a tutti"], [25, "SINERGIA!", "Abilità pronta e 5 s di adrenalina"],
-	[50, "STRAORDINARIO!", "Rifornimento in arrivo"], [90, "DIPENDENTE DEL MESE", "Onda d'urto per tutta la squadra"]]
-
+## Streak rewards: [kills, title, what happens]
+const STREAK := [[10, "EFFICIENT", "+10 health to everyone"], [25, "SYNERGY!", "Ability ready and 5 s of adrenaline"],
+	[50, "ABOVE AND BEYOND!", "Supplies incoming"], [90, "EMPLOYEE OF THE MONTH", "Shockwave for the whole team"]]
 
 
 static func memo(s: int, lvl: int) -> Dictionary:
-	if lvl < 2 or lvl % DB.BOSS_EVERY == 0:            # il primo piano insegna, quello dell'Amministratore basta a sé
+	if lvl < 2 or lvl % DB.BOSS_EVERY == 0:            # the first floor teaches, the CEO's floors are enough by themselves
 		return MEMOS[0]
 	var pool := MEMOS.filter(func(m: Dictionary) -> bool: return lvl >= m.get("lvl", 99))
-	return pool[absi(hash([s, lvl, "circolare"])) % pool.size()]
+	return pool[absi(hash([s, lvl, "memo"])) % pool.size()]
 
 
-## Chi è in servizio stanotte: gli impiegati, sempre chi debutta a questo piano e solo una parte degli altri già incontrati.
-## Più si sale, più sono: 1, 2, 2, 3, 3, 4, 4, 5, 5, 6. Lo strisciante non conta: è un collega qualsiasi che non si regge in piedi.
+## Who is on duty tonight: the clerks, always whoever debuts on this floor, and only some of the others already met.
+## The higher the floor, the more they are: 1, 2, 2, 3, 3, 4, 4, 5, 5, 6. The crawler does not count: it is any colleague who cannot stand up.
 static func roster(s: int, lvl: int) -> Array[int]:
 	var out: Array[int] = [0]
 	var old: Array[int] = []
@@ -39,7 +45,7 @@ static func roster(s: int, lvl: int) -> Array[int]:
 		var d: Dictionary = DB.ZOMBIES[i]
 		if i == DB.BOSS or lvl < d.lvl:
 			continue
-		if d.lvl == lvl or d.id == "crawler" or d.id == "janitor" and memo(s, lvl).id == "promo":      # la circolare promette colossi
+		if d.lvl == lvl or d.id == "crawler" or d.id == "janitor" and memo(s, lvl).id == "promo":      # the memo promises giants
 			out.append(i)
 		else:
 			old.append(i)
@@ -50,9 +56,13 @@ static func roster(s: int, lvl: int) -> Array[int]:
 
 
 static func goal(s: int, lvl: int) -> Dictionary:
-	return GOALS[absi(hash([s, lvl, "obiettivo"])) % GOALS.size()]
+	return GOALS[absi(hash([s, lvl, "goal"])) % GOALS.size()]
 
 
-## Secondi concessi fino alla prossima uccisione: più la serie è lunga, più bisogna correre.
+static func goal_text(g: Dictionary) -> String:
+	return g.desc % g.n if "%d" in g.desc else g.desc
+
+
+## Seconds allowed until the next kill: the longer the streak, the faster you have to be.
 static func window(n: int) -> float:
 	return maxf(0.9, 2.8 - n * 0.035)

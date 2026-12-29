@@ -1,7 +1,7 @@
 class_name Balance
 ## Every formula and every pacing number of a run, in one place: phases, horde, exit, points, career and benefits.
 ## Cards live in perks.gd, weapons, traps, furniture and zombies in db.gd.
-## The numbers in TUNE can be tried without editing this file: `-- solo tune=base:7,alive:2.5` (see README).
+## The numbers in HORDE can be tried without editing this file: `-- solo tune=base:7,alive:2.5` (see README).
 
 # ---------- floor phases ----------
 const BARRICADE := 45.0          # seconds before the siege; ends early if everyone is ready
@@ -19,9 +19,16 @@ const LEAVE_SECS := 3.0          # how long the whole team must stand in the squ
 const SQUARE := Vector2(1.7, 1.7)      # the lit square in front of the exit: width, depth in metres
 const PICK_SECS := 30.0          # in a team, a card is drawn at random for whoever has not chosen by then; alone there is no limit
 
+const ENDING_SECS := 12.0        # how long the final screen stays before a new run
+
 # ---------- horde ----------
 ## Arrivals every 10 s = (base + per_floor * floor + s * per_sec) * team;  alive together = min(alive * arrivals, MAX_ALIVE).
-static var TUNE := {"base": 9.0, "per_floor": 1.0, "per_sec": 1.0 / 15.0, "team": 0.9, "alive": 3.0, "outside": 6.0, "hp": 0.12}
+const HORDE := {"base": 9.0, "per_floor": 1.0, "per_sec": 1.0 / 15.0, "team": 0.9, "alive": 3.0, "outside": 6.0, "hp": 0.12}
+static var TUNE: Dictionary:      # HORDE, plus what tune= changed (kept in the engine: see Save._state)
+	get:
+		if not Engine.has_meta("tune"):
+			Engine.set_meta("tune", HORDE.duplicate())
+		return Engine.get_meta("tune")
 const MAX_ALIVE := 220
 const BOSS_TEAM := 0.6           # extra CEO health for each player after the first
 
@@ -141,3 +148,13 @@ static func tune(text: String) -> void:
 			TUNE[k] = float(pair.get_slice(":", 1))
 		else:
 			push_error("unknown tuning value: " + pair)
+
+
+## 12345.5 -> "12,345.5"
+static func num(n: float) -> String:
+	var t := str(int(n))
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.right(3) + out
+		t = t.left(-3)
+	return t + out + (".5" if n - floorf(n) > 0.4 else "")

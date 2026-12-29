@@ -7,6 +7,7 @@ var left := RichTextLabel.new()
 var right := RichTextLabel.new()
 var hint := Label.new()
 var big := Label.new()
+var note := Label.new()             # longer words under the big title
 var hurt := ColorRect.new()
 var fps := Label.new()
 var _hp := 100.0
@@ -57,6 +58,11 @@ func _ready() -> void:
 	_label(sub, 20, Control.PRESET_TOP_WIDE, 58)
 	_label(hint, 20, Control.PRESET_BOTTOM_WIDE, -60)
 	_label(big, 58, Control.PRESET_HCENTER_WIDE, -140)
+	_label(note, 24, Control.PRESET_HCENTER_WIDE, 30)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.offset_left += 330
+	note.offset_right -= 330
+	note.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
 	_label(fps, 14, Control.PRESET_TOP_RIGHT, 8)
 	fps.offset_left -= 330
 	_label(toast, 26, Control.PRESET_BOTTOM_WIDE, -110)
@@ -84,6 +90,7 @@ func _process(dt: float) -> void:
 	var t := world.phase_t
 	fps.text = "%d fps  %d zombies  sim %.1f ms" % [Engine.get_frames_per_second(), world.alive_z, world.sim_ms]
 	big.text = ""
+	note.text = ""
 	sub.modulate = Color.WHITE
 	match world.phase:
 		World.P.PREP:
@@ -93,7 +100,8 @@ func _process(dt: float) -> void:
 			_siege(t)
 		World.P.CLEAR:
 			top.text = "FLOOR %d CLEARED" % world.level
-			sub.text = "%d killed  -  best streak %d" % [world.kills, world.combo_best]
+			sub.text = _payslip()
+			note.text = _chief().strip_edges()
 			if m.offer.is_empty() and m.revealed < 0 and not m.swap:
 				big.text = "Waiting for your colleagues..." if world.players.size() > 1 else ""
 			elif not m.offer.is_empty():
@@ -101,14 +109,20 @@ func _process(dt: float) -> void:
 			elif m.swap:
 				sub.text += "\nYou can carry only one ability"
 		World.P.WIN:
+			top.text = "FLOOR %d CLEARED" % world.level
 			big.text = "ROOF REACHED"
+			sub.text = _payslip()
+			note.text = "The helicopter takes you away. The next evening there is another branch to clean up: the coffee was shipped to all of them." + _chief()
 		World.P.OVER:
-			big.text = "TERMINATED\nFloor %d  -  %d:%02d  -  %d killed" % [world.level, int(t) / 60, int(t) % 60, world.kills]
+			big.text = "TERMINATED"
+			top.text = "FLOOR %d  -  %d:%02d of siege  -  %d killed" % [world.level, int(t) / 60, int(t) % 60, world.kills]
+			sub.text = "%s points of this floor are lost, the ones from cleared floors are safe" % Balance.num(world.points)
+			note.text = "Head office states that it has never heard of you. The next night, it sends you back in."
 	_task(dt)
 	var s := ""
 	for p: Player in world.players.values():
 		var c := "ff5544" if p.hp < 35 else "aaffaa"
-		var n := clampi(int(p.hp / 5.0), 0, 20)
+		var n := clampi(ceili(20.0 * p.hp / (100.0 + p.stat("hp"))), 0, 20)
 		s += "[color=#%s]%s%s[/color] [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % [Player.RINGS[p.slot].to_html(false), DB.HEROES[p.hero].name, " (you)" if p.local else "", c, "|".repeat(n), "|".repeat(20 - n),
 			("DOWN %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp)) + ("  [color=#ff5544]GRABBED[/color]" if p.held != 0 else "") + ("  [color=#ff5544]FIRED %d s[/color]" % ceili(p.sacked) if p.sacked > 0.0 else "")]
 	left.text = s
@@ -133,7 +147,7 @@ func _siege(t: float) -> void:
 	var g := Balance.STAGES[world.stage]
 	var left_s := Balance.left_in(t)
 	var ceo := world.boss > 0.0
-	top.text = "%s%s   killed %d" % [g.name, "" if left_s == INF else "  %d:%02d" % [ceili(left_s) / 60, ceili(left_s) % 60], world.kills]
+	top.text = "%s%s   %s points" % [g.name, "" if left_s == INF else "  %d:%02d" % [ceili(left_s) / 60, ceili(left_s) % 60], Balance.num(world.points)]
 	if world.trial != "":
 		top.text = "HIT TEST   killed %d" % world.kills
 		sub.text = "E to swap weapon, Esc to leave"
@@ -155,6 +169,21 @@ func _siege(t: float) -> void:
 		big.text = g.name
 
 
+## The last promotion of all.
+func _chief() -> String:
+	return "\n\nYou are now Chief Dead Officer. Nobody has ever met the previous one. On the desk there is a cup of coffee, still warm." if world.promoted == Balance.RANKS.size() - 1 else ""
+
+
+func _payslip() -> String:
+	var goal_part := " +20%" if world.goal_done() else ""
+	var s := "%d killed  -  best streak %d  -  %s points%s" % [world.kills, world.combo_best, Balance.num(world.points), goal_part]
+	var n := world.players.size()
+	s += "\nYour share: %s points" % Balance.num(world.share) + (" (split between %d)" % n if n > 1 else "")
+	if world.promoted > 0:
+		s += "\nPROMOTED: %s. Choose a benefit from your profile in the main menu" % Balance.RANKS[world.promoted][1]
+	return s
+
+
 func _ready_text(m: Player) -> String:
 	var n := world.ready_set.size()
 	if world.players.size() == 1:
@@ -170,10 +199,11 @@ func _task(dt: float) -> void:
 	var memo := "" if world.memo.id == "" else "MEMO: %s\n%s\n\n" % [world.memo.name.to_upper(), world.memo.desc]
 	if world.phase == World.P.PREP:
 		memo += _staff()
-	task.text = "%sOBJECTIVE (+20%% points)\n%s%s" % [memo, g.desc % g.n, "   DONE" if world.goal_done() else ("   failed" if n < 0 else "   %d/%d" % [n, g.n])]
+	task.text = "%sOBJECTIVE (+20%% points)\n%s%s" % [memo, Shift.goal_text(g), "   DONE" if world.goal_done() else ("   failed" if n < 0 else ("" if g.n == 1 else "   %d/%d" % [n, g.n]))]
 	task.modulate = Color(0.6, 1.0, 0.65) if world.goal_done() else (Color(0.6, 0.6, 0.6) if n < 0 else Color(1.0, 0.92, 0.7))
-	if world.phase == World.P.PREP and world.memo.id != "" and world.phase_t < 4.5 and world.phase_t > 0.3:
+	if world.phase == World.P.PREP and world.memo.id != "" and world.phase_t < 7.0 and world.phase_t > 0.3:
 		big.text = "INTERNAL MEMO\n%s" % world.memo.name.to_upper()
+		note.text = "\n\u201c%s\u201d" % world.memo.text
 	if world.combo > _combo:
 		_pop = 1.0
 	_combo = world.combo
@@ -186,7 +216,7 @@ func _task(dt: float) -> void:
 	combo.modulate.a = clampf(world.combo_t / 1.2, 0.15, 1.0)
 
 
-## Chi è in servizio stanotte, col nuovo arrivato in evidenza.
+## Who is on duty tonight. Newcomers are introduced with their line and, if there is one, a practical tip.
 func _staff() -> String:
 	var known: Array[String] = []
 	var fresh := ""
@@ -194,13 +224,19 @@ func _staff() -> String:
 		var z: Dictionary = DB.ZOMBIES[i]
 		if z.id == "crawler":
 			continue
-		if i > 0 and z.lvl == world.level:
-			fresh = "NEW: %s, %s\n" % [z.name, z.tip]
+		if z.lvl == world.level:
+			fresh += _intro(z)
 		else:
 			known.append(z.name)
-	if world.level % DB.BOSS_EVERY == 0:
-		fresh += "Tonight the %s drops by\n" % DB.ZOMBIES[DB.BOSS].name
-	return "ON DUTY: %s\n%s\n" % [", ".join(known), fresh]
+	if world.level == DB.LAST_FLOOR:
+		fresh += "THE CEO\n\u201cHe fell on floor 5. He's back: he'd had a double dose of coffee.\u201d\n%s\n\n" % DB.ZOMBIES[DB.BOSS].tip
+	elif world.level % DB.BOSS_EVERY == 0:
+		fresh += _intro(DB.ZOMBIES[DB.BOSS])
+	return fresh + ("ALSO ON DUTY: %s\n\n" % ", ".join(known) if not known.is_empty() else "")
+
+
+func _intro(z: Dictionary) -> String:
+	return "NEW COLLEAGUE: %s\n\u201c%s\u201d\n%s\n" % [z.name.to_upper(), z.line, z.tip + "\n" if z.tip != "" else ""]
 
 
 ## Riquadro dei comandi, si apre e chiude con H.

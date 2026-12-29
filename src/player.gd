@@ -29,6 +29,7 @@ var revive := 0.0
 var weapon := 0
 var ammo := {}            # indice arma -> [caricatore, riserva]
 var special := -1         # arma raccolta (una sola); -1 = solo il revolver
+var benefits: Array = []  # levels taken in each branch (Balance.BENEFITS)
 var perks := {}           # indice carta -> copie
 var active := -1          # abilità attiva (indice carta)
 var active_cd := 0.0
@@ -176,9 +177,9 @@ func refill() -> void:
 		stock.append(t.start)
 
 
-## Somma dei bonus delle carte per una statistica.
+## One rule for all bonuses: cards, character and benefits of the same kind add up, then apply to the base value.
 func stat(k: String) -> float:
-	var s := 0.0
+	var s: float = DB.HEROES[hero].mod.get(k, 0.0) + Balance.benefit(benefits, k)
 	for i in perks:
 		s += Perks.LIST[i].get("mod", {}).get(k, 0.0) * perks[i]
 	return s

@@ -50,19 +50,36 @@ func _initialize() -> void:
 	await process_frame
 	ok(w.combo == 25 and is_equal_approx(w._vit[1].hp, 60.0), "serie da 10: salute a tutti")
 	ok(p.active_cd <= 0.0 and p.adren > 4.0, "serie da 25: abilità e adrenalina")
-	ok(w.goal_done(), "obiettivo della serie raggiunto")
+	ok(not w.goal_done() and w.goal_n == 25, "25 of 30 for the streak objective")
 	for i in 25: w.cl_died(60000, Vector2.RIGHT)
 	await process_frame
+	ok(w.goal_done(), "30 in a row: objective reached")
 	ok(w.items.size() == before + 1, "serie da 50: arriva un rifornimento")
 	for i in 40: w.cl_died(60000, Vector2.RIGHT)
 	await create_timer(0.1).timeout
 	w.combo_t = 0.05
 	await create_timer(0.2).timeout
 	ok(w.combo == 0 and w.combo_best == 90, "la serie finisce, la migliore resta")
-	w.goal = Shift.GOALS[4]; w.goal_n = 5
-	w._goal(0, true)
+	ok(Shift.GOALS.map(func(g: Dictionary) -> int: return g.n) == [30, 12, 5, 9, 1], "objectives: 30 streak, 12 traps, 5 crushed, 9 s doors, nobody down")
+	w.goal = Shift.GOALS[4]; w.goal_n = 0
+	w.god = false; w.coffee = true
+	w._hurt(1, 999.0)
 	w._goal(1)
-	ok(w.goal_n == -1, "obiettivo fallito resta fallito")
+	ok(w.goal_n == -1, "someone goes down: failed, and it stays failed")
+	w._vit[1] = {"hp": 60.0, "down": false, "bleed": 0.0, "revive": 0.0}; w._push_vitals()
+	w.goal_n = 0; w.phase_t = Balance.starts_at(1) + 1.0; w.points = 10.0
+	w.god = true; w._spawn = -9999.0; w.horde.list.clear()
+	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8)
+	await create_timer(3.4).timeout
+	ok(w.phase == World.P.CLEAR and w.goal_done() and w.share == 12, "nobody down until they left: done, with 20% more points")
+	w.cl_room(1, 1, []); w.cl_phase(World.P.SIEGE, 0.0, false); w.horde.setup(w.room, 1); w._spawn = -9999.0
+	w.goal = Shift.GOALS[3]; w.goal_n = 0; w.phase_t = 9.2
+	for e in w.room.entries: e.open = false
+	w._goal_clock(); w._goal_clock()
+	for k in 9: w._goal_clock()
+	ok(w.goal_done(), "doors: nine seconds without a broken one")
+	w.goal_n = 0; w.room.entries[1].open = true; w._goal_clock()
+	ok(w.goal_n == -1, "doors: one broken before, failed")
 	p.perks = {card("thorns"): 1, card("tough"): 1}
 	var z := w.horde.spawn(0, 0)
 	z.entry = -1; z.pos = p.pos + Vector2(0.5, 0)

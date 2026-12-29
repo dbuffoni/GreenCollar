@@ -13,6 +13,14 @@ var phase := P.PREP
 var phase_t := 0.0
 var exit_open := false
 var kills := 0
+var points := 0.0              # at stake on this floor, for the whole team (the server counts)
+var share := 0                 # what this player took home when the floor was cleared
+var promoted := 0              # new rank reached with that share, 0 = none
+var benefits: Array = []       # chosen in this computer's profile (Balance.BENEFITS)
+var total := 0                 # career points of this computer's profile
+var _paid := false
+var _points_sent := 0.0
+var _points_t := 0.0
 var alive_z := 0
 var players := {}
 var hero := 0                               # personaggio scelto su questo computer (DB.HEROES)
@@ -124,6 +132,7 @@ func _ready() -> void:
 		horde.rng.randomize()
 		horde.died.connect(func(id: int, d: Vector2) -> void:
 			rpc("cl_died", id, d)
+			points += Balance.points(phase_t if phase == P.SIEGE else 0.0)
 			if _by != "" and goal.id == _by:
 				_goal(1))
 		horde.hurt.connect(func(id: int, clip: String, part: int, how: String, secs: float, d: Vector2) -> void:
@@ -137,10 +146,10 @@ func _ready() -> void:
 		horde.kicked.connect(_kicked)
 		multiplayer.peer_connected.connect(_joined)
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
-		cl_spawn(1, hero)
+		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [])
 		new_room(first)
 	else:
-		rpc_id(1, "sv_ready", hero)
+		rpc_id(1, "sv_ready", hero, total, benefits)
 
 
 func me() -> Player:
@@ -153,16 +162,15 @@ func _joined(_id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func sv_ready(who: int) -> void:
+func sv_ready(who: int, their_points: int, taken: Array) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	for q in players:
-		rpc_id(id, "cl_spawn", q, players[q].hero)
+		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	for z in horde.list:                               # chi arriva dopo vede i mutilati come sono
 		if z.cut:
 			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
-	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1))
-	_vit[id] = {"hp": 100.0, "down": false, "bleed": 0.0, "revive": 0.0}
+	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [])      # more than the rank allows: none
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	for i in room.entries.size():
@@ -176,16 +184,19 @@ func sv_ready(who: int) -> void:
 	for q in ready_set:
 		rpc_id(id, "cl_ready", q, true)
 	rpc_id(id, "cl_goal", goal_n)
+	rpc_id(id, "cl_points", points)
+	_push_vitals()
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_spawn(id: int, who: int) -> void:
+func cl_spawn(id: int, who: int, taken: Array) -> void:
 	if players.has(id):
 		return
 	var p := Player.new()
 	p.world = self
 	p.peer = id
 	p.hero = who
+	p.benefits = taken
 	p.name = str(id)
 	p.local = id == multiplayer.get_unique_id()
 	if p.local and bot_mode:
@@ -195,7 +206,7 @@ func cl_spawn(id: int, who: int) -> void:
 	if room:
 		p.teleport(_start_pos(id))
 	if server and not _vit.has(id):
-		_vit[id] = {"hp": 100.0, "down": false, "bleed": 0.0, "revive": 0.0}
+		_vit[id] = {"hp": _max_hp(id), "down": false, "bleed": 0.0, "revive": 0.0}
 
 
 @rpc("authority", "call_local", "reliable")
@@ -221,7 +232,7 @@ func new_room(lvl: int) -> void:
 		if lvl == 1:
 			rpc("cl_perks", q, {}, -1)
 			decks[q] = Perks.deck()
-		v.hp = 100.0 if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
+		v.hp = _max_hp(q) if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
 	coffee = true
@@ -280,6 +291,11 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	boss = -1.0
 	_busy.clear()
 	kills = 0
+	points = 0.0
+	_points_sent = 0.0
+	share = 0
+	promoted = 0
+	_paid = false
 	memo = Shift.memo(s, lvl) if bench == 0 else Shift.MEMOS[0]
 	roster = Shift.roster(s, lvl)
 	hview.staff = roster
@@ -310,6 +326,8 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_phase(p: int, t: float, ex: bool) -> void:
+	if room == null:            # just joined: broadcasts arrive before this computer gets its floor (cl_room)
+		return
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
 		print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
 	if p != phase and p >= P.CLEAR and trial == "":
@@ -366,20 +384,41 @@ func in_square(p: Vector2) -> bool:
 	return d.dot(room.exit.dir) < Balance.SQUARE.y and absf(d.cross(room.exit.dir)) < Balance.SQUARE.x * 0.5
 
 
+@rpc("authority", "call_local", "unreliable_ordered")
+func cl_points(n: float) -> void:
+	points = n
+
+
+## The team made it out: each computer saves only its own player's share, once.
+@rpc("authority", "call_local", "reliable")
+func cl_paid(n: float, each: int) -> void:
+	if _paid or room == null:
+		return
+	_paid = true
+	points = n
+	share = each
+	var was := Balance.rank(Save.points())
+	Save.add_points(each)
+	if Balance.rank(Save.points()) > was:
+		promoted = Balance.rank(Save.points())
+
+
 func _record(p: int) -> void:
-	Save.add("zombie", kills)
-	Save.best("migliore", level)
+	Save.add("zombies", kills)
+	Save.best("best_floor", level)
 	if p != P.OVER:
-		Save.add("piani", 1)
+		Save.add("floors", 1)
 	if p != P.CLEAR:
-		Save.add("partite", 1)
+		Save.add("runs", 1)
 	if p == P.WIN:
-		Save.add("vittorie", 1)
+		Save.add("escapes", 1)
 	Save.write()
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_open(i: int) -> void:
+	if room == null:
+		return
 	room.entries[i].open = true
 	view.open_entry(i, fx)
 	Sfx.at2("door_break", room.entries[i].pos)
@@ -418,7 +457,7 @@ func _server_phase(dt: float) -> void:
 				if players.size() == 1 or _exit_t < Balance.PICK_SECS:
 					return
 				_choose_for_the_late()
-			if _exit_t > (2.5 if phase == P.CLEAR else 7.0):
+			if _exit_t > (2.5 if phase == P.CLEAR else Balance.ENDING_SECS):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
 
@@ -441,6 +480,9 @@ func _server_exit(dt: float) -> void:
 	_exit_t += dt
 	if _exit_t >= Balance.LEAVE_SECS:
 		_exit_t = 0.0
+		if goal.id == "safe":                                 # nobody went down: it is true only now that they leave
+			_goal(1)
+		rpc("cl_paid", points, Balance.share(points, goal_done(), players.size()))
 		if level >= DB.LAST_FLOOR:
 			rpc("cl_phase", P.WIN, phase_t, true)
 		else:
@@ -541,7 +583,7 @@ func _second_coffee(q: int, dt: float) -> void:
 		for z in horde.in_radius(at, 3.4):
 			horde.damage(z, 15.0, (z.pos - at).normalized(), 9.0, 1.5)
 		rpc("cl_ability", q, "shock")
-		rpc("cl_say", q, "SECONDO CAFFÈ: non ce n'è un altro su questo piano")
+		rpc("cl_say", q, "SECOND COFFEE: there is no other on this floor")
 		_push_vitals()
 
 
@@ -576,12 +618,16 @@ func _explode(p: Vector2, r: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_boom(p: Vector2) -> void:
+	if room == null:
+		return
 	fx.boom(Vector3(p.x, 0.4, p.y))
 	Sfx.at2("explosion", p)
 
 
 @rpc("authority", "call_local", "unreliable")
 func cl_scream(p: Vector2) -> void:
+	if room == null:
+		return
 	fx.flash(Vector3(p.x, 1.8, p.y), Color(0.8, 0.4, 1.0), 7.0, 0.7)
 	Sfx.at2("boss" if hview.items.values().any(func(v: HordeView.V) -> bool: return DB.ZOMBIES[v.type].id == "ceo" and v.pos.distance_to(p) < 1.5) else "scream", p)
 
@@ -611,11 +657,11 @@ func _goal(add: int, failed := false) -> void:
 		rpc("cl_goal", -1 if failed else mini(goal_n + add, goal.n))
 
 
-## Obiettivi a tempo: contano i secondi d'assedio.
+## The door objective counts the seconds of siege.
 func _goal_clock() -> void:
 	if goal.id == "door" and room.entries.any(func(e: Dictionary) -> bool: return e.open):
 		_goal(0, true)
-	elif goal.id in ["door", "safe"] and int(phase_t) > goal_n:
+	elif goal.id == "door" and int(phase_t) > goal_n:
 		_goal(1)
 
 
@@ -624,7 +670,7 @@ func cl_goal(n: int) -> void:
 	var was := goal_done()
 	goal_n = n
 	if goal_done() and not was and me():
-		me().say("OBIETTIVO RAGGIUNTO: una carta in più a fine piano")
+		me().say("OBJECTIVE REACHED: +20% points for this floor")
 		Sfx.ui("elevator")
 
 
@@ -833,17 +879,21 @@ func sv_ability(dir: Vector2) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_refund() -> void:
 	me().active_cd = 0.5
-	me().say("Non c'è spazio qui davanti")
+	me().say("No room in front of you")
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_furn_new(f: Dictionary) -> void:
+	if room == null:
+		return
 	room.add_furn(f)
 	view.add_furn(f)
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_turret(id: int, p: Vector2, q: int, time: float) -> void:
+	if room == null:
+		return
 	turrets[id] = {"pos": p, "t": time, "cd": 0.5, "owner": q}
 	view.add_turret(id, p)
 	Sfx.at2("place", p)
@@ -851,6 +901,8 @@ func cl_turret(id: int, p: Vector2, q: int, time: float) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_turret_shot(id: int, dir: Vector2, dist: float) -> void:
+	if room == null:
+		return
 	if turrets.has(id):
 		var p: Vector2 = turrets[id].pos
 		view.aim_turret(id, dir)
@@ -864,12 +916,16 @@ func cl_turret_shot(id: int, dir: Vector2, dist: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_turret_gone(id: int) -> void:
+	if room == null:
+		return
 	turrets.erase(id)
 	view.remove_turret(id)
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_ability(q: int, id: String) -> void:
+	if room == null:
+		return
 	if not players.has(q):
 		return
 	var at: Vector3 = players[q].position + Vector3(0, 0.8, 0)
@@ -1044,6 +1100,8 @@ func _shake_props(p: Vector2, r: float, dmg: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_hot(id: int, lit: bool) -> void:
+	if room == null:
+		return
 	_hot[id] = lit
 	if room.furn.has(id) and lit:
 		Sfx.at2("shock", room.area_of(room.furn[id]).get_center())
@@ -1051,6 +1109,8 @@ func cl_hot(id: int, lit: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_bang(p: Vector2, size: float, type: String) -> void:
+	if room == null:
+		return
 	fx.boom(Vector3(p.x, 0.5, p.y), size)
 	for i in int(3 + size * 4):
 		var o := Vector2.from_angle(randf() * TAU) * randf() * size
@@ -1098,6 +1158,8 @@ func _hurt_furn(id: int, dmg: float) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_furn_hit(id: int, left: float) -> void:
+	if room == null:
+		return
 	if not room.furn.has(id):
 		return
 	var f: Dictionary = room.furn[id]
@@ -1116,6 +1178,8 @@ func cl_furn_hit(id: int, left: float) -> void:
 ## Il mobile cede sotto i colpi: va in pezzi.
 @rpc("authority", "call_local", "reliable")
 func cl_furn_broken(id: int) -> void:
+	if room == null:
+		return
 	if room.furn.has(id):
 		var f: Dictionary = room.furn[id]
 		fx.wreck(f, room.area_of(f))
@@ -1125,6 +1189,8 @@ func cl_furn_broken(id: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_furn_gone(id: int) -> void:
+	if room == null:
+		return
 	room.remove_furn(id)
 	view.remove_furn(id)
 
@@ -1141,6 +1207,8 @@ func cl_hurt(id: int, clip: int, part: int, how: int, secs: float, dir: Vector2)
 
 @rpc("authority", "call_local", "reliable")
 func cl_died(id: int, dir: Vector2) -> void:
+	if room == null:
+		return
 	kills += 1
 	_streak()
 	var dead: HordeView.V = hview.items.get(id)
@@ -1302,6 +1370,8 @@ func _shove(_id: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: PackedInt32Array, d: Vector2) -> void:
+	if room == null:
+		return
 	if not room.furn.has(id):
 		return
 	_furn_sound(room.furn[id], top, dur)
@@ -1405,6 +1475,8 @@ func _homer(q: int, w: Dictionary) -> bool:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_homer(q: int, at: Vector2) -> void:
+	if room == null:
+		return
 	fx.flash(Vector3(at.x, 1.2, at.y), Color(1.0, 0.85, 0.5), 9.0, 0.25)
 	Sfx.at2("explosion", at, -12.0, 1.7)
 	if players.has(q) and players[q].local:
@@ -1414,6 +1486,8 @@ func cl_homer(q: int, at: Vector2) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: PackedFloat32Array, hits: PackedByteArray, pts: PackedVector2Array) -> void:
+	if room == null:
+		return
 	var p: Player = players.get(q)
 	if p == null:
 		return
@@ -1497,6 +1571,8 @@ func _loot(p: Vector2) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_item(id: int, k: String, type: int, p: Vector2, ammo: Array) -> void:
+	if room == null:
+		return
 	items[id] = {"kind": k, "type": type, "pos": p, "ammo": ammo}
 	view.add_item(id, k, type, p)
 
@@ -1516,6 +1592,8 @@ func sv_take(id: int, drop: int, drop_ammo: Array) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_item_gone(id: int) -> void:
+	if room == null:
+		return
 	items.erase(id)
 	view.remove_item(id)
 
@@ -1575,6 +1653,8 @@ func sv_trap(type: int, c: Vector2i, rot: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_trap(id: int, type: int, c: Vector2i, rot: int) -> void:
+	if room == null:
+		return
 	traps[id] = {"type": type, "c": c, "rot": rot, "charges": DB.TRAPS[type].charges, "cd": 0.8, "hp": DB.TRAPS[type].get("hp", 0.0), "fire": 0.0}
 	view.add_trap(id, type, c, rot)
 	Sfx.at2({"water": "splash", "oil": "splash", "tacks": "tacks"}.get(DB.TRAPS[type].id, "place"), (Vector2(c) + Vector2(trap_size(type, rot)) * 0.5) * Room.CELL)
@@ -1689,6 +1769,8 @@ func _burn_oil(t: Dictionary) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_oil(id: int) -> void:
+	if room == null:
+		return
 	view.burn_trap(id)
 	if traps.has(id):
 		var p := _trap_area(traps[id]).get_center()
@@ -1697,6 +1779,8 @@ func cl_oil(id: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
+	if room == null:
+		return
 	if not traps.has(id):
 		return
 	var t: Dictionary = traps[id]
@@ -1800,6 +1884,11 @@ func _physics_process(dt: float) -> void:
 		_snap = 1.0 / 15.0
 		for b in horde.snapshots():
 			rpc("cl_horde", b)
+	_points_t -= dt
+	if _points_t <= 0.0 and points != _points_sent:
+		_points_t = 0.25
+		_points_sent = points
+		rpc("cl_points", points)
 	sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
 

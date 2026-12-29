@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await wait(0.8)
 	w = m.world; w.god = true; p = w.me()
 	w.new_room(3)
+	w.points = 143.5
 	await wait(1.2)
 	if wants("barricade"): await shot("barricade")
 	for i in w.room.entries.size(): w.rpc("cl_open", i)
@@ -70,4 +71,9 @@ func _initialize() -> void:
 
 ## Screens reached from the menu.
 func _more() -> void:
-	pass
+	if wants("story"):
+		m._tell(Callable(), true); await wait(0.2); await shot("story"); m._told()
+	if wants("profile"):
+		m._open_profile(); await wait(0.2); await shot("profile_new"); m._close_profile()
+		Save.add_points(13250); Save.set_benefits([1, 0, 1, 0]); m._home()
+		m._open_profile(); await wait(0.2); await shot("profile"); m._close_profile()

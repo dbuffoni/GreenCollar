@@ -44,6 +44,11 @@ var coffee := true              # da soli: ci si rialza una volta per piano
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var _busy := {}                # mobile -> istante in cui torna libero
 var _spawn := 0.0
+var _wave := 0.4                # ritmo degli arrivi: sotto 1 calma, sopra ondata
+var _wave_t := 0.0
+var _pack := 1.0                # quanti ne arrivano insieme
+var _left := 0
+var _gate := 0
 var _snap := 0.0
 var _exit_t := 0.0
 var _trap_id := 0
@@ -200,6 +205,7 @@ func new_room(lvl: int) -> void:
 	coffee = true
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
+	horde.sd = seed_value
 	horde.memo = memo
 	horde.roster = roster
 	for i in room.items:
@@ -235,6 +241,9 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	memo = Shift.memo(s, lvl) if bench == 0 else Shift.MEMOS[0]
 	roster = Shift.roster(s, lvl)
 	hview.staff = roster
+	hview.level = lvl
+	hview.sd = seed_value
+	hview.hurry = memo.get("speed", 1.0)
 	goal = Shift.goal(s, lvl)
 	goal_n = 0
 	combo = 0
@@ -353,12 +362,22 @@ func _spawner(dt: float) -> void:
 				break
 		return
 	var pf := 0.72 + 0.62 * (players.size() - 1)          # da soli l'orda è più rada
+	_wave_t -= dt
+	if _wave_t <= 0.0:                                    # calma e ondate a caso: in media il ritmo resta quello
+		_wave_t = horde.rng.randf_range(4.0, 11.0)
+		_wave = horde.rng.randf_range(1.35, 1.9) if _wave < 1.0 else horde.rng.randf_range(0.2, 0.55)
 	var cap := minf(20.0 + phase_t * 0.5 + level * 6, 130.0) * pf
-	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf * memo.get("spawn", 1.0)
-	while _spawn >= 1.0:
+	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf * memo.get("spawn", 1.0) * _wave
+	while _spawn >= _pack:                                # a gruppetti, dallo stesso ingresso
 		_spawn -= 1.0
+		_left -= 1
+		_pack = 1.0
+		if _left <= 0:
+			_left = horde.rng.randi_range(1, 5)
+			_pack = float(_left)
+			_gate = horde.rng.randi() % room.entries.size()
 		if horde.list.size() < cap:
-			horde.spawn(BRUTE if memo.id == "promo" and horde.rng.randf() < 0.07 else horde.pick_type(level, phase_t), horde.rng.randi() % room.entries.size())
+			horde.spawn(BRUTE if memo.id == "promo" and horde.rng.randf() < 0.07 else horde.pick_type(level, phase_t), _gate)
 
 
 # ---------- danni ----------
@@ -1408,6 +1427,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if phase <= P.SIEGE:
 		phase_t += dt
+	hview.now = phase_t
+	if server:
+		horde.now = phase_t
 	combo_t -= dt
 	if combo_t <= 0.0:
 		combo = 0

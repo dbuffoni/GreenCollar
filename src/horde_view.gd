@@ -5,8 +5,6 @@ extends Node3D
 const CAP := 200              # per corpo
 const AREA := AABB(Vector3(-10, -2, -10), Vector3(60, 8, 60))
 const SHIRTS: Array[Color] = [Color(1, 1, 1), Color(0.78, 0.86, 1.1), Color(1.12, 0.86, 0.76), Color(0.82, 1.04, 0.80), Color(0.72, 0.70, 0.74), Color(1.12, 1.06, 0.88)]      # gli impiegati sono tanti: abiti diversi
-const WALKS := ["walk", "walk_limp", "walk_arms", "walk_lurch"]
-const RUNS := ["sprint", "run_hunched"]
 const BITES := ["attack", "attack_swipe", "attack_bite"]
 const BANGS := ["attack", "bang_fists", "bang_claw", "bang_shoulder"]
 const SMASH := ["attack", "bang_fists", "bang_claw", "bang_shoulder", "slam_high", "ram", "shove", "slam_low", "reach_over", "kick"]
@@ -49,7 +47,12 @@ class V:
 	var rate := 1.0          # ritmo personale delle animazioni
 	var size := 1.0
 	var ph := 0.0
-	var move := "walk"       # le sue varianti
+	var move := "walk"       # le sue varianti: al passo e quando scatta
+	var dash := "sprint"
+	var fast := false
+	var turn := -1
+	var usual := 1.0         # passo abituale, m/s
+	var real := 0.0          # velocità vera, smussata
 	var bite := "attack"
 	var bang := "attack"
 	var high := "attack"
@@ -60,6 +63,10 @@ var items := {}
 var tris := []
 var corpses: Array[V] = []
 var bodies := {}       # nome del corpo -> Body
+var level := 1
+var sd := 0                      # seme del piano
+var now := 0.0                   # orologio della fase
+var hurry := 1.0                 # passo moltiplicato dalla circolare
 var staff: Array[int] = [0]      # tipi in servizio: gli striscianti sono scelti fra loro
 var _guns: MultiMeshInstance3D
 var _gun_xf := Transform3D.IDENTITY
@@ -161,7 +168,7 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 			v.tint *= SHIRTS[(id * 5 + id / 6) % SHIRTS.size()]
 			v.size = 0.90 + 0.17 * fmod(id * 0.3247, 1.0)
 		v.armed = z.id == "guard"
-		v.move = "crawl" if z.id == "crawler" else ("walk_own" if v.body.clips.has("walk_own") else _pick(RUNS if z.clip == "sprint" else WALKS, id))
+		_gait(id, v)
 		v.bite = _pick(BITES, id / 3)
 		v.bang = _pick(BANGS, id / 5)
 		v.high = _pick(HIGHS, id / 2)
@@ -186,6 +193,18 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 func _swap(v: V, from: Array, own: String) -> String:
 	var turn := int((time + v.ph) / (2.6 + v.rate))
 	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
+
+
+## Passo e animazioni del momento, gli stessi che il server usa per muoverlo.
+func _gait(id: int, v: V) -> void:
+	var n := Gait.turn(id, sd, now)
+	if n == v.turn:
+		return
+	v.turn = n
+	var c := Gait.clips(v.type, id, level, sd, n, v.body.clips.has("walk_own"), hurry)
+	v.move = c[0]
+	v.dash = c[1]
+	v.usual = Gait.speed(v.type, id, level, sd) * Gait.mood(v.type, id, level, sd, n) * hurry
 
 
 ## Striscia chiunque sia in servizio.
@@ -288,11 +307,15 @@ func _process(dt: float) -> void:
 			Horde.S.FALLEN: _set_clip(v, "fallen"); sp = 1.7 + 0.5 * v.rate
 			_:
 				var real := (v.pos - old).length() / maxf(dt, 0.001)
+				if Engine.get_process_frames() % 16 == id % 16:
+					_gait(id, v)
+				v.real = lerpf(v.real, real, 1.0 - exp(-dt * 6.0))
+				v.fast = v.real > v.usual * (1.15 if v.fast else 1.32) and v.real > 1.6      # soglie diverse: non cambia passo di continuo
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
-					var c := v.move
+					var c := v.dash if v.fast else v.move
 					_set_clip(v, c)
-					var cs: float = v.body.clips[c][3] if v.body.clips[c][3] > 0.0 else d.clip_speed
+					var cs: float = Gait.SPEED.get(c, v.body.clips[c][3])
 					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
 		v.t += dt * sp
 		var lean := 0.0

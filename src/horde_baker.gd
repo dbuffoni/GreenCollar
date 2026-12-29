@@ -19,6 +19,22 @@ const CLIPS := {
 	"shocked": ["electrocuted", 0.0, -1.0, true, 8], "fallen": ["knockdown", 0.15, -1.0, false, 0],
 	"death_back": ["death_back", 0.7, -1.0, false, 0], "death_crumple": ["death_crumple", 0.2, -1.0, false, 0],
 	"death_spin": ["death_spin", 0.6, -1.0, false, 0],
+	# andature comuni in più, dalla più lenta alla più veloce (velocità in Gait.SPEED)
+	"walk_drag": ["walk_drag", 0.0, -1.0, true, 0],
+	"walk_bent": ["walk_bent", 0.0, -1.0, true, 0],
+	"walk_stiff": ["walk_stiff", 0.0, -1.0, true, 0],
+	"walk_slump": ["walk_slump", 0.0, -1.0, true, 0],
+	"walk_twitch": ["walk_twitch", 0.0, -1.0, true, 0],
+	"walk_stumble": ["walk_stumble", 0.0, -1.0, true, 0],
+	"walk_prowl": ["walk_prowl", 0.0, -1.0, true, 0],
+	"walk_four": ["walk_four", 0.0, -1.0, true, 0],
+	"walk_brisk": ["walk_brisk", 0.0, -1.0, true, 0],
+	"run_jog": ["run_jog", 0.0, -1.0, true, 0],
+	"run_limp": ["run_limp", 0.0, -1.0, true, 0],
+	"run_stagger": ["run_stagger", 0.0, -1.0, true, 0],
+	"run_reach": ["run_reach", 0.0, -1.0, true, 0],
+	"run_flail": ["run_flail", 0.0, -1.0, true, 0],
+	"run_fast": ["run_fast", 0.0, -1.0, true, 0],
 }
 ## Animazioni solo sue: walk = andatura, act e act2 = azioni speciali. Stesso formato di CLIPS.
 const OWN := {

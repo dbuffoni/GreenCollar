@@ -37,6 +37,8 @@ class Z:
 	var freq := 1.0
 	var pause := 0.0               # si ferma un attimo, poi riparte
 	var next_pause := 0.0
+	var mood := 1.0                # umore del momento: moltiplica il passo (Gait)
+	var turn := -1
 	var burst := 0.0               # scatto improvviso
 	var act := 0.0                 # secondi che mancano alla fine dell'azione speciale
 	var act_len := 1.0
@@ -64,6 +66,9 @@ var list: Array[Z] = []
 var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
 var players := {}              # peer -> Vector2, solo chi è in piedi
 var hp_scale := 1.0
+var floor_n := 1
+var sd := 0                     # seme del piano, per Gait
+var now := 0.0                 # orologio della fase, uguale su ogni computer (World.phase_t)
 var roster: Array[int] = [0]      # tipi in servizio (Shift.roster)
 var memo := {}                 # circolare del piano (Shift)
 var gear := {}                 # trappole posate: id -> centro (per la Developer)
@@ -79,6 +84,7 @@ var rng := RandomNumberGenerator.new()
 
 func setup(r: Room, level: int) -> void:
 	room = r
+	floor_n = level
 	list.clear()
 	bodies.clear()
 	gear.clear()
@@ -103,7 +109,7 @@ func spawn(type: int, entry: int) -> Z:
 	z.max_hp = z.hp
 	z.act_cd = rng.randf_range(1.0, 4.0)
 	z.ammo = DB.GUARD_AMMO if DB.ZOMBIES[type].id == "guard" else 0
-	z.speed = DB.ZOMBIES[type].speed * rng.randf_range(0.65, 1.4) * memo.get("speed", 1.0)
+	z.speed = Gait.speed(type, z.id, floor_n, sd) * memo.get("speed", 1.0)
 	z.age = rng.randf_range(0.0, 60.0)
 	z.sway = rng.randf_range(0.25, 0.85)
 	z.freq = rng.randf_range(0.6, 1.9)
@@ -512,6 +518,11 @@ func _own_way(z: Z, c: Vector2i, i: int, j: int) -> int:
 ## Barcollamento, pause e scatti individuali.
 func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
 	z.age += dt
+	if int(z.age * 4.0) != int((z.age - dt) * 4.0) or z.turn < 0:
+		var n := Gait.turn(z.id, sd, now)
+		if n != z.turn:
+			z.turn = n
+			z.mood = Gait.mood(z.type, z.id, floor_n, sd, n)
 	if want == Vector2.ZERO or z.state != S.CHASE:
 		return want
 	z.next_pause -= dt
@@ -527,10 +538,10 @@ func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
 	var k := 1.0
 	if z.burst > 0.0:
 		z.burst -= dt
-		k = 1.6
+		k = Gait.RUSH
 	var a := sin(z.age * z.freq * 2.1) * 0.65 + sin(z.age * z.freq * 0.83 + z.id) * 0.6
 	k *= 0.8 + 0.35 * sin(z.age * z.freq * 3.7 + z.id * 1.7)
-	return want.rotated(a * z.sway) * k
+	return want.rotated(a * z.sway) * k * z.mood
 
 
 func _break(z: Z, fid: int) -> void:
@@ -638,7 +649,7 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 						q = d.length_squared()
 					var m := sqrt(q)
 					sep += d / m * (gap - m)
-	var v := (want + sep * 7.0).limit_length(maxf(z.speed * 1.7, 2.0)) + z.kb
+	var v := (want + sep * 7.0).limit_length(maxf(z.speed * 1.7 * maxf(z.mood, 1.0), 2.0)) + z.kb
 	for p in players:                                 # non sta dentro chi sta mordendo
 		var d: Vector2 = z.pos - players[p]
 		var m := d.length()

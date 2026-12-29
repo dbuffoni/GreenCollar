@@ -86,6 +86,26 @@ func _initialize() -> void:
 func photos(r: Review, list: Array) -> void:
 	root.unfocusable = true
 	for a: String in list:
+		if a.begins_with("passi="):                      # tutte le andature comuni, cinque istanti l'una
+			var b: String = Catalog.find(a.trim_prefix("passi=") + ".A01")[0]
+			var gs := Gait.SPEED.keys()
+			var big := Image.create(10 * 240, ceili(gs.size() / 2.0) * 200, false, Image.FORMAT_RGB8)
+			r.view(2)
+			r._pitch = 0.2
+			for i in gs.size():
+				r.pick(b, gs[i])
+				r.playing = false
+				for k in 5:
+					r.seek(r.length() * k / 5.0)
+					var im := Image.load_from_file(await r.photo(Review.folder.path_join("_t.png")))
+					im.convert(Image.FORMAT_RGB8)
+					if k > 0: im = im.get_region(Rect2i(im.get_width() / 2 - im.get_height() * 6 / 10, 0, im.get_height() * 12 / 10, im.get_height()))
+					else: im = im.get_region(Rect2i(0, 0, im.get_height() * 12 / 10, im.get_height()))
+					im.resize(240, 200)
+					big.blit_rect(im, Rect2i(0, 0, 240, 200), Vector2i((i % 2 * 5 + k) * 240, i / 2 * 200))
+			DirAccess.remove_absolute(Review.folder.path_join("_t.png"))
+			big.save_png(Review.folder.path_join("passi_" + a.trim_prefix("passi=") + ".png"))
+			continue
 		if a.begins_with("foglio="):
 			var at := Catalog.find(a.trim_prefix("foglio=") + ".A01")
 			var cs := Catalog.clips(at[0])

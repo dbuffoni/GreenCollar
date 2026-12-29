@@ -152,6 +152,7 @@ func t_chaos() -> void:
 	var h := Horde.new(); h.rng.seed = 3; h.setup(r, 1); h.players = {1: Vector2(29, 10)}
 	for i in 40:
 		var z := h.spawn(0, 0); z.entry = -1; z.pos = Vector2(1 + i % 5 * 0.7, 6 + i / 5 * 0.9)
+	var from := h.list.map(func(z): return z.pos.x)
 	var align := 0.0; var cv := 0.0; var n := 0
 	for k in 240:
 		var old := h.list.map(func(z): return z.pos)
@@ -167,7 +168,9 @@ func t_chaos() -> void:
 		align += sum.length() / sp.size(); cv += sqrt(vr / sp.size()) / mean; n += 1
 	ok(align / n < 0.93, "direzioni varie: allineamento %.2f (1 = marcia)" % (align / n))
 	ok(cv / n > 0.35, "velocità varie: variazione %.0f%%" % (cv / n * 100))
-	ok(h.list.filter(func(z): return z.pos.x > 7.0).size() > 30, "avanzano comunque verso il giocatore")
+	var made := range(h.list.size()).map(func(i): return (h.list[i].pos.x - from[i]) / (h.list[i].speed * 8.0))      # strada fatta, in rapporto al passo di ognuno
+	var all_in: float = made.reduce(func(a, b): return a + b) / made.size()
+	ok(made.min() > 0.2 and all_in > 0.6, "avanzano comunque verso il giocatore, ognuno al suo passo (in media %.0f%%, il peggiore %.0f%%)" % [all_in * 100, made.min() * 100])
 
 func t_perf() -> void:
 	print("prestazioni CPU")

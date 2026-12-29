@@ -1,6 +1,6 @@
 class_name Catalog
 ## Codici univoci di personaggi e animazioni: Z04.A32 = Junior developer, salto. Unica fonte: CATALOGO.md si genera da qui (tools/catalogo.gd).
-## A01-A29 sono comuni: stesso numero, stesso movimento su tutti. A31 andatura, A32 azione e A33 seconda azione sono solo sue.
+## A01-A29 e da A40 in su sono comuni: stesso numero, stesso movimento su tutti. A31 andatura, A32 azione e A33 seconda azione sono solo sue.
 ## I numeri non si riciclano: un'animazione nuova prende il primo libero, una tolta lascia il buco.
 
 const PEOPLE := {
@@ -46,6 +46,21 @@ const COMMON := {
 	"death_back": [27, "Morte: all'indietro", "Colpito al petto, cade di schiena e resta a terra."],
 	"death_crumple": [28, "Morte: gambe che cedono", "Le gambe cedono e si affloscia sul posto."],
 	"death_spin": [29, "Morte: giravolta", "Colpito alla spalla, gira su sé stesso e cade su un fianco."],
+	"walk_drag": [40, "Camminata trascinata", "Lentissima: i piedi non si staccano quasi da terra, testa bassa, braccia inerti."],
+	"walk_bent": [41, "Camminata accartocciata", "Lenta, quasi piegato in due, ginocchia flesse e mani raccolte davanti al viso."],
+	"walk_stiff": [42, "Camminata rigida", "Passo legnoso, busto inclinato in avanti e braccia quasi ferme."],
+	"walk_slump": [43, "Camminata gobba", "Schiena molto curva, braccia che ciondolano davanti alle ginocchia."],
+	"walk_twitch": [44, "Camminata a scatti", "Passo nervoso, con testa e spalle che scattano."],
+	"walk_stumble": [45, "Camminata inciampata", "Svelta e malferma: sembra cadere a ogni passo."],
+	"walk_prowl": [46, "Passo da predatore", "Svelto, ginocchia piegate, braccia a mezz'aria pronte ad afferrare."],
+	"walk_brisk": [47, "Passo deciso", "Veloce e determinato, sbilanciato in avanti."],
+	"walk_four": [48, "A quattro zampe", "Avanza svelta su mani e ginocchia, come un animale."],
+	"run_jog": [50, "Corsetta goffa", "Trotto pesante e irregolare, braccia molli."],
+	"run_limp": [51, "Corsa zoppa", "Corre zoppicando, il corpo sale e scende."],
+	"run_stagger": [52, "Corsa sbandata", "Corre sbilanciato, col busto che oscilla a destra e a sinistra."],
+	"run_reach": [53, "Corsa a mani avanti", "Insegue con le mani alzate davanti al viso, pronte ad afferrare."],
+	"run_flail": [54, "Corsa agitata", "Corre scomposto, con le braccia che salgono e scendono davanti al petto."],
+	"run_fast": [55, "Scatto", "Corsa a tutta velocità, testa in avanti."],
 }
 const OWN_N := {"walk_own": 31, "act": 32, "act2": 33}
 ## corpo -> clip -> [nome, descrizione]
@@ -112,10 +127,18 @@ static func type_of(body: String) -> int:
 	return DB.ZOMBIES.find_custom(func(d: Dictionary) -> bool: return d.body == body)
 
 
-## Il gioco la usa davvero per questo personaggio? Chi ha un'andatura sua non usa quelle comuni; l'Amministratore non striscia.
+static var _gaits := {}
+
+## Il gioco la usa davvero per questo personaggio? Per le andature si chiede a Gait su un campione largo; l'Amministratore non striscia.
 static func used(body: String, clip: String) -> bool:
-	if clip in HordeView.WALKS or clip in HordeView.RUNS:
-		return not OWN[body].has("walk_own") and (clip in HordeView.RUNS) == (DB.ZOMBIES[type_of(body)].clip == "sprint")
+	if Gait.SPEED.has(clip):
+		if not _gaits.has(body):
+			var got := {}
+			for id in 1500:
+				for c in Gait.clips(type_of(body), id, 1 + id % DB.LAST_FLOOR, 7, id % 5, OWN[body].has("walk_own")):
+					got[c] = true
+			_gaits[body] = got
+		return _gaits[body].has(clip)
 	return clip != "crawl" or type_of(body) != DB.BOSS
 
 
@@ -124,6 +147,8 @@ static func rate(body: String, clip: String, secs: float, mps: float) -> float:
 	var d: Dictionary = DB.ZOMBIES[type_of(body)]
 	if clip in ["act", "act2"]:
 		return 1.0 if body == "z06_accountant" and clip == "act2" else secs / (d.act[0] if clip == "act" else 1.75)
+	if Gait.SPEED.has(clip):
+		return 1.0                                    # alla sua velocità naturale
 	if mps > 0.0:
 		return clampf((0.9 if clip == "crawl" else d.speed) / (mps * d.scale), 0.5, 2.4)
 	if clip.begins_with("attack"):
@@ -135,14 +160,12 @@ static func rate(body: String, clip: String, secs: float, mps: float) -> float:
 
 ## Metri percorsi in un secondo di animazione; 0 = resta sul posto.
 static func pace(body: String, clip: String, own: float) -> float:
-	if not (clip in HordeView.WALKS or clip in HordeView.RUNS or clip in ["walk_own", "crawl"]):
-		return 0.0
-	return own if own > 0.0 else DB.ZOMBIES[type_of(body)].clip_speed
+	return Gait.SPEED.get(clip, own if clip in ["walk_own", "crawl"] else 0.0)
 
 
 static func markdown() -> String:
 	var s := "# Catalogo di personaggi e animazioni\n\nGenerato da `src/catalog.gd` con `tools/catalogo.gd`: non modificarlo a mano.\n\n"
-	s += "Ogni animazione ha un codice univoco, per esempio **Z04.A32** = Junior developer, salto dell'ostacolo. I numeri da A01 a A29 sono comuni:\n"
+	s += "Ogni animazione ha un codice univoco, per esempio **Z04.A32** = Junior developer, salto dell'ostacolo. I numeri da A01 a A29 e da A40 in su sono comuni:\n"
 	s += "stesso numero, stesso movimento su tutti i personaggi. A31 (andatura), A32 (azione) e A33 (seconda azione) sono solo di quel personaggio.\n"
 	s += "Per rivederle da vicino: menu, *Modalità sviluppatore*, *Revisione personaggi*.\n\n## Personaggi\n\n| codice | nome | dal piano | descrizione |\n|---|---|---|---|\n"
 	for b: String in PEOPLE:
@@ -154,6 +177,11 @@ static func markdown() -> String:
 		var on := bodies().filter(func(b: String) -> bool: return used(b, c)).map(who)
 		var off := bodies().filter(func(b: String) -> bool: return not used(b, c)).map(who)
 		s += "| **A%02d** | %s | %s | %s |\n" % [COMMON[c][0], COMMON[c][1], COMMON[c][2], "tutti" if off.is_empty() else ("nessuno, è di riserva" if on.is_empty() else (", ".join(on) if on.size() < 6 else "tutti tranne " + ", ".join(off)))]
+	s += "\n## Andature, dalla più lenta alla più veloce\n\nVelocità naturale; in gioco ognuna si adatta di circa un quarto in più o in meno.\n\n| numero | nome | m/s |\n|---|---|---|\n"
+	var by := Gait.SPEED.keys()
+	by.sort_custom(func(a: String, b: String) -> bool: return Gait.SPEED[a] < Gait.SPEED[b])
+	for c: String in by:
+		s += "| **A%02d** | %s | %s |\n" % [COMMON[c][0], COMMON[c][1], ("%.2f" % Gait.SPEED[c]).replace(".", ",")]
 	s += "\n## Animazioni proprie\n\n| codice | personaggio | nome | descrizione |\n|---|---|---|---|\n"
 	for b: String in PEOPLE:
 		for c: String in OWN[b]:

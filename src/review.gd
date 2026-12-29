@@ -12,7 +12,7 @@ const VIEWS := [["Tre quarti", 0.6, 0.16], ["Fronte", 0.0, 0.08], ["Fianco", PI 
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0]
 const VICTIM := {"attack": 0.8, "attack_swipe": 0.8, "attack_bite": 0.72, "act": 0.8, "act2": 0.62}      # distanza della vittima; act e act2 della Contabile
 
-static var folder := ""                    # dove finiscono le foto; vuoto = Immagini/OfficeScaryNights
+static var folder := ""                    # dove finiscono le foto; vuoto = Immagini/GreenCollar
 
 var body := "z07_clerk"
 var clip := "idle"
@@ -514,7 +514,7 @@ func view(i: int) -> void:
 static func photo_dir() -> String:
 	if folder == "":
 		var pics := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
-		folder = (pics if pics != "" else ProjectSettings.globalize_path("user://")).path_join("OfficeScaryNights")
+		folder = (pics if pics != "" else ProjectSettings.globalize_path("user://")).path_join("GreenCollar")
 	return folder
 
 

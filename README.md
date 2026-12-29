@@ -1,4 +1,4 @@
-# Office Scary Nights
+# Green Collar
 
 Rogue-lite cooperativo (1-4 giocatori) in un grattacielo di uffici: si spostano i mobili per creare kill zone e si resiste
 alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Amministratore da battere ai piani 5 e 10.
@@ -83,7 +83,7 @@ Clip in `AssetPipeline/work/osn_hits` e `HordeBaker.HITS`, codici A60-A81. Per p
 Ogni personaggio e ogni animazione ha un codice univoco con descrizione, per esempio `Z04.A32`: elenco in `CATALOGO.md`, che si
 genera da `src/catalog.gd` con `$GODOT --headless --path . -s res://tools/catalogo.gd` (un test controlla che sia aggiornato).
 Menu, *Modalità sviluppatore*, *Revisione personaggi* (`review.gd`): personaggio e animazione da vicino, coi loro oggetti. Il tasto P
-fotografa la scena a tutto schermo con codice, istante e data in sovrimpressione, in `Immagini/OfficeScaryNights`.
+fotografa la scena a tutto schermo con codice, istante e data in sovrimpressione, in `Immagini/GreenCollar`.
 
     $GODOT --path . -- review=Z04.A32@0.43                                     # apre lì, fermo a 0,43 s
     $GODOT --path . -s res://tests/test_review.gd -- /cartella Z04.A32@0.43 foglio=Z07   # foto e foglio completo

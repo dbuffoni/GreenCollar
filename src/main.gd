@@ -189,7 +189,7 @@ func _options(v: Control) -> void:
 
 
 func _menu() -> void:
-	var o := _overlay(Color(0.03, 0.035, 0.05), "OFFICE SCARY NIGHTS")
+	var o := _overlay(Color(0.03, 0.035, 0.05), "GREEN COLLAR")
 	menu = o[0]
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/menu.jpg")

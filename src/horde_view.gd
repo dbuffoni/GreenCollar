@@ -6,11 +6,14 @@ const CAP := 200              # per corpo
 const AREA := AABB(Vector3(-10, -2, -10), Vector3(60, 8, 60))
 const SHIRTS: Array[Color] = [Color(1, 1, 1), Color(0.78, 0.86, 1.1), Color(1.12, 0.86, 0.76), Color(0.82, 1.04, 0.80), Color(0.72, 0.70, 0.74), Color(1.12, 1.06, 0.88)]      # gli impiegati sono tanti: abiti diversi
 const BITES := ["attack", "attack_swipe", "attack_bite"]
-const BANGS := ["attack", "bang_fists", "bang_claw", "bang_shoulder"]
+const BANGS := ["bang_fists", "bang_shoulder", "slam_high", "ram"]
 const SMASH := ["attack", "bang_fists", "bang_claw", "bang_shoulder", "slam_high", "ram", "shove", "slam_low", "reach_over", "kick"]
 const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # contro armadi e scaffali
 const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # contro scrivanie, divani e mobili ribaltati
-const FURY := ["bang_fists", "bang_claw", "slam_high", "shove", "slam_low", "reach_over"]      # ci si butta anche con la testa
+const FACES := ["kick", "bang_claw"]        # divani, banconi e mobili ribaltati: non c'è un piano a portata di pugno
+const QUEUE := 0.85        # oltre questa distanza dalla porta non ci si arriva: si aspetta il turno
+const DOOR_HALF := 0.05
+const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # quanto la mesh sta dentro le sue celle
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
 const ACT_SOUND := {"junior": "leap", "janitor": "brute", "manager": "retch", "ceo2": "boss", "developer": "sabotage", "accountant": "snarl", "cleaner": "groan", "guard2": "dry"}
@@ -40,6 +43,8 @@ class V:
 	var prev := 0.0
 	var blend := 0.0
 	var y := 0.0
+	var gap := 0.265         # distanza vera fra il centro del corpo e ciò che colpisce
+	var flat := false        # davanti c'è una scrivania o un tavolo
 	var back := 0.0          # arretrato quanto serve perché mani e testa tocchino il mobile senza entrarci
 	var dead := -1.0
 	var seen := 0.0
@@ -116,7 +121,7 @@ func _ready() -> void:
 		var n: String = DB.ZOMBIES[t].body
 		if n != "" and not bodies.has(n):
 			var f := "res://assets/characters/staff/" + n
-			bodies[n] = _body(load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
+			bodies[n] = _body(n, load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
 	var gun: Mesh = _gun_mesh()
 	_guns = MultiMeshInstance3D.new()
 	_guns.multimesh = MultiMesh.new()
@@ -128,7 +133,7 @@ func _ready() -> void:
 	add_child(_guns)
 
 
-func _body(b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
+func _body(name_of: String, b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
 	var o := Body.new()
 	o.clips = b.clips
 	o.hand = b.hand
@@ -141,6 +146,8 @@ func _body(b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
 	if normal:
 		mat.set_shader_parameter("normal_tex", normal)
 	mat.set_shader_parameter("bones", b.bones)
+	var mo: Vector3 = HordePose.MOUTH.get(name_of, Vector3(9, 9, 1))
+	mat.set_shader_parameter("mouth", Vector4(mo.x, mo.y, mo.z, HordePose.LIP))
 	if not b.rest.is_empty():
 		mat.set_shader_parameter("part_bones", Gore.PARTS.values().map(func(p: Array) -> Vector2i: return Vector2i(p[0], p[1])))
 		mat.set_shader_parameter("part_joint", PackedVector3Array(Gore.PARTS.values().map(func(p: Array) -> Vector3: return b.rest[p[0]] - (b.rest[p[2]] - b.rest[p[0]]).normalized() * p[4])))
@@ -241,6 +248,34 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 func _swap(v: V, from: Array, own: String) -> String:
 	var turn := int((time + v.ph) / (2.6 + v.rate))
 	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
+
+
+## Che cosa ha davanti e quanto dista: serve a fermarsi dove mani e spalle toccano davvero.
+func _facing(v: V) -> void:
+	v.gap = 0.265
+	if room == null:
+		return
+	if v.state == Horde.S.BANG:
+		var best := INF
+		for e in room.entries:
+			var r: Vector2 = v.pos - e.pos
+			var deep: float = -r.dot(e.dir)
+			if deep > -0.3 and absf(r.cross(e.dir)) < 1.6 and deep < best:
+				best = deep
+				v.gap = deep - DOOR_HALF
+		return
+	var d := Vector2(sin(v.yaw), cos(v.yaw))
+	for k in 6:
+		var c := Room.cell_of(v.pos + d * (0.25 + k * 0.13))
+		if not room.inside(c):
+			continue
+		var f: Dictionary = room.furn.get(room.owner_id[room.idx(c)], {})
+		if f.is_empty():
+			continue
+		var a := room.area_of(f)
+		v.flat = not f.toppled and f.type in ["desk", "table"]
+		v.gap = clampf(v.pos.distance_to(v.pos.clamp(a.position, a.end)) + INSET.get(f.type, 0.03), 0.1, 0.9)
+		return
 
 
 ## Passo e animazioni del momento, gli stessi che il server usa per muoverlo.
@@ -500,15 +535,17 @@ func _process(dt: float) -> void:
 		var d: Dictionary = DB.ZOMBIES[v.type]
 		var sp := 1.0
 		var lift := 0.0
+		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and Engine.get_process_frames() % 6 == id % 6:
+			_facing(v)
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
 			Horde.S.BREAK: _set_clip(v, _swap(v, HIGHS, v.high)); sp = 1.75 * v.rate
-			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low)); sp = 1.75 * v.rate
+			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low) if v.flat else _swap(v, FACES, FACES[id % 2])); sp = 1.75 * v.rate
 			Horde.S.TRIP: _set_clip(v, "trip"); sp = 2.2
 			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall"); sp = 1.4
 			Horde.S.BANG:                          # alterna colpi e attese, ognuno coi suoi tempi
-				var busy := sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
-				_set_clip(v, _swap(v, HIGHS, v.bang) if busy else "idle")
+				var busy := v.gap < QUEUE and sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
+				_set_clip(v, _swap(v, BANGS, v.bang) if busy else "idle")
 				sp = 1.75 * v.rate
 			Horde.S.ACT, Horde.S.ACT2:
 				var own := "act" if v.state == Horde.S.ACT else "act2"
@@ -553,7 +590,7 @@ func _process(dt: float) -> void:
 		v.t += dt * sp
 		var lean := 0.0
 		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and v.body.clips[v.clip].size() > 5:
-			lean = clampf(v.body.clips[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - Horde.RADIUS - 0.03, 0.0, 0.65)
+			lean = clampf(v.body.clips[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - v.gap, -0.6, 0.9)
 		v.back = lerpf(v.back, lean, 1.0 - exp(-dt * 8.0))
 		v.y = lift
 		_write(v, d.scale * v.size)

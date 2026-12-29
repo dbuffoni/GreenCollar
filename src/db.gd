@@ -11,15 +11,23 @@ const FURN := {
 	"chair": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.45, "push": 0.14, "hp": 45, "topple": false, "mat": "plastic", "d": 0.42, "hand": 0.98, "w": 0.17, "anim": "chair"},
 	"cabinet": {"size": Vector2i(2, 1), "h": H.HIGH, "tall": 1.8, "push": 0.42, "hp": 620, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.22, "w": 0.24, "anim": "cabinet"},
 	"bookshelf": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.9, "push": 0.50, "hp": 520, "topple": true, "mat": "wood", "d": 0.40, "hand": 1.42, "w": 0.34, "anim": "bookshelf"},
-	"copier": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.1, "push": 0.55, "hp": 760, "topple": false, "mat": "plastic", "d": 0.42, "hand": 1.02, "w": 0.24, "anim": "copier"},
+	"copier": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.1, "push": 0.55, "hp": 760, "topple": false, "mat": "plastic", "d": 0.42, "hand": 1.02, "w": 0.24, "anim": "copier",
+		"boom": {"fuse": 230.0, "r": 2.5, "dmg": 150.0, "hurt": 22.0, "size": 1.0}},
 	"sofa": {"size": Vector2i(4, 2), "h": H.LOW, "tall": 0.5, "push": 0.50, "hp": 560, "topple": false, "mat": "cloth", "d": 0.46, "hand": 0.62, "w": 0.34, "anim": "sofa"},
 	"plant": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.4, "push": 0.18, "hp": 30, "topple": false, "mat": "clay", "d": 0.42, "hand": 0.44, "w": 0.15, "anim": "plant"},
 	"partition": {"size": Vector2i(3, 1), "h": H.HIGH, "tall": 1.5, "push": 0.20, "hp": 240, "topple": false, "mat": "cloth", "d": 0.36, "hand": 1.12, "w": 0.36, "anim": "partition"},
-	"rack": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.9, "push": 0.58, "hp": 900, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.30, "w": 0.30, "anim": "cabinet"},
+	"rack": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.9, "push": 0.58, "hp": 900, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.30, "w": 0.30, "anim": "cabinet",
+		"boom": {"fuse": 520.0, "r": 3.9, "dmg": 280.0, "hurt": 36.0, "size": 1.7}},
+	"canister": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.4, "push": 0.14, "hp": 60, "topple": false, "mat": "metal", "d": 0.42, "hand": 0.62, "w": 0.13, "anim": "plant",
+		"boom": {"fuse": 0.0, "r": 1.9, "dmg": 140.0, "hurt": 12.0, "size": 0.7}},
 	"counter": {"size": Vector2i(4, 1), "h": H.LOW, "tall": 0.9, "push": 0.48, "hp": 640, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.86, "w": 0.32, "anim": "desk"},
 	"fridge": {"size": Vector2i(2, 2), "h": H.HIGH, "tall": 1.88, "push": 0.50, "hp": 820, "topple": true, "mat": "metal", "d": 0.40, "hand": 1.30, "w": 0.30, "anim": "bookshelf"},
 	"table": {"size": Vector2i(5, 2), "h": H.LOW, "tall": 0.75, "push": 0.55, "hp": 600, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.74, "w": 0.36, "anim": "desk"},
 }
+## boom: esplode sotto i colpi dei giocatori. fuse: danni che regge (0 = basta un colpo), r raggio, dmg agli zombie, hurt ai giocatori.
+## Gli estintori (canister) vicini fra loro scoppiano insieme: ognuno in più aggiunge raggio e danno.
+const PILE := {"near": 1.15, "r": 0.5, "dmg": 55.0, "hurt": 4.0, "size": 0.22, "max": 7}
+const FUSE_TIME := 0.7       # secondi di scintille prima dello scoppio di fotocopiatrici e server
 const BREAK_DMG := 0.75      # quanto del danno di uno zombie finisce sul mobile che sbarra la strada
 const DOOR_TIME := 3.0       # secondi di assalto prima che cedano le porte: DOOR_TIME + i * DOOR_STEP
 const DOOR_STEP := 7.0

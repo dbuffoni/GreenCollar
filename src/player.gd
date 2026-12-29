@@ -73,6 +73,7 @@ var _upper := 1.0
 var _send := 0.0
 var _anim := ""
 var ghost: MeshInstance3D
+var _aim_trap := false        # sta scegliendo dove mettere la trappola
 var _full := "alive"
 var _reload_on := false
 var _reload_len := {}
@@ -400,7 +401,7 @@ func _human() -> Dictionary:
 		"fire_just": Input.is_action_just_pressed("fire"), "sprint": Input.is_action_pressed("sprint"),
 		"use": Input.is_action_pressed("use"), "use_just": Input.is_action_just_pressed("use"),
 		"rotate": Input.is_action_just_pressed("rotate"), "topple": Input.is_action_just_pressed("topple"),
-		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw}
+		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_released("trap") and _aim_trap, "trap_aim": Input.is_action_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw}
 	var st := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if st.length() > 0.35:
 		var d: Vector2 = basis2[0] * st.x + basis2[1] * st.y
@@ -783,10 +784,13 @@ func _trap(c: Dictionary) -> void:
 	var cell := trap_cell()
 	var s := World.trap_size(trap_sel, trap_rot())
 	var good := world.trap_ok(trap_sel, cell, trap_rot()) and stock[trap_sel] > 0
-	ghost.visible = grab < 0 and stock[trap_sel] > 0 and world.phase == World.P.PREP
+	_aim_trap = c.get("trap_aim", false) and grab < 0 and stock[trap_sel] > 0      # si vede solo mentre si tiene premuto
+	ghost.visible = _aim_trap
 	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
 	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
-	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.25) if good else Color(1, 0.2, 0.1, 0.25)
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
+	if c.trap and not good and grab < 0 and stock[trap_sel] > 0:
+		say("Qui non ci sta")
 	if c.trap and good and grab < 0:
 		stock[trap_sel] -= 1
 		act("place")

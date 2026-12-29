@@ -244,15 +244,17 @@ func _stage() -> void:
 		_look = Vector3(0, -0.25, 0)
 	if not props_on:
 		return
-	if clip in ["bang_fists", "bang_shoulder"]:
+	if clip in ["bang_fists", "bang_shoulder", "ram"]:
 		var d := Node3D.new()
 		d.add_child(RoomView.prop("door_frame"))
 		d.add_child(RoomView.prop("door"))
 		_against(d, 0.06, 4)
 		_events.append([0.3, func() -> void: Sfx.at("door_bang", here)])
-	elif clip in ["slam_high", "ram", "shove"]:
+	elif clip in ["slam_high", "shove"]:
 		_furniture("cabinet", 4)
-	elif clip in ["bang_claw", "slam_low", "reach_over", "kick"]:
+	elif clip == "bang_claw":
+		_furniture("counter", 5)
+	elif clip in ["slam_low", "reach_over", "kick"]:
 		_furniture("desk", 5)
 	elif clip.begins_with("attack"):
 		_marine(VICTIM[clip] * lerpf(1.0, s, 0.8))
@@ -272,7 +274,7 @@ func _stage() -> void:
 func _against(n: Node3D, half: float, far: int) -> void:
 	_put(n, Vector3(0, 0, Room.BODY + 0.03 + half), PI)
 	_open = 1.95
-	_v.back = clampf(_clip()[far] * _scale() - Room.BODY - 0.03, 0.0, 0.65)
+	_v.back = clampf(_clip()[far] * _scale() - Room.BODY - 0.03, -0.6, 0.9)
 	_look = Vector3(0, 0, 0.1)
 	_wide = 1.12
 

@@ -174,6 +174,12 @@ func _furnish(rng: RandomNumberGenerator, id: int, r: Rect2i, th: Dictionary) ->
 				id = _try(id, it[0], c, rot)
 				if id != before:
 					break
+	for k in rng.randi_range(1, 2):                    # estintori: si spingono e si ammucchiano
+		for attempt in 12:
+			var before := id
+			id = _try(id, "canister", Vector2i(rng.randi_range(r.position.x + 1, r.end.x - 2), rng.randi_range(r.position.y + 1, r.end.y - 2)), rng.randi_range(0, 3))
+			if id != before:
+				break
 	return id
 
 

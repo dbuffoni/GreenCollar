@@ -10,6 +10,10 @@ uniform ivec2 part_bones[9];
 uniform vec3 part_joint[9];
 varying float gore;      // 0 = pelle e stoffa, verso 1 = dentro il taglio
 varying float blood;
+// Bocca (HordePose): x, y e mezza larghezza a riposo, mezza altezza della fessura. L'apertura è quella dell'osso della mandibola.
+uniform vec4 mouth;
+varying vec3 skin_at;
+varying float open;
 
 mat4 bone(int b, int f) {
 	vec4 a = texelFetch(bones, ivec2(b * 3, f), 0);
@@ -32,6 +36,11 @@ void vertex() {
 		m = m * (1.0 - INSTANCE_CUSTOM.z) + pose(bi, bw, int(INSTANCE_CUSTOM.y)) * INSTANCE_CUSTOM.z;
 	}
 	vec3 rest = VERTEX;
+	skin_at = rest;
+	open = 0.0;
+	if (abs(rest.y - mouth.y) < 0.03 && abs(rest.x - mouth.x) < 0.06 && rest.z > 0.0) {
+		open = clamp((1.0 - dot(normalize(bone(9, f0)[1].xyz), normalize(bone(7, f0)[1].xyz))) * 30.0, 0.0, 1.0);
+	}
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(mat3(m) * NORMAL);
 	TANGENT = normalize(mat3(m) * TANGENT);
@@ -66,6 +75,21 @@ void fragment() {
 	ALBEDO = texture(albedo_tex, UV).rgb * tint;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	ROUGHNESS = 0.85;
+	if (open > 0.02 && skin_at.z > 0.0) {      // dentro la bocca: buio, gengive, due file di denti rotti
+		vec2 q = vec2((skin_at.x - mouth.x) / mouth.z, (mouth.y - skin_at.y) / mouth.w);
+		if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
+			float d = q.y * 0.5 + 0.5;
+			vec3 c = mix(vec3(0.05, 0.002, 0.003), vec3(0.16, 0.012, 0.014), smoothstep(0.55, 0.9, d));
+			float cell = floor(skin_at.x * 170.0);
+			float gap = smoothstep(0.03, 0.14, abs(fract(skin_at.x * 170.0) - 0.0)) * smoothstep(0.03, 0.14, 1.0 - fract(skin_at.x * 170.0));
+			float len = 0.20 + 0.09 * fract(sin(cell * 12.9) * 437.5);
+			float row = max(step(d, len) * step(0.03, d), step(1.0 - len * 0.8, d) * step(d, 0.96));
+			c = mix(c, vec3(0.55, 0.46, 0.30), row * gap * step(0.12, fract(sin(cell * 7.7) * 91.7)) * step(abs(q.x), 0.86));
+			ALBEDO = mix(ALBEDO, c, smoothstep(0.02, 0.12, open) * (1.0 - smoothstep(0.92, 1.0, abs(q.x))));
+			ROUGHNESS = 0.35;
+			NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+		}
+	}
 	if (blood > 0.01) {
 		float n = fract(sin(dot(floor(UV * 420.0), vec2(12.99, 78.23))) * 43758.5);
 		float wet = smoothstep(0.25, 0.6, blood + (n - 0.5) * 0.35);

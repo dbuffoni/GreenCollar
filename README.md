@@ -39,7 +39,7 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengo
 | afferra un mobile o rianima | E |
 | ruota (mobile afferrato) o ricarica | R |
 | ribalta uno schedario o una libreria | F |
-| piazza / cambia trappola | G / T |
+| trappola: tieni premuto per vedere dove va, rilascia per piazzarla / cambia tipo | G / T |
 | revolver / arma raccolta, vista, zoom | 1 / 2, Q e C, rotella |
 | abilità attiva / carta premio | Spazio / 1-3 |
 | aiuto, pausa | H, Esc |
@@ -65,6 +65,13 @@ foglio di controllo. I due pacchetti approvati non vengono toccati.
 Nascono dalle foto `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manager --to lods`, poi `tools/anims/bake_staff.sh z03_manager`
 porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/gc_staff`, i tagli in `HordeBaker.OWN`, il carattere in
 `DB.ZOMBIES`, la logica in `Horde._special`. Prova: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
+
+**Ritocchi alle pose** (`src/horde_pose.gd`, applicati in cottura, nessuna animazione nuova da generare): la bocca si apre (posizione per volto in
+`MOUTH`), i colpi arrivano a filo di porte e mobili (`STRIKE`), ogni corsa porta le braccia a modo suo (`RUN`). Dopo una modifica: alzare `VERSION`,
+`tools/anims/rebake.sh` (tutti in ~40 s, senza GPU) e `tests/test_contact.gd`.
+
+**Cose che esplodono** (`boom` in `DB.FURN`, `DB.PILE`; prova: `tests/test_boom.gd`): fotocopiatrice 5 colpi di revolver, server 10 e scoppio più
+grande, estintore un colpo solo; gli estintori vicini scoppiano insieme e ognuno aggiunge raggio e danno. Feriscono anche i giocatori.
 
 | codice | zombie | dal piano | azione che fa solo lui |
 |---|---|---|---|

@@ -38,6 +38,7 @@ var god := false               # solo per misure
 var bench := 0
 var trial := ""                # prova impatti (modalità sviluppatore)
 var _refill_t := 0.0
+var _hot := {}                 # id di ciò che fuma -> sta per scoppiare
 var first := 1
 var server := false
 var doors := PackedFloat32Array()      # assalto che ogni porta regge ancora, in secondi
@@ -221,6 +222,13 @@ func new_room(lvl: int) -> void:
 		var arm := DB.WEAPONS.find_custom(func(w: Dictionary) -> bool: return w.id == trial)
 		if arm > 0:
 			cl_got.call_deferred("weapon", arm, [DB.WEAPONS[arm].mag, DB.WEAPONS[arm].reserve])
+		for type: String in ["canister", "canister", "canister", "canister", "copier", "rack"]:      # e qualcosa da far saltare
+			for attempt in 60:
+				var c := Room.cell_of(room.start + Vector2.from_angle(horde.rng.randf() * TAU) * horde.rng.randf_range(3.0, 5.5))
+				if room.can_place(-1, type, c, 0, false):
+					_furn_id += 1
+					rpc("cl_furn_new", {"id": _furn_id, "type": type, "c": c, "rot": 0, "toppled": false, "hp": float(DB.FURN[type].hp)})
+					break
 	else:
 		for i in room.items:
 			_new_item(i.kind, i.type, i.pos, [])
@@ -266,6 +274,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	hview.clear()
 	staff.clear()
 	fx.clear()
+	_hot.clear()
 	fx.room = room
 	hview.room = room
 	hview.fx = fx
@@ -481,6 +490,7 @@ func _explode(p: Vector2, r: float) -> void:
 	for f in room.furn.values():
 		if Room.center(f.c).distance_to(p) < r:
 			_hurt_furn.call_deferred(f.id, 80.0)
+	_shake_props(p, r, 80.0)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -805,6 +815,131 @@ func _server_vitals(dt: float) -> void:
 		_push_vitals()
 
 
+## Il colpo di un giocatore passa per qualcosa che esplode?
+func _shot_props(o: Vector2, d: Vector2, reach: float, dmg: float) -> void:
+	for id: int in room.furn.keys():
+		var f: Dictionary = room.furn.get(id, {})
+		if f.is_empty() or not DB.FURN[f.type].has("boom"):
+			continue
+		var a := room.area_of(f).grow(0.06)
+		var t := clampf((a.get_center() - o).dot(d), 0.0, reach)
+		if (o + d * t).distance_to(a.get_center()) > 1.0:
+			continue
+		var k := maxf(0.0, t - 1.0)
+		while k <= minf(reach, t + 1.0):
+			if a.has_point(o + d * k):
+				_hurt_prop(id, dmg)
+				break
+			k += 0.06
+
+
+## Consuma la miccia: a metà fuma, alla fine sfrigola e scoppia. Gli estintori partono subito.
+func _hurt_prop(id: int, dmg: float) -> void:
+	var f: Dictionary = room.furn.get(id, {})
+	if f.is_empty() or f.has("lit"):
+		return
+	var b: Dictionary = DB.FURN[f.type].boom
+	f["fuse"] = f.get("fuse", b.fuse) - dmg
+	if f.fuse > 0.0:
+		if f.fuse < b.fuse * 0.6 and not f.has("hot"):
+			f["hot"] = true
+			rpc("cl_hot", id, false)
+		return
+	f["lit"] = true
+	var here := room
+	if b.fuse > 0.0:
+		rpc("cl_hot", id, true)
+	get_tree().create_timer(DB.FUSE_TIME if b.fuse > 0.0 else 0.06, false).timeout.connect(func() -> void:
+		if room == here:
+			_prop_boom(id))
+
+
+## Lo scoppio: spazza zombie, ferisce chi è vicino e non riparato da un muro, innesca il resto.
+func _prop_boom(id: int) -> void:
+	if not room.furn.has(id):
+		return
+	var f: Dictionary = room.furn[id]
+	var b: Dictionary = DB.FURN[f.type].boom.duplicate()
+	var p := room.area_of(f).get_center()
+	if f.type == "canister":
+		var pile := [id]
+		var mid := p
+		for k: int in pile:                              # l'elenco cresce mentre si scorre: tutta la catena di vicini
+			for o: int in room.furn:
+				if room.furn[o].type == "canister" and not o in pile and room.area_of(room.furn[o]).get_center().distance_to(room.area_of(room.furn[k]).get_center()) <= DB.PILE.near:
+					pile.append(o)
+		mid = pile.reduce(func(s: Vector2, o: int) -> Vector2: return s + room.area_of(room.furn[o]).get_center(), Vector2.ZERO) / pile.size()
+		p = mid
+		var more: int = mini(pile.size(), DB.PILE.max) - 1
+		for k in ["r", "dmg", "hurt", "size"]:
+			b[k] += DB.PILE[k] * more
+		for o: int in pile:
+			rpc("cl_furn_broken", o)
+	else:
+		rpc("cl_furn_broken", id)
+	horde.mark_dirty()
+	rpc("cl_bang", p, b.size, f.type)
+	for z in horde.in_radius(p, b.r):
+		if not room.walled(p, z.pos):
+			var v := z.pos - p
+			horde.damage(z, b.dmg * (1.0 - 0.5 * v.length() / b.r), v.normalized(), 5.0 + 4.0 * b.size, 0.8, {"how": "blast"})
+	for q: int in players:
+		var far: float = players[q].pos.distance_to(p)
+		if far < b.r and not room.walled(p, players[q].pos):
+			_hurt(q, b.hurt * (1.0 - 0.6 * far / b.r))
+	for o: Dictionary in room.furn.values():
+		if room.area_of(o).get_center().distance_to(p) < b.r and not DB.FURN[o.type].has("boom"):
+			_hurt_furn.call_deferred(o.id, b.dmg * 0.5)
+	for t in traps.values():
+		if DB.TRAPS[t.type].id == "oil" and _trap_area(t).grow(b.r * 0.5).has_point(p):
+			_burn_oil(t)
+	_shake_props(p, b.r, b.dmg)
+
+
+## Un'esplosione qualsiasi innesca ciò che le sta vicino, con un attimo di ritardo.
+func _shake_props(p: Vector2, r: float, dmg: float) -> void:
+	var here := room
+	for f: Dictionary in room.furn.values():
+		if DB.FURN[f.type].has("boom") and room.area_of(f).get_center().distance_to(p) < r + 0.3:
+			var id: int = f.id
+			get_tree().create_timer(randf_range(0.10, 0.22), false).timeout.connect(func() -> void:
+				if room == here:
+					_hurt_prop(id, dmg))
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_hot(id: int, lit: bool) -> void:
+	_hot[id] = lit
+	if room.furn.has(id) and lit:
+		Sfx.at2("shock", room.area_of(room.furn[id]).get_center())
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_bang(p: Vector2, size: float, type: String) -> void:
+	fx.boom(Vector3(p.x, 0.5, p.y), size)
+	for i in int(3 + size * 4):
+		var o := Vector2.from_angle(randf() * TAU) * randf() * size
+		var at := Vector3(p.x + o.x, randf_range(0.3, 1.4), p.y + o.y)
+		if type == "canister":
+			fx.puff("cloud", at, Vector3.UP, 0.7 + size * 0.5)
+		else:
+			fx.puff("volts", at, Vector3.UP, 1.2)
+	Sfx.at2("explosion", p, clampf(size * 3.0 - 3.0, -2.0, 5.0), 1.25 - 0.28 * size)
+
+
+## Fumo e scintille da ciò che sta per scoppiare.
+func _smoulder() -> void:
+	for id: int in _hot.keys():
+		if not room.furn.has(id):
+			_hot.erase(id)
+		elif randf() < (0.5 if _hot[id] else 0.05):
+			var a := room.area_of(room.furn[id])
+			var at := Vector3(randf_range(a.position.x, a.end.x), randf_range(0.6, 1.3), randf_range(a.position.y, a.end.y))
+			fx.puff("sparks", at, Vector3(randf_range(-1, 1), 1, randf_range(-1, 1)), 1.0)
+			if _hot[id] or randf() < 0.5:
+				fx.puff("volts", at, Vector3.UP, 0.9)
+
+
 func _hurt_furn(id: int, dmg: float) -> void:
 	if not room.furn.has(id):
 		return
@@ -812,7 +947,9 @@ func _hurt_furn(id: int, dmg: float) -> void:
 	for p: Player in players.values():
 		tough = maxf(tough, p.stat("tough"))
 	room.furn[id].hp -= dmg * (1.0 - tough)
-	if room.furn[id].hp <= 0.0:
+	if room.furn[id].hp <= 0.0 and DB.FURN[room.furn[id].type].get("boom", {}).get("fuse", 0.0) > 0.0:      # anche gli zombie, a forza di picchiare, li fanno scoppiare
+		_hurt_prop(id, INF)
+	elif room.furn[id].hp <= 0.0:
 		rpc("cl_furn_broken", id)
 		horde.mark_dirty()
 	else:
@@ -1090,6 +1227,8 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 						_blast(at, w.radius, w.dmg * mul, w.kb)
 						rpc("cl_boom", at))
 			_: r = horde.shoot(o, d.normalized(), w, mul)
+		if w.get("mode", "") != "blast" and (w.get("mode", "") != "cone" or w.has("burn")):
+			_shot_props(o, d.normalized(), r.end + 0.35, w.dmg * mul)
 		pts.append_array(r.get("pts", PackedVector2Array()))
 		kills_now += r.kills
 		ends.append(r.end)
@@ -1383,6 +1522,7 @@ func _blast(p: Vector2, r: float, dmg: float, kb: float) -> int:
 	for t in traps.values():
 		if DB.TRAPS[t.type].id == "oil" and _trap_area(t).grow(r * 0.5).has_point(p):
 			_burn_oil(t)
+	_shake_props(p, r, dmg)
 	return n
 
 
@@ -1635,6 +1775,7 @@ func _process(dt: float) -> void:
 	cam.set_meta("f", focus)
 	Sfx.listen(Vector3(m.pos.x, 0.8, m.pos.y), cam_yaw)
 	_voices(dt, m)
+	_smoulder()
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
 	jit += Vector3(fx.kick.x, 0, fx.kick.y)

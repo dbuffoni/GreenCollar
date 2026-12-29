@@ -54,6 +54,12 @@ var _t := 0.0
 var _flicker: Array[OmniLight3D] = []
 
 static func prop(n: String) -> Node3D:
+	if n == "canister":                                  # lo stesso estintore che si impugna, in piedi e a grandezza di mobile
+		var o := Node3D.new()
+		var e: Node3D = load("res://assets/props/extinguisher.glb").instantiate()
+		e.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.55), Vector3(0, 0.465, 0.12))
+		o.add_child(e)
+		return o
 	return load("res://assets/props/%s.glb" % n).instantiate()
 
 

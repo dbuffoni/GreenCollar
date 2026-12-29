@@ -74,6 +74,15 @@ func _initialize() -> void:
 	var y := w.cam_target
 	await hold(KEY_C, 0.05)
 	ok(w.cam_target != y, "C ruota la vista")
+	ok(not p.ghost.visible, "nessun riquadro a terra finché non serve")
+	key(KEY_G, true); await create_timer(0.1).timeout
+	var had := p.trap_count()
+	var from := p.ghost.global_position
+	ok(p.ghost.visible and w.traps.is_empty(), "G premuto: si vede dove andrà, ancora niente a terra")
+	p.teleport(w.room.nearest_free(p.pos + Vector2(1.5, 1.5))); await process_frame; await process_frame
+	ok(p.ghost.global_position != from and p.trap_count() == had, "e ci si può spostare tenendolo premuto")
+	key(KEY_G, false); await create_timer(0.1).timeout
+	ok(not p.ghost.visible, "al rilascio il riquadro sparisce")
 	var placed := false                             # trappola: cerca un punto libero davanti al giocatore
 	for c in [Vector2(3, 3), Vector2(8, 6), Vector2(5, 8), Vector2(11, 4), Vector2(7, 3)]:
 		p.teleport(w.room.nearest_free(c)); await process_frame

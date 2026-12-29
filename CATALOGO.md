@@ -38,18 +38,18 @@ Il codice completo si ottiene col personaggio davanti: Z01.A14, Z07.A14...
 | **A07** | Camminata zoppa | Zoppica vistosamente trascinando la gamba destra, braccia penzoloni. | tutti tranne Z01, Z03, Z08 |
 | **A08** | Camminata a braccia tese | Avanza barcollando con le braccia protese in avanti, pronte ad afferrare. | tutti tranne Z01, Z03, Z08 |
 | **A09** | Camminata sbandata | Avanza instabile, col busto che oscilla a destra e a sinistra. | tutti tranne Z01, Z03, Z08 |
-| **A10** | Corsa curva | Corre molto piegato in avanti, con le mani che artigliano l'aria. | tutti tranne Z01, Z03, Z08 |
+| **A10** | Corsa curva | Corre molto piegato in avanti, con le braccia tese all'indietro. | tutti tranne Z01, Z03, Z08 |
 | **A11** | Strisciata | Si trascina a terra con le braccia. È lo zombie strisciante: può essere chiunque sia in servizio a quel piano. | tutti tranne Z01 |
 | **A12** | Artigliata | Sferza con entrambe le braccia chi ha davanti. | tutti |
-| **A13** | Morso | Si protende, afferra e morde al collo. | tutti |
-| **A14** | Pugni alla porta | Martella con i pugni, furioso, la porta o il mobile alto che ha davanti. | tutti |
-| **A15** | Graffi | Raspa freneticamente con tutte e due le mani, su una porta o su un mobile basso. | tutti |
+| **A13** | Morso | Spalanca la bocca, afferra per le spalle, azzanna al collo e strappa. | tutti |
+| **A14** | Pugni alla porta | Martella la porta o il mobile alto con un pugno dopo l'altro. | tutti |
+| **A15** | Graffi | Chino, graffia una mano dopo l'altra la faccia di un bancone, di un divano o di un mobile ribaltato. | tutti |
 | **A16** | Spallata alla porta | Si butta di peso contro la porta, più volte. | tutti |
-| **A17** | Pugni al mobile alto | Vicinissimo a uno schedario o a uno scaffale, lo tempesta di pugni all'altezza del petto. | tutti |
+| **A17** | Pugni al mobile alto | Alza i due pugni sopra la testa e li abbatte insieme sul mobile alto o sulla porta. | tutti |
 | **A18** | Carica di spalla | Prende la rincorsa indietreggiando e sfonda di spalla; poi ripete. | tutti |
 | **A19** | Spinta | Punta le mani a braccia tese e spinge con tutto il corpo inclinato. | tutti |
 | **A20** | Pugni al mobile basso | Chino, colpisce ripetutamente il piano della scrivania con i due pugni. | tutti |
-| **A21** | Allungo oltre l'ostacolo | Si sporge sopra il mobile basso e allunga le braccia per prendere chi sta dall'altra parte. | tutti |
+| **A21** | Allungo oltre l'ostacolo | Una mano puntata sul piano, l'altra che si allunga per prendere chi sta dall'altra parte. | tutti |
 | **A22** | Calcio | Prende a calci il mobile con la gamba destra. | tutti |
 | **A23** | Inciampo | Inciampa, sbanda in avanti mulinando le braccia e ritrova l'equilibrio. | tutti |
 | **A24** | Inciampo con caduta | Inciampa, cade in avanti su mani e ginocchia e si rialza. | tutti |
@@ -67,12 +67,12 @@ Il codice completo si ottiene col personaggio davanti: Z01.A14, Z07.A14...
 | **A46** | Passo da predatore | Svelto, ginocchia piegate, braccia a mezz'aria pronte ad afferrare. | tutti tranne Z01, Z03, Z08 |
 | **A47** | Passo deciso | Veloce e determinato, sbilanciato in avanti. | tutti tranne Z01, Z03, Z08 |
 | **A48** | A quattro zampe | Avanza svelta su mani e ginocchia, come un animale. | tutti tranne Z01, Z03, Z08 |
-| **A50** | Corsetta goffa | Trotto pesante e irregolare, braccia molli. | tutti tranne Z01, Z03, Z08 |
-| **A51** | Corsa zoppa | Corre zoppicando, il corpo sale e scende. | tutti tranne Z01, Z03, Z08 |
-| **A52** | Corsa sbandata | Corre sbilanciato, col busto che oscilla a destra e a sinistra. | tutti tranne Z01, Z03, Z08 |
-| **A53** | Corsa a mani avanti | Insegue con le mani alzate davanti al viso, pronte ad afferrare. | tutti tranne Z01, Z03, Z08 |
-| **A54** | Corsa agitata | Corre scomposto, con le braccia che salgono e scendono davanti al petto. | tutti tranne Z01, Z03, Z08 |
-| **A55** | Scatto | Corsa a tutta velocità, testa in avanti. | tutti tranne Z01, Z03, Z08 |
+| **A50** | Corsetta goffa | Trotto pesante e irregolare, braccia che penzolano morte lungo i fianchi. | tutti tranne Z01, Z03, Z08 |
+| **A51** | Corsa zoppa | Corre zoppicando, una mano sulla pancia e l'altra larga per tenersi in equilibrio. | tutti tranne Z01, Z03, Z08 |
+| **A52** | Corsa sbandata | Corre sbilanciato, braccia spalancate che salgono e scendono. | tutti tranne Z01, Z03, Z08 |
+| **A53** | Corsa a mani avanti | Insegue con le braccia tese in avanti e le dita ad artiglio. | tutti tranne Z01, Z03, Z08 |
+| **A54** | Corsa agitata | Corre scomposto, sbracciando sopra la testa. | tutti tranne Z01, Z03, Z08 |
+| **A55** | Scatto | Corsa a tutta velocità, pugni chiusi che pompano come un velocista. | tutti tranne Z01, Z03, Z08 |
 
 ## Andature, dalla più lenta alla più veloce
 

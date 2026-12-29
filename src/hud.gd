@@ -178,13 +178,14 @@ func _help() -> void:
 	t.add_theme_font_size_override("bold_font_size", 21)
 	var rows := [["Muovi  /  corri", "WASD  /  Shift", "levetta sin. / premila"], ["Mira  /  spara", "mouse  /  tasto sin.", "levetta des. / RT"],
 		["Afferra un mobile, rianima, scambia arma", "E", "A"], ["Ricarica (o ruota il mobile afferrato)", "R", "X"], ["Ribalta schedari e librerie", "F", "Y"],
-		["Piazza trappola  /  cambia tipo", "G o tasto des.  /  T", "LT / croce giù"], ["Revolver  /  arma raccolta", "1  /  2  (Tab alterna)", "B"],
+		["Trappola: tieni premuto, rilascia per piazzarla  /  cambia tipo", "G o tasto des.  /  T", "LT / croce giù"], ["Revolver  /  arma raccolta", "1  /  2  (Tab alterna)", "B"],
 		["Abilità attiva (dalle carte premio)", "Spazio", "croce su"], ["Ruota la vista  /  zoom", "Q e C  /  rotella", "LB e RB"], ["Questo aiuto  /  menu", "H  /  Esc", "Back"]]
 	var s := "[center][font_size=30]COMANDI[/font_size][/center]\n\n[table=3]"
 	for r in rows:
 		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
 	s += "[/table]\n\nIl revolver ha munizioni infinite. Porti [b]una sola[/b] arma raccolta: quando è scarica la butti.\n"
 	s += "Trappole: massimo %d in tutto. Armi e trappole si raccolgono passandoci sopra.\n" % DB.MAX_TRAPS
+	s += "Fotocopiatrici e server esplodono sotto i colpi; un estintore con un colpo solo, e ammucchiati fanno più danno.\n"
 	s += "Gli zombie aggirano gli ostacoli, scavalcano i mobili bassi e sfondano se è tutto chiuso."
 	t.text = s
 	var st := StyleBoxFlat.new()

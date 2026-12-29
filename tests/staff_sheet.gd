@@ -40,6 +40,9 @@ func _initialize() -> void:
 		var type := 0
 		for t in DB.ZOMBIES.size():
 			if DB.ZOMBIES[t].id == id: type = t
+		var big: float = DB.ZOMBIES[type].scale
+		cam.size = 2.75 * big
+		cam.look_at_from_position(Vector3(5, 5.0 * big, 9), Vector3(5, 0.85 * big, 0))
 		var clips: Dictionary = hv.bodies[DB.ZOMBIES[type].body].clips
 		var shots := []
 		if "=" in a:
@@ -55,7 +58,7 @@ func _initialize() -> void:
 		for from in range(0, shots.size(), N):
 			hv.clear()
 			for k in mini(N, shots.size() - from):
-				hv.target(k * 11, type, 0, 0.45, Vector2(5 + (k - (N - 1) / 2.0) * 1.62, 0))
+				hv.target(k * 11, type, 0, 0.45, Vector2(5 + (k - (N - 1) / 2.0) * 1.62 * big, 0))
 				var v: HordeView.V = hv.items[k * 11]
 				v.size = 1.0
 				v.clip = shots[from + k][0]

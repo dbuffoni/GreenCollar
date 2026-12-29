@@ -55,10 +55,10 @@ func _initialize() -> void:
 		gates.append_array(w.horde.list.map(func(z: Horde.Z) -> int: return z.entry))
 		w.horde.list.clear()
 	var tot: int = into.reduce(func(a: int, b: int) -> int: return a + b)
-	var want := 200.0 * (0.55 + 60 * 0.013 + 0.15) * 0.72
+	var want := 20.0 * Balance.arrivals(1, 60.0, 1)
 	into.sort()
 	for i in range(1, gates.size()): was += int(gates[i] == gates[i - 1])
-	ok(absf(tot / want - 1.0) < 0.25, "ritmo medio invariato: %d arrivi, attesi %d" % [tot, want])
+	ok(absf(tot / want - 1.0) < 0.25, "average rate follows the formula: %d arrivals, expected %d" % [tot, want])
 	ok(into[-1] >= maxi(4, into[0] * 3) and was > gates.size() * 0.5, "a ondate (da %d a %d ogni 5 s) e a gruppetti (%d%% dallo stesso ingresso del precedente)" % [into[0], into[-1], 100 * was / gates.size()])
 	w._spawn = -9999.0
 	for z in 60: w.horde.spawn(0, z % w.room.entries.size()).entry = -1

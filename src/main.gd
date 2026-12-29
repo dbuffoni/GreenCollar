@@ -45,13 +45,17 @@ func _ready() -> void:
 		elif a == "nohud": nohud = true
 		elif a.begins_with("hero="): hero = a.substr(5)
 		elif a.begins_with("port="): port = int(a.substr(5))
+		elif a.begins_with("tune="): Balance.tune(a.substr(5))
 		elif a.begins_with("floor="): first = int(a.substr(6))
 		elif a.begins_with("bench="): bench = int(a.substr(6))
 		elif a.begins_with("leave="): leave = float(a.substr(6))
 		elif a.begins_with("shot="): shots.append([a.substr(5).get_slice("@", 0), float(a.get_slice("@", 1))])
 		elif a.begins_with("quit="): quit_at = float(a.substr(5))
 		elif a.begins_with("zoom="): zoom = float(a.substr(5))
-		elif a.begins_with("speed="): Engine.time_scale = float(a.substr(6))
+		elif a.begins_with("speed="):                       # faster, with the same small physics steps
+			Engine.time_scale = float(a.substr(6))
+			Engine.physics_ticks_per_second = int(30 * Engine.time_scale)
+			Engine.max_physics_steps_per_frame = 32
 	match mode:
 		"solo": _solo()
 		"host": _host()
@@ -103,6 +107,7 @@ func _inputs() -> void:
 	_key("next_weapon", [KEY_TAB, str(JOY_BUTTON_B)])
 	_key("ability", [KEY_SPACE, str(JOY_BUTTON_DPAD_UP)])
 	_key("pause", [KEY_ESCAPE, str(JOY_BUTTON_START)])
+	_key("ready", [KEY_ENTER, KEY_KP_ENTER, str(JOY_BUTTON_DPAD_LEFT)])
 	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
 	for i in 2:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
@@ -420,16 +425,16 @@ func _shot(path: String) -> void:
 
 func _report() -> void:
 	if world == null or world.room == null:
-		print("REPORT nessuna partita: ", status.text)
+		print("REPORT no game: ", status.text)
 		return
 	var m := world.me()
 	var hp := []
 	for p: Player in world.players.values():
 		hp.append("%d:%d%s@%.1f,%.1f" % [p.peer, p.hp, "D" if p.down else "", p.pos.x, p.pos.y])
-	print("REPORT peer=%d livello=%d fase=%d t=%.0f uccisi=%d vivi=%d trappole=%d mobili=%d hash=%d colpi=%d spinte=%d giocatori=%s" % [m.peer, world.level, world.phase,
+	print("REPORT peer=%d floor=%d phase=%d t=%.0f killed=%d alive=%d traps=%d furniture=%d hash=%d shots=%d pushes=%d players=%s" % [m.peer, world.level, world.phase,
 		world.phase_t, world.kills, world.alive_z, world.traps.size(), world.room.furn.size(), hash(world.room.kind), m.stats.shots, m.stats.moves, " ".join(hp)])
 	if world.sync[0] + world.sync[1] > 0:
-		print("SYNC ok=%d falliti=%d" % world.sync)
+		print("SYNC ok=%d failed=%d" % world.sync)
 	if _samples.size() > 10:
 		_samples.sort()
 		print("BENCH zombie=%d medio=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  finestra=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],

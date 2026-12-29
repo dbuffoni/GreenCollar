@@ -24,22 +24,20 @@ func _initialize() -> void:
 	main._solo()
 	await wait(0.3)
 	w = main.world; w.god = true; p = w.me()
-	siege(DB.TIERS[2].time + 1)                       # oro: due scelte
+	siege(Balance.starts_at(1) + 0.5)                  # first exit
 	await wait(0.2)
-	ok(w.exit_open, "l'uscita si apre")
+	ok(w.exit_open, "the exit opens")
 	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8)
-	await wait(1.4)
-	ok(w.phase == World.P.CLEAR and p.offer.size() == 3, "uscita raggiunta, 3 carte")
+	await wait(3.4)
+	ok(w.phase == World.P.CLEAR and p.offer.size() == 3, "exit reached, 3 cards")
 	var hud: Hud = main.get_node("Hud")
 	await wait(0.1)
-	ok(hud.cards.get_child_count() == 3, "carte a schermo")
+	ok(hud.cards.get_child_count() == 3, "cards on screen")
 	if "shot" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
 	hud._pick(0); await wait(0.2)
-	ok(p.offer.size() == 3 and p.perks.size() + int(p.active >= 0) == 1, "oro: seconda scelta")
-	hud._pick(1); await wait(0.2)
-	ok(p.offer.is_empty(), "scelte finite")
+	ok(p.offer.is_empty() and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
 	await wait(2.4)
 	ok(w.level == 2 and w.phase == World.P.PREP, "si passa al piano 2")
 	for i in Perks.LIST.size():                          # le abilità attive, una per una
@@ -73,15 +71,15 @@ func _initialize() -> void:
 	w.horde.damage(a, 999.0, Vector2.RIGHT, 0.0); await wait(0.2)
 	ok(b.hp < 20.0, "lo zombie gonfio esplode e ferisce i vicini")
 	w.new_room(5); await wait(0.2)
-	w.phase_t = DB.PREP_TIME; await wait(0.3)
+	w.phase_t = Balance.BARRICADE; await wait(0.3)
 	ok(w._boss_z != null and w.boss > 0.99, "piano 5: arriva l'Amministratore")
-	w._spawn = -9999.0; w.phase_t = 60.0; await wait(0.2)
+	w._spawn = -9999.0; w.phase_t = Balance.starts_at(1) + 0.1; await wait(0.2)
 	ok(not w.exit_open, "finché è vivo l'uscita resta chiusa")
 	w.horde.damage(w._boss_z, 1e6, Vector2.RIGHT, 0.0); await wait(0.2)
 	ok(w.exit_open, "morto il boss si apre")
 	w.new_room(10); await wait(0.2)
-	siege(60.0); w._boss_z = null; await wait(0.2)
-	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(1.4)
+	siege(Balance.starts_at(1) + 0.1); w._boss_z = null; await wait(0.2)
+	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(3.4)
 	ok(w.phase == World.P.WIN, "piano 10 superato: vittoria")
 	w.new_room(2); await wait(0.2)                          # porta puntellata: resiste di più
 	w.phase = World.P.PREP; w.phase_t = 0.0

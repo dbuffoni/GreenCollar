@@ -16,7 +16,7 @@ enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED 
 	BREAK_LOW, TRIP, TRIP_FALL,
 	ACT, ACT2 }                                       # mobile basso; inciampa e si riprende; inciampa e cade; azione sua; seconda azione
 const RADIUS := Room.BODY
-const MAX := 220
+const MAX := Balance.MAX_ALIVE
 
 class Z:
 	var id: int
@@ -72,6 +72,7 @@ var hp_scale := 1.0
 var floor_n := 1
 var sd := 0                     # seme del piano, per Gait
 var now := 0.0                 # orologio della fase, uguale su ogni computer (World.phase_t)
+var hold := false              # quiet time: whoever is outside stays outside
 var roster: Array[int] = [0]      # tipi in servizio (Shift.roster)
 var memo := {}                 # circolare del piano (Shift)
 var gear := {}                 # trappole posate: id -> centro (per la Developer)
@@ -94,7 +95,8 @@ func setup(r: Room, level: int) -> void:
 	gear.clear()
 	slick.clear()
 	focus_t = 0.0
-	hp_scale = 1.0 + 0.12 * (level - 1)
+	hold = false
+	hp_scale = Balance.hp_scale(level)
 	_dirty = true
 
 
@@ -164,7 +166,11 @@ func _step(z: Z, dt: float) -> void:
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
 		var depth: float = (z.pos - e.pos).dot(e.dir)
-		if not e.open:
+		if hold and depth <= 0.0:                  # waits, and steps back from the doorway
+			z.state = S.CHASE
+			if depth > -0.6 and e.open:
+				want = -e.dir * 0.8
+		elif not e.open:
 			z.state = S.BANG
 			if depth < -0.55:
 				want = e.dir * minf(z.speed, 1.5)
@@ -669,8 +675,11 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		var lat := Vector2(-e.dir.y, e.dir.x)
 		var r: Vector2 = z.pos + step - e.pos
 		var depth: float = r.dot(e.dir)
+		var was: float = (z.pos - e.pos).dot(e.dir)
 		if not e.open:
 			depth = minf(depth, -0.5)
+		elif hold and was <= 0.0:
+			depth = minf(depth, maxf(was, -0.5))
 		elif z.state == S.BREAK or z.state == S.BREAK_LOW:
 			depth = minf(depth, -0.3)
 		z.pos = e.pos + e.dir * depth + lat * clampf(r.dot(lat), -0.5, 0.5)

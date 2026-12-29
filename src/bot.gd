@@ -2,7 +2,7 @@ class_name Bot
 extends RefCounted
 ## Giocatore automatico per test di rete, bilanciamento e regressioni. Usa solo i comandi di un giocatore vero.
 var p: Player
-var leave_at := 60.0         # quando va all'uscita
+var leave_at := 60.0         # seconds of siege after which it takes the first lit exit
 var _t := 0.0
 var _plan_t := 0.0
 var _next := PackedInt32Array()
@@ -85,13 +85,13 @@ func think(dt: float) -> Dictionary:
 	if fallen and near > 1.5:
 		to = fallen.pos
 		c.use = p.pos.distance_to(to) < 1.3
-	elif w.phase_t > leave_at:
+	elif w.exit_open and w.phase_t > leave_at:            # never before the square is lit
 		to = w.room.exit.pos + w.room.exit.dir * 0.6
 	if _plan_t <= 0.0:
 		_plan_t = 0.4
 		_route(to)
 	var mv := _go() if p.pos.distance_to(to) > 0.4 else Vector2.ZERO
-	if c.use:
+	if c.use or w.exit_open and w.phase_t > leave_at and w.in_square(p.pos) and not fallen:
 		mv = Vector2.ZERO
 	elif near < 3.0:
 		mv = (mv * 0.5 + push.normalized()).normalized()

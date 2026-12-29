@@ -419,6 +419,8 @@ func _human() -> Dictionary:
 		c["weapon"] = special
 	if Input.is_action_just_pressed("next_weapon"):
 		c["weapon"] = special if weapon == 0 else 0
+	if Input.is_action_just_pressed("ready") and world.phase == World.P.PREP:
+		world.rpc_id(1, "sv_barricaded", not world.ready_set.has(peer))
 	if Input.is_action_just_pressed("next_trap"):
 		next_trap()
 	return c
@@ -689,7 +691,7 @@ func _far() -> Dictionary:
 
 ## Spinta: passi di una cella chiesti al server. In diagonale alterna i due assi, così segue lo schermo.
 func _push(mv: Vector2) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := world.clock
 	if mv.length() < 0.4 or now < _next_push:
 		return
 	var a := Vector2i(int(signf(mv.x)), 0)

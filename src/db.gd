@@ -140,15 +140,6 @@ const HOLD := {"secs": 4.0, "dps": 8.0, "grip": 55.0}      # la presa della Cont
 const GUARD_AMMO := 8
 const BOSS_EVERY := 5
 const LAST_FLOOR := 10      # il tetto
-const PICK_TIME := 20.0
-
-const TIERS: Array[Dictionary] = [
-	{"name": "Bronzo", "time": 40.0, "color": Color(0.8, 0.5, 0.25)},
-	{"name": "Argento", "time": 75.0, "color": Color(0.75, 0.8, 0.88)},
-	{"name": "Oro", "time": 115.0, "color": Color(1.0, 0.8, 0.2)},
-	{"name": "Platino", "time": 165.0, "color": Color(0.5, 0.95, 1.0)},
-]
-const PREP_TIME := 40.0
 
 ## Temi delle stanze: colore del pavimento, luce, mobili [tipo, quantità]. "desks" = isole di scrivanie.
 const THEMES: Array[Dictionary] = [
@@ -161,14 +152,6 @@ const THEMES: Array[Dictionary] = [
 	{"name": "Mensa", "floor": Color(0.13, 0.13, 0.12), "light": Color(1.0, 0.95, 0.8), "desks": false, "items": [["fridge", 1], ["counter", 2], ["desk", 2], ["chair", 4]]},
 	{"name": "Sala riunioni", "floor": Color(0.085, 0.09, 0.12), "light": Color(1.0, 0.9, 0.75), "desks": false, "items": [["table", 1], ["chair", 5], ["cabinet", 2], ["plant", 2], ["partition", 1]]},
 ]
-
-
-static func tier_for(t: float) -> int:
-	var r := -1
-	for i in TIERS.size():
-		if t >= TIERS[i].time:
-			r = i
-	return r
 
 
 ## Indice di un personaggio dal suo id o codice; se non c'è, il primo.

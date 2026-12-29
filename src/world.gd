@@ -43,9 +43,9 @@ var _hot := {}                 # id di ciò che fuma -> sta per scoppiare
 var first := 1
 var server := false
 var doors := PackedFloat32Array()      # assalto che ogni porta regge ancora, in secondi
-var _door_t := 0.0
 var coffee := true              # da soli: ci si rialza una volta per piano
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
+var clock := 0.0               # game seconds: unlike the wall clock it follows pauses and speed=
 var _busy := {}                # mobile -> istante in cui torna libero
 var _spawn := 0.0
 var _wave := 0.4                # ritmo degli arrivi: sotto 1 calma, sopra ondata
@@ -55,6 +55,11 @@ var _left := 0
 var _gate := 0
 var _snap := 0.0
 var _exit_t := 0.0
+var stage := 0                 # phase of the siege (Balance.STAGES), the same on every computer
+var leaving := -1.0            # seconds left on the exit countdown, -1 = nobody is leaving
+var ready_set := {}            # peers who are done barricading
+var arrived := 0               # arrivals of this floor, before the alive limit (tests)
+var _waves: Array = []         # calm and rush pairs, still to come
 var _trap_id := 0
 var _hl := -1
 var _vit_t := 0.0
@@ -167,6 +172,8 @@ func sv_ready(who: int) -> void:
 	for t in items:
 		rpc_id(id, "cl_item", t, items[t].kind, items[t].type, items[t].pos, items[t].ammo)
 	rpc_id(id, "cl_phase", phase, phase_t, exit_open)
+	for q in ready_set:
+		rpc_id(id, "cl_ready", q, true)
 	rpc_id(id, "cl_goal", goal_n)
 
 
@@ -196,6 +203,7 @@ func cl_left(id: int) -> void:
 		players[id].queue_free()
 		players.erase(id)
 	_vit.erase(id)
+	ready_set.erase(id)
 
 
 func _start_pos(id: int) -> Vector2:
@@ -215,6 +223,12 @@ func new_room(lvl: int) -> void:
 	coffee = true
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
+	arrived = 0
+	_waves.clear()
+	_wave_t = 0.0
+	_spawn = 0.0
+	_exit_t = 0.0
+	_door_reset()
 	horde.sd = seed_value
 	horde.memo = memo
 	horde.roster = roster
@@ -240,7 +254,7 @@ func new_room(lvl: int) -> void:
 			_supply(p)
 	rpc("cl_phase", P.PREP, 0.0, false)
 	for i in room.entries.size():
-		for k in 4:
+		for k in int(Balance.TUNE.outside):
 			horde.spawn(0, i)
 	_push_vitals()
 
@@ -270,6 +284,8 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	hview.hurry = memo.get("speed", 1.0)
 	goal = Shift.goal(s, lvl)
 	goal_n = 0
+	ready_set.clear()
+	leaving = -1.0
 	combo = 0
 	combo_best = 0
 	_hl = -1
@@ -291,7 +307,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_phase(p: int, t: float, ex: bool) -> void:
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
-		print("ESITO %s piano=%d t=%.0f uccisi=%d serie=%d obiettivo=%s %d/%d circolare=%s" % ["superato" if p == P.CLEAR else "morti", level, t, kills, combo_best, goal.id, goal_n, goal.n, memo.id])
+		print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
 	if p != phase and p >= P.CLEAR and trial == "":
 		_record(p)
 	if p != phase:
@@ -301,10 +317,49 @@ func cl_phase(p: int, t: float, ex: bool) -> void:
 			P.OVER: Sfx.ui("powerdown")
 	phase = p as P
 	phase_t = t
-	if ex and not exit_open:
-		Sfx.ui("exit")
+	stage = Balance.stage_at(t) if p >= P.SIEGE else 0
+	if ex != exit_open and p <= P.SIEGE:
+		if ex:
+			Sfx.ui("exit")
+		view.light_exit(ex)
+	elif p == P.CLEAR or p == P.WIN:
 		view.open_exit()
 	exit_open = ex
+	if p != P.SIEGE:
+		leaving = -1.0
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_leaving(secs: float) -> void:
+	leaving = secs
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_ready(q: int, on: bool) -> void:
+	if on:
+		ready_set[q] = true
+	else:
+		ready_set.erase(q)
+	if players.has(q):
+		Sfx.at2("click", players[q].pos)
+
+
+## Done barricading: when everyone says so the siege starts at once.
+@rpc("any_peer", "call_local", "reliable")
+func sv_barricaded(on: bool) -> void:
+	var q := _caller()
+	if phase == P.PREP and players.has(q) and on != ready_set.has(q):
+		rpc("cl_ready", q, on)
+
+
+func all_ready() -> bool:
+	return not players.is_empty() and players.keys().all(func(q: int) -> bool: return ready_set.has(q))
+
+
+## Is this spot inside the lit square in front of the exit?
+func in_square(p: Vector2) -> bool:
+	var d: Vector2 = p - room.exit.pos
+	return d.dot(room.exit.dir) < Balance.SQUARE.y and absf(d.cross(room.exit.dir)) < Balance.SQUARE.x * 0.5
 
 
 func _record(p: int) -> void:
@@ -329,56 +384,62 @@ func cl_open(i: int) -> void:
 func _server_phase(dt: float) -> void:
 	match phase:
 		P.PREP:
-			if phase_t >= (2.0 if bench > 0 else 5.0 if trial != "" else DB.PREP_TIME):
+			if phase_t >= (2.0 if bench > 0 else 5.0 if trial != "" else Balance.BARRICADE) or all_ready():
 				rpc("cl_phase", P.SIEGE, 0.0, false)
-				doors.clear()
+				_door_reset()
 				_boss_z = null
 				if level % DB.BOSS_EVERY == 0 and bench == 0:
 					_boss_z = horde.spawn(DB.BOSS, 0)
-					_boss_z.hp *= 1.0 + 0.6 * (players.size() - 1)
+					_boss_z.hp *= 1.0 + Balance.BOSS_TEAM * (players.size() - 1)
 					_boss_z.speed = DB.ZOMBIES[DB.BOSS].speed
 					_boss_z.set_meta("max", _boss_z.hp)
 		P.SIEGE:
-			_door_t -= dt
 			_goal_clock()
-			for i in room.entries.size():
-				if not room.entries[i].open:
-					_assault(i, dt)
-			_spawner(dt)
+			horde.hold = Balance.quiet(phase_t) and bench == 0 and trial == ""
+			if not horde.hold:
+				for i in room.entries.size():
+					if not room.entries[i].open:
+						_assault(i, dt)
+				_spawner(dt)
 			if _boss_z:
 				var b := maxf(0.0, _boss_z.hp / _boss_z.get_meta("max"))
 				if absf(b - boss) > 0.004:
 					rpc("cl_boss", b)
-			if trial == "" and not exit_open and phase_t >= DB.TIERS[0].time and (_boss_z == null or _boss_z.hp <= 0.0):
-				rpc("cl_phase", P.SIEGE, phase_t, true)
-			var up := 0
-			var at := 0
-			for q in players:
-				if _vit[q].down:
-					if _vit[q].get("self", 0.0) > 0.0:         # si sta rialzando da solo
-						up += 1
-					continue
-				up += 1
-				var d: Vector2 = players[q].pos - room.exit.pos
-				if d.dot(room.exit.dir) < 1.6 and absf(d.cross(room.exit.dir)) < 0.9:
-					at += 1
-			if up == 0:
+			_server_exit(dt)
+			if phase == P.SIEGE and not players.keys().any(func(q: int) -> bool: return not _vit[q].down or _vit[q].get("self", 0.0) > 0.0):
 				rpc("cl_phase", P.OVER, phase_t, false)
-			_exit_t = _exit_t + dt if exit_open and at == up and up > 0 else 0.0
-			if _exit_t > 1.0:
-				_exit_t = 0.0
-				if level >= DB.LAST_FLOOR:
-					rpc("cl_phase", P.WIN, phase_t, true)
-				else:
-					rpc("cl_phase", P.CLEAR, phase_t, true)
-					_deal()
 		_:
 			_exit_t += dt
-			if phase == P.CLEAR and _exit_t < DB.PICK_TIME and not offers.is_empty():
+			if phase == P.CLEAR and _exit_t < Balance.PICK_SECS and not offers.is_empty():
 				return
 			if _exit_t > (2.0 if phase == P.CLEAR else 7.0):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
+
+
+## The exit: lit only in its windows, and never while the CEO is alive. Everyone, standing, in the square for three seconds.
+func _server_exit(dt: float) -> void:
+	var n := Balance.stage_at(phase_t)
+	var ceo := _boss_z != null and _boss_z.hp > 0.0
+	var lit: bool = trial == "" and bench == 0 and not ceo and (Balance.STAGES[n].exit or _exit_t > 0.0)      # a countdown that has started may finish
+	if n != stage or lit != exit_open:
+		rpc("cl_phase", P.SIEGE, phase_t, lit)
+	var here := lit and players.keys().all(func(q: int) -> bool: return not _vit[q].down and in_square(players[q].pos))
+	if not here:
+		if _exit_t > 0.0:
+			_exit_t = 0.0
+			rpc("cl_leaving", -1.0)
+		return
+	if _exit_t == 0.0:
+		rpc("cl_leaving", Balance.LEAVE_SECS)
+	_exit_t += dt
+	if _exit_t >= Balance.LEAVE_SECS:
+		_exit_t = 0.0
+		if level >= DB.LAST_FLOOR:
+			rpc("cl_phase", P.WIN, phase_t, true)
+		else:
+			rpc("cl_phase", P.CLEAR, phase_t, true)
+			_deal()
 
 
 func _spawner(dt: float) -> void:
@@ -401,14 +462,22 @@ func _spawner(dt: float) -> void:
 			if horde.spawn(horde.rng.randi() % 2, horde.rng.randi() % room.entries.size()) == null:
 				break
 		return
-	var pf := 0.72 + 0.62 * (players.size() - 1)          # da soli l'orda è più rada
+	var secs := Balance.shift_secs(phase_t)
+	var due: float = Balance.arrivals(level, secs, players.size()) * memo.get("spawn", 1.0)
 	_wave_t -= dt
-	if _wave_t <= 0.0:                                    # calma e ondate a caso: in media il ritmo resta quello
-		_wave_t = horde.rng.randf_range(4.0, 11.0)
-		_wave = horde.rng.randf_range(1.35, 1.9) if _wave < 1.0 else horde.rng.randf_range(0.2, 0.55)
-	var cap := minf(20.0 + phase_t * 0.5 + level * 6, 130.0) * pf
-	_spawn += dt * (0.55 + phase_t * 0.013 + level * 0.15) * pf * memo.get("spawn", 1.0) * _wave
-	while _spawn >= _pack:                                # a gruppetti, dallo stesso ingresso
+	if _wave_t <= 0.0:                                    # calm and rush come in pairs of equal length: on average exactly the formula
+		if _waves.is_empty():
+			var calm := horde.rng.randf_range(0.2, 0.55)
+			var length := horde.rng.randf_range(4.0, 9.0)
+			_waves = [[calm, length], [2.0 - calm, length]]
+			if horde.rng.randf() < 0.5:
+				_waves.reverse()
+		var next: Array = _waves.pop_front()
+		_wave = next[0]
+		_wave_t += next[1]
+	var cap := Balance.alive_limit(due)
+	_spawn += dt * due / 10.0 * _wave
+	while _spawn >= _pack:                                # small groups, each from one entrance
 		_spawn -= 1.0
 		_left -= 1
 		_pack = 1.0
@@ -416,8 +485,9 @@ func _spawner(dt: float) -> void:
 			_left = horde.rng.randi_range(1, 5)
 			_pack = float(_left)
 			_gate = horde.rng.randi() % room.entries.size()
+		arrived += 1
 		if horde.list.size() < cap:
-			horde.spawn(BRUTE if memo.id == "promo" and horde.rng.randf() < 0.07 else horde.pick_type(level, phase_t), _gate)
+			horde.spawn(BRUTE if memo.id == "promo" and horde.rng.randf() < 0.07 else horde.pick_type(level, secs), _gate)
 
 
 # ---------- danni ----------
@@ -608,9 +678,9 @@ func _last_gift(type: int, p: Vector2) -> void:
 ## Oro e platino danno due scelte.
 func _deal() -> void:
 	offers.clear()
-	var tier := mini(DB.TIERS.size() - 1, maxi(0, DB.tier_for(phase_t)) + int(memo.id == "blackout"))
+	var tier: int = Balance.STAGES[stage].up
 	for q in players:
-		_offer(q, tier, (2 if tier >= 2 else 1) + int(goal_done()))
+		_offer(q, tier, 1)
 
 
 func _offer(q: int, tier: int, left: int) -> void:
@@ -1036,7 +1106,7 @@ func _caller() -> int:
 
 
 func _may(id: int, q: int) -> bool:
-	if not room.furn.has(id) or not players.has(q) or _vit[q].down or Time.get_ticks_msec() < _busy.get(id, 0):
+	if not room.furn.has(id) or not players.has(q) or _vit[q].down or clock < _busy.get(id, 0):
 		return false
 	var r := room.rect_of(room.furn[id])
 	return Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL).grow(1.3).has_point(players[q].pos)
@@ -1058,7 +1128,7 @@ func sv_push(id: int, opts: Array[Vector2i]) -> void:
 		if not _clear_of_players(id, f.type, f.c + d, f.rot, f.toppled, movers, Vector2(d) * Room.CELL) or not horde.make_way(id, f.c + d, f.rot, f.toppled, Vector2(d)):
 			continue
 		var dur: float = DB.FURN[f.type].push / pow(movers.size(), 0.8) / (1.0 + players[q].stat("push"))
-		_busy[id] = Time.get_ticks_msec() + int(dur * 1000)
+		_busy[id] = clock + dur
 		rpc("cl_furn", id, f.c + d, f.rot, f.toppled, dur, movers, Vector2(d) * Room.CELL)
 		_shove(id)
 		return
@@ -1093,12 +1163,16 @@ func _kicked(id: int, dir: Vector2) -> void:
 	horde.mark_dirty()
 
 
+func _door_reset() -> void:
+	doors.resize(room.entries.size())
+	for k in doors.size():
+		doors[k] = DB.DOOR_TIME + k * DB.DOOR_STEP
+
+
 ## Gli zombie sfondano una porta: se un mobile la puntella ci mettono molto di più.
 func _assault(i: int, dt: float) -> void:
 	if doors.size() != room.entries.size():
-		doors.resize(room.entries.size())
-		for k in doors.size():
-			doors[k] = DB.DOOR_TIME + k * DB.DOOR_STEP
+		_door_reset()
 	var held := room.propped(room.entries[i])
 	doors[i] -= dt * (DB.DOOR_HELD if held else 1.0)
 	if doors[i] <= 0.0:
@@ -1128,7 +1202,7 @@ func sv_rotate(id: int) -> void:
 			return
 	if not horde.make_way(id, c, (f.rot + 1) % 4, f.toppled, Vector2.ZERO):
 		return
-	_busy[id] = Time.get_ticks_msec() + 350
+	_busy[id] = clock + 0.35
 	rpc("cl_furn", id, c, (f.rot + 1) % 4, f.toppled, 0.3, PackedInt32Array(), Vector2.ZERO)
 	_shove(id)
 
@@ -1145,7 +1219,7 @@ func sv_topple(id: int) -> void:
 	for o in players:
 		if o != q and _touches(r, players[o].pos):
 			return
-	_busy[id] = Time.get_ticks_msec() + 500
+	_busy[id] = clock + 0.5
 	rpc("cl_furn", id, t.c, t.rot, true, 0.45, PackedInt32Array(), Vector2.ZERO)
 	var d := Vector2(Room.DIRS[t.rot])               # schiaccia chi c'è sotto
 	_by = "crush"
@@ -1212,7 +1286,7 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 				var home := _homer(q, w)
 				r = horde.arc(o, d.normalized(), w, mul * (2.0 if home else 1.0))
 				if r.hits > 0 and w.has("homer"):
-					_homers[q] = [0 if home else _homers.get(q, [0, 0.0])[0] + 1, Time.get_ticks_msec()]
+					_homers[q] = [0 if home else _homers.get(q, [0, 0.0])[0] + 1, clock]
 					if home:
 						rpc("cl_homer", q, o + d.normalized())
 			"chain": r = horde.chain(o, d.normalized(), w, mul)
@@ -1247,9 +1321,9 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 func _homer(q: int, w: Dictionary) -> bool:
 	if not w.has("homer"):
 		return false
-	var h: Array = _homers.get(q, [0, 0])
-	if Time.get_ticks_msec() - h[1] > 2500:
-		_homers[q] = [0, 0]
+	var h: Array = _homers.get(q, [0, 0.0])
+	if clock - h[1] > 2.5:
+		_homers[q] = [0, 0.0]
 		return false
 	if h[0] < w.homer - 1:
 		return false
@@ -1609,6 +1683,10 @@ func _physics_process(dt: float) -> void:
 		return
 	if phase <= P.SIEGE:
 		phase_t += dt
+	if phase == P.SIEGE and not server:
+		stage = Balance.stage_at(phase_t)
+	if leaving > 0.0:
+		leaving = maxf(0.0, leaving - dt)
 	hview.now = phase_t
 	if server:
 		horde.now = phase_t
@@ -1763,6 +1841,7 @@ func _voices(dt: float, m: Player) -> void:
 
 
 func _process(dt: float) -> void:
+	clock += dt
 	var m := me()
 	if m == null or room == null:
 		return

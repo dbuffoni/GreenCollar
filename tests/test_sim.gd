@@ -178,12 +178,14 @@ func t_perf() -> void:
 	var big := Room.new(); big.generate(5, 3)
 	for e in big.entries: e.open = true
 	h.setup(big, 1); h.players = {1: Vector2(big.w, big.h) * 0.25}
-	for i in 150: h.spawn(i % 2, i % big.entries.size())
-	for k in 200: h.tick(1.0 / 30)
-	var t0 := Time.get_ticks_usec()
-	for k in 200: h.tick(1.0 / 30)
-	var ms := (Time.get_ticks_usec() - t0) / 200000.0
-	ok(ms < 10.0, "150 zombie: %.2f ms per tick (30 al secondo)" % ms)
+	var t0 := 0
+	for n in [150, Balance.MAX_ALIVE]:
+		while h.list.size() < n: h.spawn(h.list.size() % 2, h.list.size() % big.entries.size())
+		for k in 200: h.tick(1.0 / 30)
+		t0 = Time.get_ticks_usec()
+		for k in 200: h.tick(1.0 / 30)
+		var ms := (Time.get_ticks_usec() - t0) / 200000.0
+		ok(ms < 10.0, "%d zombies: %.2f ms per tick (30 per second)" % [n, ms])
 	t0 = Time.get_ticks_usec()
 	for k in 50: big.compute_flow([Vector2i(10, 10)])
 	print("       campo percorsi: %.2f ms" % ((Time.get_ticks_usec() - t0) / 50000.0))

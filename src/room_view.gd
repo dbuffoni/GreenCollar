@@ -50,6 +50,7 @@ var turrets := {}
 var traps := {}
 var floor_mat: ShaderMaterial
 var exit_light: OmniLight3D
+var exit_square: MeshInstance3D
 var _t := 0.0
 var _flicker: Array[OmniLight3D] = []
 
@@ -61,6 +62,21 @@ static func prop(n: String) -> Node3D:
 		o.add_child(e)
 		return o
 	return load("res://assets/props/%s.glb" % n).instantiate()
+
+
+func _square() -> MeshInstance3D:
+	exit_square = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Balance.SQUARE
+	exit_square.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.2, 1.0, 0.45, 0.42)
+	exit_square.material_override = m
+	exit_square.position = Vector3(0, 0.035, Balance.SQUARE.y * 0.5 + 0.1)
+	exit_square.visible = false
+	return exit_square
 
 
 func build(r: Room) -> void:
@@ -117,6 +133,15 @@ func build(r: Room) -> void:
 		if is_exit:
 			exit_light = l
 			exit_light.light_energy = 0.4
+			node.add_child(_square())
+			var sign3d := Label3D.new()
+			sign3d.text = "EXIT"
+			sign3d.font_size = 96
+			sign3d.outline_size = 20
+			sign3d.pixel_size = 0.004
+			sign3d.modulate = Color(0.45, 1.0, 0.6)
+			sign3d.position = Vector3(0, 2.32, 0.16)
+			node.add_child(sign3d)
 		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "bang": 0.0, "open": false})
 	for f in r.furn.values():
 		add_furn(f)
@@ -350,8 +375,14 @@ func lights_out() -> void:
 	_flicker.clear()
 
 
+## The square on the floor and the green light: leaving is allowed.
+func light_exit(on: bool) -> void:
+	exit_light.light_energy = 3.5 if on else 0.4
+	exit_square.visible = on
+
+
+## The team walks out: only now does the door open.
 func open_exit() -> void:
-	exit_light.light_energy = 3.5
 	var leaf: Node3D = entry_nodes[-1].leaf
 	create_tween().tween_property(leaf, "position:y", -2.2, 0.8)
 

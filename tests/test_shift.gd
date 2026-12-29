@@ -59,8 +59,6 @@ func _initialize() -> void:
 	w.combo_t = 0.05
 	await create_timer(0.2).timeout
 	ok(w.combo == 0 and w.combo_best == 90, "la serie finisce, la migliore resta")
-	w._deal()
-	ok(w.offers[1].left == 2, "obiettivo raggiunto: una scelta in più")
 	w.goal = Shift.GOALS[4]; w.goal_n = 5
 	w._goal(0, true)
 	w._goal(1)

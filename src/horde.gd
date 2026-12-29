@@ -248,7 +248,7 @@ func _seen(z: Z, near: float, far: float) -> int:
 
 
 func _trap_near(z: Z) -> int:
-	if DB.ZOMBIES[z.type].id != "developer":
+	if DB.ZOMBIES[z.type].id != "developer" or not Gore.able("developer", z.cut):
 		return 0
 	var best := 0
 	var bd := 6.0
@@ -264,7 +264,7 @@ func _trap_near(z: Z) -> int:
 ## È il momento della sua azione? Se sì la comincia.
 func _special(z: Z) -> bool:
 	var d: Dictionary = DB.ZOMBIES[z.type]
-	if not d.has("act") or z.state == S.ATTACK and z.timer > 0.0 and d.id != "accountant":
+	if not d.has("act") or not Gore.able(d.id, z.cut) or z.state == S.ATTACK and z.timer > 0.0 and d.id != "accountant":
 		return false
 	z.act_cd = rng.randf_range(0.3, 0.45)              # se non è il momento, ci ripensa fra poco
 	var who := 0
@@ -689,7 +689,9 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) ->
 		z.grip -= dmg
 		if z.grip <= 0.0 and z.hp > 0.0:
 			z.stun = maxf(z.stun, 1.2)
-	if by.get("how", "") != "" and Gore.has(z.type):
+	if z.hp <= 0.0 and DB.ZOMBIES[z.type].has("boom"):      # chi esplode va in pezzi, comunque muoia
+		by = {"how": "blast"}
+	if by.get("how", "") != "":
 		_gore(z, dir, by)
 	if z.hp <= 0.0:
 		stop_act(z)
@@ -708,14 +710,17 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) ->
 
 ## Il colpo si vede: pezzi che si staccano, corpo che reagisce.
 func _gore(z: Z, dir: Vector2, by: Dictionary) -> void:
-	var g := Gore.strike(z, dir, by, z.hp <= 0.0, gore_rng)
-	z.cut |= g.part
-	if z.entry >= 0 and z.hp > 0.0:                    # sulla porta spinge e basta
+	var dead := z.hp <= 0.0
+	if not dead and (z.entry >= 0 or leaping(z)):      # sulla porta spinge e basta; in volo non cade
+		return
+	var g := Gore.strike(z, dir, by, dead, gore_rng)
+	if z.act > 0.0 and not g.part and not by.how in ["bat", "homer"]:      # a metà di un'azione un colpo qualsiasi non lo distrae
 		g.clip = ""
-	if g.secs > 0.0 and g.clip != "":
+	z.cut |= g.part
+	if not dead and g.clip != "":
 		z.react = g.secs + 0.5
 		if g.secs > 0.5 and (g.secs > 0.8 or z.state != S.ATTACK):      # un graffio non ferma né un passo né un morso
-			z.stun = maxf(z.stun, g.secs * (1.0 if g.part else 0.6))
+			z.stun = maxf(z.stun, g.secs * (1.0 if g.part else 0.6 * minf(1.0, DB.ZOMBIES[z.type].get("kb", 1.0) + 0.1)))
 	if g.clip != "" or g.part:
 		hurt.emit(z.id, g.clip, g.part, by.how, g.secs, dir)
 

@@ -382,7 +382,8 @@ func _spawner(dt: float) -> void:
 				if DB.WEAPONS[k].reserve > 0: me().ammo[k][1] = DB.WEAPONS[k].reserve
 				elif DB.WEAPONS[k].reserve == 0: me().ammo[k][0] = DB.WEAPONS[k].mag
 			if horde.list.size() < 16:
-				horde.spawn(0, horde.rng.randi() % room.entries.size())
+				var t := horde.rng.randi() % DB.ZOMBIES.size()      # metà impiegati, metà tutti gli altri
+				horde.spawn(0 if t == DB.BOSS or horde.rng.randf() < 0.45 else t, horde.rng.randi() % room.entries.size())
 		return
 	if bench > 0:
 		while horde.list.size() < bench:
@@ -757,7 +758,7 @@ func _server_turrets(dt: float) -> void:
 		if best:
 			t.cd = 0.2
 			var dir: Vector2 = (best.pos - t.pos).normalized()
-			horde.damage(best, 16.0, dir, 0.6)
+			horde.damage(best, 16.0, dir, 0.6, 0.0, {"how": "auto"})
 			rpc("cl_turret_shot", id, dir, bd)
 
 

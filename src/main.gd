@@ -223,7 +223,7 @@ func _menu() -> void:
 	_button(d[1], "Revisione personaggi", _review)
 	_text(d[1], 16).text = "Ogni zombie e ogni sua animazione da vicino,\ncon codice, descrizione e foto"
 	_button(d[1], "Prova impatti", _trial)
-	_text(d[1], 16).text = "Solo Impiegati, tutte le armi a terra,\nmunizioni infinite e nessun danno"
+	_text(d[1], 16).text = "Tutti i personaggi, tutte le armi a terra,\nmunizioni infinite e nessun danno"
 	_button(d[1], "Torna al menu", func() -> void: _dev(false))
 	var p := _overlay(Color(0, 0, 0, 0.72), "PAUSA CAFFÈ")
 	pause = p[0]

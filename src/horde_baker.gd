@@ -36,7 +36,7 @@ const CLIPS := {
 	"run_flail": ["run_flail", 0.0, -1.0, true, 0],
 	"run_fast": ["run_fast", 0.0, -1.0, true, 0],
 }
-## Reazioni ai colpi e morti di Gore, solo per i corpi che si smembrano. Tagliate intorno al colpo.
+## Reazioni ai colpi e morti di Gore. Tagliate intorno al colpo.
 const HITS := {
 	"hit_left": ["hit_left", 1.0, 1.75, false, 0],
 	"hit_right": ["hit_right", 0.1, 1.0, false, 0],
@@ -129,9 +129,7 @@ static func light(m: Mesh, max_tris: int) -> ArrayMesh:
 
 
 static func key(body: String) -> String:
-	if body in Gore.BODIES:
-		return str(hash([CLIPS, HITS, ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordeView.FURY]))
-	return str(hash([CLIPS, OWN[body], ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordeView.FURY]))
+	return str(hash([CLIPS, HITS, OWN[body], ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordeView.FURY]))
 
 
 ## scene: il modello, coi socket; sk e ap: scheletro e animazioni dello stesso rig. speeds: animazione -> m/s.
@@ -157,10 +155,9 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 	var row := 0
 	var all := CLIPS.duplicate()
 	all.merge(OWN[body])
-	if body in Gore.BODIES:
-		all.merge(HITS)
-		for i in bn:
-			out.rest.append(rel * sk.get_bone_global_rest(bone_of[i]).origin)
+	all.merge(HITS)
+	for i in bn:
+		out.rest.append(rel * sk.get_bone_global_rest(bone_of[i]).origin)
 	for c: String in all:
 		var d: Array = all[c]
 		if not ap.has_animation(d[0]):

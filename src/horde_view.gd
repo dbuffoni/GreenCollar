@@ -65,6 +65,7 @@ class V:
 	var hit_rate := 1.0
 	var fate := ""           # come morirà
 	var push := 1.0
+	var prone := false       # striscia
 	var hold := 0.0          # fermo immagine sul colpo
 	var jets: Array = []     # [osso, secondi]: sangue che zampilla
 	var trail := 0.0
@@ -87,6 +88,7 @@ class Bit:
 	var t := 0.0
 	var drip := 0.0
 	var rest := false
+	var gun := false         # la mano stringe ancora la pistola
 
 const BITS := 40
 var bits: Array[Bit] = []
@@ -217,6 +219,8 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.high = _pick(HIGHS, id / 2)
 		v.low = _pick(LOWS, id / 2)
 		v.cut = scars.get(id, 0)
+		v.prone = Gore.low(type, v.cut)
+		v.armed = v.armed and not v.cut & Gore.RIGHT_ARM
 		items[id] = v
 	v.tpos = pos
 	v.tyaw = yaw
@@ -282,8 +286,11 @@ func kill(id: int, dir: Vector2) -> Vector2:
 	v.vel = dir * 2.2 * v.push
 	scars.erase(id)
 	v.hit = ""
-	_set_clip(v, v.fate if v.fate != "" else _pick(DEATHS, id))
-	v.t = 0.25 if v.fate == "" else 0.0
+	if v.prone:                                             # era già a terra: si ferma lì
+		_set_clip(v, "crawl")
+	else:
+		_set_clip(v, v.fate if v.fate != "" else _pick(DEATHS, id))
+		v.t = 0.25 if v.fate == "" else 0.0
 	corpses.append(v)
 	if corpses.size() > 60:
 		corpses.pop_front()
@@ -316,11 +323,15 @@ func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vecto
 		for p: int in Gore.list(part):
 			_sever(v, p, how, dir)
 	v.cut |= part
+	v.prone = v.prone or clip.begins_with("lose_leg") or how == "" and part & Gore.LEGS != 0
+	if part & Gore.RIGHT_ARM:
+		v.armed = false
 	v.turn = -1
 	_gait(id, v)
 	if clip.begins_with("death"):
 		v.fate = clip
 		v.push = {"pellet": 1.8, "blast": 2.4, "homer": 3.4, "bat": 1.7, "heavy": 2.0}.get(how, 1.0)
+		v.push = 1.0 + (v.push - 1.0) * DB.ZOMBIES[v.type].get("kb", 1.0)      # i colossi non volano
 	elif clip != "":
 		v.prev = _frame(v)
 		v.blend = 1.0
@@ -367,6 +378,7 @@ func _sever(v: V, part: int, how: String, dir: Vector2) -> void:
 	o.r = d[3]
 	o.b = Basis(Vector3.UP, v.yaw)
 	o.p = _world(v, o.c)
+	o.gun = v.armed and part & Gore.RIGHT_ARM != 0
 	var kick: Vector2 = {"homer": Vector2(9.0, 4.2), "bat": Vector2(5.0, 3.0), "axe": Vector2(1.6, 3.8), "blast": Vector2(5.5, 5.0), "pellet": Vector2(4.5, 2.6)}.get(how, Vector2(2.6, 2.6))
 	o.v = to * kick.x * randf_range(0.8, 1.2) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.9 + Vector3(0, kick.y * randf_range(0.8, 1.15), 0)
 	o.w = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * randf_range(6.0, 13.0)
@@ -418,6 +430,12 @@ func _fly(o: Bit, dt: float) -> void:
 	var at := o.p - m * o.c - Vector3(0, maxf(0.0, o.t - 10.0) * 0.12, 0)
 	for r in 3:
 		o.body.buf[i + r * 4] = m.x[r]; o.body.buf[i + r * 4 + 1] = m.y[r]; o.body.buf[i + r * 4 + 2] = m.z[r]; o.body.buf[i + r * 4 + 3] = at[r]
+	if o.gun:
+		var h := o.body.hand
+		var g := o.frame * 12
+		var x := Transform3D(m, at) * Transform3D(Vector3(h[g], h[g + 4], h[g + 8]), Vector3(h[g + 1], h[g + 5], h[g + 9]), Vector3(h[g + 2], h[g + 6], h[g + 10]), Vector3(h[g + 3], h[g + 7], h[g + 11])) * _gun_xf
+		for r in 3:
+			_gbuf.append_array([x.basis.x[r], x.basis.y[r], x.basis.z[r], x.origin[r]])
 	o.body.buf[i + 12] = o.tint.r; o.body.buf[i + 13] = o.tint.g; o.body.buf[i + 14] = o.tint.b; o.body.buf[i + 15] = -o.part
 	o.body.buf[i + 16] = o.frame; o.body.buf[i + 17] = 0.0; o.body.buf[i + 18] = 0.0; o.body.buf[i + 19] = 0.0
 
@@ -525,7 +543,7 @@ func _process(dt: float) -> void:
 				_set_clip(v, v.hit)
 			sp = v.hit_rate
 			lift = 0.0
-		elif v.cut & Gore.LEGS and v.state != Horde.S.CHASE:      # da terra non si alza più nessuno
+		elif v.prone and v.state != Horde.S.CHASE:      # da terra non si alza più nessuno
 			_set_clip(v, "crawl")
 			sp = 0.25 if v.state in [Horde.S.STUN, Horde.S.SHOCKED, Horde.S.FALLEN] else 1.6
 		elif v.cut & Gore.LEFT_ARM and v.cut & Gore.RIGHT_ARM and v.state == Horde.S.ATTACK:
@@ -548,7 +566,7 @@ func _process(dt: float) -> void:
 			_write(v, DB.ZOMBIES[v.type].scale * v.size)
 			continue
 		v.dead += dt
-		v.t += dt * (1.9 if v.fate == "" else 1.3)
+		v.t += dt * (maxf(0.0, 1.0 - v.dead * 2.5) if v.prone else 1.9 if v.fate == "" else 1.3)
 		if not v.jets.is_empty():
 			_bleed(v, dt)
 		v.pos = room.slide(v.pos, v.vel * dt) if room else v.pos + v.vel * dt

@@ -87,7 +87,7 @@ func _shot(z: Horde.Z) -> void:
 			reach = r.dot(d)
 			who = q
 	if who is Horde.Z:
-		w.horde.damage(who, 40.0, d, 2.5, 0.25)
+		w.horde.damage(who, 40.0, d, 2.5, 0.25, {"how": "shot"})
 	elif who is int:
 		w._hurt(who, DB.ZOMBIES[z.type].dmg)
 	else:

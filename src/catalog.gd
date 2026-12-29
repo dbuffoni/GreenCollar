@@ -62,7 +62,7 @@ const COMMON := {
 	"run_flail": [54, "Corsa agitata", "Corre scomposto, con le braccia che salgono e scendono davanti al petto."],
 	"run_fast": [55, "Scatto", "Corsa a tutta velocità, testa in avanti."],
 }
-## Reazioni ai colpi e morti per arma, per ora solo sui corpi di Gore.BODIES.
+## Reazioni ai colpi e morti per arma.
 const HITS := {
 	"hit_left": [60, "Colpo alla spalla sinistra", "La spalla sinistra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato."],
 	"hit_right": [61, "Colpo alla spalla destra", "La spalla destra scatta indietro. Revolver, pistola e armi automatiche, quando il colpo passa da quel lato."],
@@ -124,7 +124,7 @@ static func who(body: String) -> String:
 
 ## Le animazioni di un corpo, in ordine di numero.
 static func clips(body: String) -> Array:
-	return COMMON.keys() + OWN[body].keys() + (HITS.keys() if body in Gore.BODIES else [])
+	return COMMON.keys() + OWN[body].keys() + HITS.keys()
 
 
 static func code(body: String, clip: String) -> String:
@@ -164,6 +164,8 @@ static func used(body: String, clip: String) -> bool:
 					got[c] = true
 			_gaits[body] = got
 		return _gaits[body].has(clip)
+	if HITS.has(clip):
+		return Gore.uses(DB.ZOMBIES[type_of(body)].id, clip)
 	return clip != "crawl" or type_of(body) != DB.BOSS
 
 
@@ -209,9 +211,10 @@ static func markdown() -> String:
 	by.sort_custom(func(a: String, b: String) -> bool: return Gait.SPEED[a] < Gait.SPEED[b])
 	for c: String in by:
 		s += "| **A%02d** | %s | %s |\n" % [COMMON[c][0], COMMON[c][1], ("%.2f" % Gait.SPEED[c]).replace(".", ",")]
-	s += "\n## Impatti\n\nPer ora solo per: %s.\n\n| numero | nome | descrizione |\n|---|---|---|\n" % ", ".join(Gore.BODIES.map(who))
+	s += "\n## Impatti\n\n| numero | nome | descrizione | chi la usa in gioco |\n|---|---|---|---|\n"
 	for c: String in HITS:
-		s += "| **A%02d** | %s | %s |\n" % HITS[c]
+		var no := bodies().filter(func(b: String) -> bool: return not used(b, c)).map(who)
+		s += "| **A%02d** | %s | %s | %s |\n" % (HITS[c] + ["tutti" if no.is_empty() else "tutti tranne " + ", ".join(no)])
 	s += "\n## Animazioni proprie\n\n| codice | personaggio | nome | descrizione |\n|---|---|---|---|\n"
 	for b: String in PEOPLE:
 		for c: String in OWN[b]:

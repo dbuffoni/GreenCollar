@@ -1,9 +1,8 @@
 class_name Gore
 extends RefCounted
 ## Smembramento e reazioni ai colpi. Il server sceglie qui che cosa si stacca e quale animazione parte; HordeView lo disegna.
-## Prova su un solo corpo: gli altri continuano come prima.
 
-const BODIES := ["z07_clerk"]
+const STRONG := ["heavy", "homer", "axe", "blast"]      # gli unici colpi che mutilano un colosso ancora vivo
 enum {HEAD = 1, ARM_L = 2, ARM_R = 4, FORE_L = 8, FORE_R = 16, LEG_L = 32, LEG_R = 64, SHIN_L = 128, SHIN_R = 256}
 const LEFT_ARM := ARM_L | FORE_L
 const RIGHT_ARM := ARM_R | FORE_R
@@ -30,8 +29,27 @@ const CLIPS := ["", "hit_left", "hit_right", "hit_chest", "hit_gut", "hit_head",
 const SHOW := {"lose_arm_left": ARM_L, "lose_arm_right": ARM_R, "lose_leg_left": SHIN_L, "lose_leg_right": SHIN_R, "death_headless": HEAD, "death_headless_b": HEAD}
 
 
-static func has(type: int) -> bool:
-	return DB.ZOMBIES[type].body in BODIES
+## Chi striscia, per natura o perché senza una gamba: niente cadute né morti da in piedi.
+static func low(type: int, cut: int) -> bool:
+	return cut & LEGS != 0 or DB.ZOMBIES[type].id == "crawler"
+
+
+## Con quello che gli resta può ancora fare la sua azione speciale?
+static func able(id: String, cut: int) -> bool:
+	if cut & LEGS:
+		return false
+	match id:
+		"janitor", "accountant": return cut == 0
+		"guard", "cleaner": return not cut & RIGHT_ARM
+		"developer": return not (cut & LEFT_ARM and cut & RIGHT_ARM)
+	return true
+
+
+## Questo personaggio può fare questa clip? L'Amministratore da vivo non si scompone; l'Addetto pulizie solo per colpi pesanti.
+static func uses(id: String, clip: String) -> bool:
+	if clip.begins_with("death") or not id in ["ceo", "janitor"]:
+		return true
+	return id == "janitor" and (clip.begins_with("lose") or clip in ["hit_blast", "hit_bat_left", "hit_bat_right"])
 
 
 ## Che tipo di colpo dà quest'arma.
@@ -50,6 +68,10 @@ static func how(w: Dictionary) -> String:
 ## Decide l'esito di un colpo: {part, clip, secs}. off: di quanto è passato di lato (m, + = destra di chi spara); near: distanza.
 static func strike(z: Horde.Z, dir: Vector2, by: Dictionary, dead: bool, rng: RandomNumberGenerator) -> Dictionary:
 	var h: String = by.how
+	var who: String = DB.ZOMBIES[z.type].id
+	if who == "ceo" and not dead:
+		return {"part": 0, "clip": "", "secs": 0.0}
+	var down := low(z.type, z.cut)
 	var c: Array = CUT[h]
 	var face := Vector2(sin(z.yaw), cos(z.yaw))
 	var behind := face.dot(dir) > 0.4
@@ -60,13 +82,17 @@ static func strike(z: Horde.Z, dir: Vector2, by: Dictionary, dead: bool, rng: Ra
 	var odds: float = c[0] if dead else c[1]
 	if h == "pellet" and by.get("near", 0.0) > 3.5:                       # da lontano la rosa è larga: ferisce e basta
 		odds *= 0.25
+	if who == "janitor" and not dead and not h in STRONG:
+		odds = 0.0
 	var part := 0
 	if rng.randf() < odds:
 		for n in (rng.randi_range(1, c[3]) if dead else 1):
 			part |= _pick(z.cut | part, c[2], right if n == 0 else not right, dead, rng)
 	var clip := ""
 	var secs := 0.0
-	if dead:
+	if down:
+		pass                                                        # chi striscia continua a strisciare, o muore dov'è
+	elif dead:
 		if part & HEAD and not h in ["homer", "blast"]:
 			clip = ["death_headless", "death_headless_b"][rng.randi() % 2]
 		elif h in ["pellet", "blast", "heavy"]:
@@ -78,8 +104,6 @@ static func strike(z: Horde.Z, dir: Vector2, by: Dictionary, dead: bool, rng: Ra
 	elif part & LEGS:
 		clip = "lose_leg_right" if part & RIGHT_LEG else "lose_leg_left"
 		secs = 1.3
-	elif z.cut & LEGS:
-		pass                                                        # chi striscia continua a strisciare
 	elif part:
 		clip = "lose_arm_right" if part & RIGHT_ARM else "lose_arm_left"
 		secs = 1.1
@@ -91,6 +115,9 @@ static func strike(z: Horde.Z, dir: Vector2, by: Dictionary, dead: bool, rng: Ra
 				secs = 0.4 if h == "auto" else 0.6
 				if behind: clip = "hit_back"
 				else: clip = ["hit_chest", "hit_gut", "hit_head", "hit_leg", "hit_right" if right else "hit_left", "hit_right" if right else "hit_left"][rng.randi() % 6]
+	if clip != "" and not uses(who, clip):
+		clip = ""
+		secs = 0.0
 	return {"part": part, "clip": clip, "secs": secs}
 
 

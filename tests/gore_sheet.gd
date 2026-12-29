@@ -1,5 +1,5 @@
 extends SceneTree
-## Foglio dei tagli: -- file.png [corpo]. Sopra ogni parte persa, da due lati; sotto il volo dei pezzi nel tempo, un'arma per riga.
+## Foglio dei tagli: -- file.png. Ogni corpo con ogni parte persa (_corpi0, _corpi1), poi il volo dei pezzi nel tempo, un'arma per colonna.
 func _initialize() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	seed(5)
@@ -16,15 +16,19 @@ func _initialize() -> void:
 	var fx := Fx.new(); w.add_child(fx); hv.fx = fx
 	await process_frame
 	var parts := Gore.PARTS.keys()
-	for row in 2:
+	var names := hv.bodies.keys(); names.sort()
+	for row in names.size():
 		for i in parts.size():
-			var v := HordeView.V.new(); v.type = 0; v.body = hv.bodies.z07_clerk; v.clip = "walk"; v.t = 0.3; v.dead = 0.0
-			v.pos = Vector2(2 + i * 1.5, 4 + row * 3.4); v.yaw = 0.5 if row == 0 else 2.6; v.cut = parts[i]
+			var v := HordeView.V.new(); v.type = Catalog.type_of(names[row]); v.body = hv.bodies[names[row]]; v.clip = "walk"; v.t = 0.3; v.dead = 0.0
+			v.pos = Vector2(1.5 + i * 1.7 + (row / 5) * 17.0, 3 + (row % 5) * 3.6); v.yaw = 0.5 if i % 2 else 2.6; v.cut = parts[i]
 			hv.corpses.append(v)
-	cam.size = 5.2; cam.position = Vector3(8, 8, 17); cam.look_at(Vector3(8, 0.8, 5.6))
-	hv._process(0.0)
-	for i in 6: await process_frame
-	root.get_texture().get_image().save_png(out)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.size = 16.5
+	for half in 2:
+		cam.position = Vector3(8.3 + half * 17.0, 14, 24); cam.look_at(Vector3(8.3 + half * 17.0, 0.6, 10.2))
+		hv._process(0.0)
+		for i in 6: await process_frame
+		root.get_texture().get_image().save_png(out.replace(".png", "_corpi%d.png" % half))
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	hv.clear()
 	cam.size = 7.0; cam.position = Vector3(9, 11, 18); cam.look_at(Vector3(9, 0.4, 6))
 	var hows := ["shot", "pellet", "bat", "homer", "axe", "blast"]

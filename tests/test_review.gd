@@ -67,6 +67,7 @@ func _initialize() -> void:
 	r.seek(2.2)
 	r.seek(1.0)
 	ok(a == r._set.get_child(-1).position, "stesso istante, stessa scena, anche tornando indietro")
+	r.pick("z08_janitor", Catalog.clips("z08_janitor").back())
 	await key(KEY_DOWN)
 	ok(r.clip == "idle" and r.body == "z08_janitor", "giù: animazione successiva, dall'ultima si ricomincia")
 	await key(KEY_PAGEDOWN)

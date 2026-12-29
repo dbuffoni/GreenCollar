@@ -95,7 +95,7 @@ static func random_of(list: Array[Dictionary], rng: RandomNumberGenerator, level
 
 const DROP_CHANCE := 0.03   # probabilità che uno zombie lasci qualcosa
 
-## w: peso di comparsa; lvl: dal piano; ramp: peso in più per ogni minuto di assedio. brk: danni ai mobili. kb: quanto viene respinto.
+## w: peso di comparsa; lvl: piano del debutto, uno nuovo per piano (chi c'è davvero stanotte lo decide Shift.roster); ramp: peso in più per ogni minuto di assedio. brk: danni ai mobili. kb: quanto viene respinto.
 ## body: modello in assets/characters/staff. act: [durata, attesa fra due azioni, istante in cui l'azione fa effetto] (vedi Horde._special).
 const ZOMBIES: Array[Dictionary] = [
 	{"id": "clerk", "body": "z07_clerk", "name": "Impiegato", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 10.0, "lvl": 1, "ramp": 0.0},
@@ -105,17 +105,17 @@ const ZOMBIES: Array[Dictionary] = [
 	{"id": "janitor", "body": "z08_janitor", "name": "Addetto pulizie", "tip": "solleva i mobili e te li lancia", "act": [2.4, 8.0, 0.62],
 		"hp": 420.0, "speed": 1.0, "dmg": 22.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.16, "w": 0.35, "lvl": 3, "ramp": 0.35, "brk": 4.0, "kb": 0.25},
 	{"id": "manager", "body": "z03_manager", "name": "Manager", "tip": "vomita acido ed esplode: tienilo lontano", "act": [2.0, 7.0, 0.5],
-		"hp": 110.0, "speed": 1.0, "dmg": 8.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.06, "w": 0.7, "lvl": 3, "ramp": 0.4, "boom": 2.3},
+		"hp": 110.0, "speed": 1.0, "dmg": 8.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.06, "w": 0.7, "lvl": 5, "ramp": 0.4, "boom": 2.3},
 	{"id": "director", "body": "z02_director", "name": "Direttrice", "tip": "richiama e aizza chi le sta vicino", "act": [1.9, 8.0, 0.4],
-		"hp": 70.0, "speed": 1.4, "dmg": 6.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.4, "lvl": 4, "ramp": 0.2},
+		"hp": 70.0, "speed": 1.4, "dmg": 6.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.4, "lvl": 8, "ramp": 0.2},
 	{"id": "ceo", "body": "z01_ceo", "name": "Amministratore", "tip": "chi viene licenziato ha addosso tutta l'orda", "act": [2.0, 9.0, 0.4],
 		"hp": 2600.0, "speed": 1.7, "dmg": 34.0, "clip": "walk", "clip_speed": 1.1, "scale": 1.42, "w": 0.0, "lvl": 99, "ramp": 0.0, "brk": 8.0, "kb": 0.05},
 	{"id": "guard", "body": "z10_guard", "name": "Guardia", "tip": "spara a caso, anche agli altri zombie", "act": [2.1, 3.0, 0.3],
-		"hp": 85.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.7, "lvl": 2, "ramp": 0.15},
+		"hp": 85.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.7, "lvl": 4, "ramp": 0.15},
 	{"id": "developer", "body": "z05_developer", "name": "Developer", "tip": "disattiva le trappole: fermala prima", "act": [2.8, 1.0, 1.0],
-		"hp": 90.0, "speed": 1.5, "dmg": 7.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.5, "lvl": 3, "ramp": 0.15},
+		"hp": 90.0, "speed": 1.5, "dmg": 7.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.5, "lvl": 7, "ramp": 0.15},
 	{"id": "accountant", "body": "z06_accountant", "name": "Contabile", "tip": "ti afferra: sparale per liberarti", "act": [0.8, 6.0, 0.6],
-		"hp": 120.0, "speed": 1.35, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 4, "ramp": 0.2, "kb": 0.7},
+		"hp": 120.0, "speed": 1.35, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 6, "ramp": 0.2, "kb": 0.7},
 	{"id": "cleaner", "body": "z09_cleaner", "name": "Addetta pulizie", "tip": "bagna il pavimento: si scivola, ma conduce la corrente", "act": [1.6, 9.0, 0.5],
 		"hp": 105.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 2, "ramp": 0.1},
 ]

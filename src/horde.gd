@@ -64,6 +64,7 @@ var list: Array[Z] = []
 var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
 var players := {}              # peer -> Vector2, solo chi è in piedi
 var hp_scale := 1.0
+var roster: Array[int] = [0]      # tipi in servizio (Shift.roster)
 var memo := {}                 # circolare del piano (Shift)
 var gear := {}                 # trappole posate: id -> centro (per la Developer)
 var slick: Array[Vector3] = [] # pavimenti bagnati: x, y, raggio
@@ -772,18 +773,20 @@ func in_radius(p: Vector2, r: float) -> Array[Z]:
 	return out
 
 
-## Tipo da far comparire, secondo piano e minuti di assedio.
+## Tipo da far comparire fra quelli in servizio, secondo piano e minuti di assedio. Salendo gli impiegati si diradano; chi debutta si fa vedere (non i colossi: sarebbe un picco).
 func pick_type(level: int, t: float) -> int:
+	var ws := PackedFloat32Array()
 	var tot := 0.0
-	for d in DB.ZOMBIES:
-		if level >= d.lvl:
-			tot += d.w + d.ramp * t / 60.0
+	for i in roster:
+		var d: Dictionary = DB.ZOMBIES[i]
+		var k := 1.0 if i == 0 else (1.0 + 0.12 * (level - 1)) * (1.5 if d.lvl == level and level > 1 and d.hp < 200.0 and d.id != "crawler" else 1.0)
+		ws.append((d.w + d.ramp * t / 60.0) * k)
+		tot += ws[-1]
 	var r := rng.randf() * tot
-	for i in DB.ZOMBIES.size():
-		if level >= DB.ZOMBIES[i].lvl:
-			r -= DB.ZOMBIES[i].w + DB.ZOMBIES[i].ramp * t / 60.0
-			if r <= 0.0:
-				return i
+	for k in roster.size():
+		r -= ws[k]
+		if r <= 0.0:
+			return roster[k]
 	return 0
 
 

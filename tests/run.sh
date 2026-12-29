@@ -5,7 +5,7 @@ D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
 for s in rooms1 rooms2 logic perks chaos; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
-for t in human run arsenal menu sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
+for t in human run arsenal menu review sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
 timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd >"$D/stance" 2>&1 & pids+=($!)
 for g in "junior janitor manager director ceo" "guard developer accountant cleaner clerk"; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_staff.gd -- $g >"$D/staff_${g%% *}" 2>&1 & pids+=($!)

@@ -1,5 +1,5 @@
 extends Node
-## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
+## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
 var port := 27800
 var menu: Control
 var status: Label
@@ -14,6 +14,8 @@ var shots: Array = []
 var quit_at := -1.0
 var clock := 0.0
 var pause: Control
+var dev: Control
+var review: Review
 var record: Label
 var nohud := false
 var _samples := PackedFloat32Array()
@@ -34,7 +36,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func() -> void: _back("Chi ospitava ha chiuso la partita"))
 	var mode := ""
 	for a in OS.get_cmdline_user_args():
-		if a in ["solo", "host"] or a.begins_with("join="): mode = a
+		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review"): mode = a
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
 		elif a.begins_with("port="): port = int(a.substr(5))
@@ -49,6 +51,7 @@ func _ready() -> void:
 		"solo": _solo()
 		"host": _host()
 		"": pass
+		_ when mode.begins_with("review"): _review(mode.substr(7))
 		_: _join(mode.substr(5))
 
 
@@ -207,10 +210,17 @@ func _menu() -> void:
 	v.add_child(ip)
 	_button(v, "Entra nella partita", func() -> void: _join(ip.text.strip_edges()))
 	_options(v)
+	_button(v, "Modalità sviluppatore", func() -> void: _dev(true))
 	_button(v, "Esci", get_tree().quit)
 	status = _text(v, 18)
 	status.text = "In partita premi H per i comandi"
 	record.text = Save.summary()
+	var d := _overlay(Color(0.03, 0.035, 0.05), "SVILUPPO")
+	dev = d[0]
+	dev.visible = false
+	_button(d[1], "Revisione personaggi", _review)
+	_text(d[1], 16).text = "Ogni zombie e ogni sua animazione da vicino,\ncon codice, descrizione e foto"
+	_button(d[1], "Torna al menu", func() -> void: _dev(false))
 	var p := _overlay(Color(0, 0, 0, 0.72), "PAUSA CAFFÈ")
 	pause = p[0]
 	pause.visible = false
@@ -222,6 +232,32 @@ func _menu() -> void:
 	_button(p[1], "Riprendi", func() -> void: _pause(false))
 	_options(p[1])
 	_button(p[1], "Torna al menu", func() -> void: _back("In partita premi H per i comandi"))
+
+
+## Modalità sviluppatore: gli strumenti si aggiungono come pulsanti in _menu().
+func _dev(on: bool) -> void:
+	dev.visible = on
+	menu.visible = not on
+	(dev if on else menu).find_children("*", "Button", true, false)[0].grab_focus()
+
+
+func _review(code := "") -> void:
+	if review or world:
+		return
+	dev.visible = false
+	menu.visible = false
+	review = Review.new()
+	add_child(review)
+	review.closed.connect(func() -> void:
+		review.queue_free()
+		review = null
+		_dev(true))
+	var at := Catalog.find(code.get_slice("@", 0))
+	if not at.is_empty():
+		review.pick(at[0], at[1])
+		if "@" in code:
+			review.playing = false
+			review.seek(float(code.get_slice("@", 1)))
 
 
 ## Da soli il gioco si ferma davvero; in rete si apre solo il riquadro.
@@ -294,7 +330,10 @@ func _back(msg: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("pause") and world:
+	if e.is_action_pressed("pause") and dev.visible:
+		_dev(false)
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("pause") and world:
 		_pause(not pause.visible)
 		get_viewport().set_input_as_handled()
 

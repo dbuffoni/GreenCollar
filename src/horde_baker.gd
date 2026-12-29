@@ -142,7 +142,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			var hp0 := rel * sk.get_bone_global_pose(hips).origin
 			var fix := Transform3D(Basis.IDENTITY, Vector3(0, -lift, 0))
-			if c in ["stun", "shocked", "act", "act2"] or c.begins_with("attack") or c in HordeView.SMASH:      # restano sul posto: la posizione la decide il server
+			if c in ["stun", "shocked", "act", "act2", "trip", "trip_fall"] or c.begins_with("attack") or c in HordeView.SMASH:      # restano sul posto: la posizione la decide il server
 				fix.origin = Vector3(-hp0.x, -lift, -hp0.z)
 			if c in HordeView.SMASH:
 				for b: String in REACH:

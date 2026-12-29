@@ -60,7 +60,7 @@ var items := {}
 var tris := []
 var corpses: Array[V] = []
 var bodies := {}       # nome del corpo -> Body
-var _names := []
+var staff: Array[int] = [0]      # tipi in servizio: gli striscianti sono scelti fra loro
 var _guns: MultiMeshInstance3D
 var _gun_xf := Transform3D.IDENTITY
 var _gbuf := PackedFloat32Array()
@@ -73,7 +73,6 @@ func _ready() -> void:
 		if n != "" and not bodies.has(n):
 			var f := "res://assets/characters/staff/" + n
 			bodies[n] = _body(load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
-	_names = bodies.keys()
 	var gun: Mesh = _gun_mesh()
 	_guns = MultiMeshInstance3D.new()
 	_guns.multimesh = MultiMesh.new()
@@ -156,7 +155,7 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		v.size = 0.93 + 0.13 * fmod(id * 0.3247, 1.0)
 		var g := 0.8 + 0.25 * fmod(id * 0.618, 1.0)
 		var z: Dictionary = DB.ZOMBIES[type]
-		v.body = bodies[z.body if z.body != "" else _names[(id * 7 + id / 10) % _names.size()]]      # striscia chiunque
+		v.body = bodies[z.body if z.body != "" else _any(id * 7 + id / 10)]
 		v.tint = Color(g, g * (0.94 + 0.1 * fmod(id * 0.41, 1.0)), g)
 		if type == 0:
 			v.tint *= SHIRTS[(id * 5 + id / 6) % SHIRTS.size()]
@@ -187,6 +186,12 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 func _swap(v: V, from: Array, own: String) -> String:
 	var turn := int((time + v.ph) / (2.6 + v.rate))
 	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
+
+
+## Striscia chiunque sia in servizio.
+func _any(k: int) -> String:
+	var on := staff.map(func(t: int) -> String: return DB.ZOMBIES[t].body).filter(func(b: String) -> bool: return b != "")
+	return on[k % on.size()]
 
 
 ## Una variante, sempre la stessa per lo stesso zombie.

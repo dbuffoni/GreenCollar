@@ -48,18 +48,30 @@ Nascono dalle foto `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manag
 porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/osn_staff`, i tagli in `HordeBaker.OWN`, il carattere in
 `DB.ZOMBIES`, la logica in `Horde._special`. Prova: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
 
-| zombie | azione che fa solo lui |
-|---|---|
-| Impiegato | nessuna: è lo zombie comune |
-| Junior developer | corre e salta scrivanie e barricate basse |
-| Addetto pulizie | solleva un mobile e lo lancia |
-| Manager | vomita acido, ed esplode quando muore |
-| Direttrice | richiama e aizza chi le sta vicino |
-| Amministratore (piani 5 e 10) | licenzia un giocatore: tutta l'orda va su di lui |
-| Guardia | spara a caso con la pistola, colpendo anche gli altri zombie |
-| Developer | disattiva le trappole |
-| Contabile | afferra e trattiene finché non le si spara |
-| Addetta pulizie | bagna il pavimento: si scivola, ma conduce la corrente |
+| codice | zombie | dal piano | azione che fa solo lui |
+|---|---|---|---|
+| Z07 | Impiegato | 1, sempre | nessuna: è lo zombie comune |
+| Z04 | Junior developer | 1 | corre e salta scrivanie e barricate basse |
+| Z09 | Addetta pulizie | 2 | bagna il pavimento: si scivola, ma conduce la corrente |
+| Z08 | Addetto pulizie | 3 | solleva un mobile e lo lancia |
+| Z10 | Guardia | 4 | spara a caso con la pistola, colpendo anche gli altri zombie |
+| Z03 | Manager | 5 | vomita acido, ed esplode quando muore |
+| Z06 | Contabile | 6 | afferra e trattiene finché non le si spara |
+| Z05 | Developer | 7 | disattiva le trappole |
+| Z02 | Direttrice | 8 | richiama e aizza chi le sta vicino |
+| Z01 | Amministratore | 5 e 10 | licenzia un giocatore: tutta l'orda va su di lui |
+
+Ogni piano fa debuttare un tipo (campo `lvl` in `DB.ZOMBIES`). Chi c'è davvero lo decide `Shift.roster`: gli impiegati, chi debutta
+e una parte a sorte degli altri già incontrati (1, 2, 2, 3, 3, 4, 4, 5, 5, 6 tipi speciali dal piano 1 al 10). Dal piano 2 qualcuno striscia.
+
+### Codici e modalità sviluppatore
+Ogni personaggio e ogni animazione ha un codice univoco con descrizione, per esempio `Z04.A32`: elenco in `CATALOGO.md`, che si
+genera da `src/catalog.gd` con `$GODOT --headless --path . -s res://tools/catalogo.gd` (un test controlla che sia aggiornato).
+Menu, *Modalità sviluppatore*, *Revisione personaggi* (`review.gd`): personaggio e animazione da vicino, coi loro oggetti. Il tasto P
+fotografa la scena a tutto schermo con codice, istante e data in sovrimpressione, in `Immagini/OfficeScaryNights`.
+
+    $GODOT --path . -- review=Z04.A32@0.43                                     # apre lì, fermo a 0,43 s
+    $GODOT --path . -s res://tests/test_review.gd -- /cartella Z04.A32@0.43 foglio=Z07   # foto e foglio completo
 
 ## Regole di gioco decise
 Si parte col revolver (munizioni infinite); si porta una sola altra arma, che si scambia con E e si butta quando è scarica.

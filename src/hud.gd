@@ -133,9 +133,11 @@ func _task(dt: float) -> void:
 	var g := world.goal
 	var n := world.goal_n
 	var memo := "" if world.memo.id == "" else "CIRCOLARE: %s\n%s\n\n" % [world.memo.name.to_upper(), world.memo.desc]
+	if world.phase == World.P.PREP:
+		memo += _staff()
 	task.text = "%sOBIETTIVO (+1 carta)\n%s%s" % [memo, g.desc % g.n, "   FATTO" if world.goal_done() else ("   fallito" if n < 0 else "   %d/%d" % [n, g.n])]
 	task.modulate = Color(0.6, 1.0, 0.65) if world.goal_done() else (Color(0.6, 0.6, 0.6) if n < 0 else Color(1.0, 0.92, 0.7))
-	if world.phase == World.P.PREP and memo != "" and world.phase_t < 4.5 and world.phase_t > 0.3:
+	if world.phase == World.P.PREP and world.memo.id != "" and world.phase_t < 4.5 and world.phase_t > 0.3:
 		big.text = "CIRCOLARE INTERNA\n%s" % world.memo.name.to_upper()
 	if world.combo > _combo:
 		_pop = 1.0
@@ -147,6 +149,23 @@ func _task(dt: float) -> void:
 	combo.scale = Vector2.ONE * (1.0 + minf(_combo / 90.0, 0.6) + _pop * 0.35)
 	combo.modulate = Color(1, 1, 1).lerp(Color(1.0, 0.3, 0.15), minf(_combo / 50.0, 1.0))
 	combo.modulate.a = clampf(world.combo_t / 1.2, 0.15, 1.0)
+
+
+## Chi è in servizio stanotte, col nuovo arrivato in evidenza.
+func _staff() -> String:
+	var known: Array[String] = []
+	var fresh := ""
+	for i in world.roster:
+		var z: Dictionary = DB.ZOMBIES[i]
+		if z.id == "crawler":
+			continue
+		if i > 0 and z.lvl == world.level:
+			fresh = "NUOVO: %s, %s\n" % [z.name, z.tip]
+		else:
+			known.append(z.name)
+	if world.level % DB.BOSS_EVERY == 0:
+		fresh += "Stanotte passa l'%s\n" % DB.ZOMBIES[DB.BOSS].name
+	return "IN SERVIZIO: %s\n%s\n" % [", ".join(known), fresh]
 
 
 ## Riquadro dei comandi, si apre e chiude con H.

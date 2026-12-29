@@ -114,11 +114,37 @@ func t_perks() -> void:
 			for i in o: rare[t] += int(Perks.LIST[i].rar > 0)
 	ok(bad == 0, "3 carte diverse, mai quelle al massimo o già attive")
 	ok(rare[1] > rare[0] * 2, "col platino più rare che col bronzo (%d contro %d)" % [rare[1], rare[0]])
-	var h := Horde.new(); h.rng.seed = 2; var seen := {}
-	for k in 3000: seen[h.pick_type(1, 60)] = 1
-	ok(seen.size() == 2, "piano 1: solo impiegati e junior")
-	for k in 3000: seen[h.pick_type(6, 60)] = 1
-	ok(seen.size() == DB.ZOMBIES.size() - 1 and not seen.has(DB.BOSS), "piano 6: tutti i tipi, boss escluso")
+	var h := Horde.new(); h.rng.seed = 2
+	var name_of := func(i: int) -> String: return DB.ZOMBIES[i].id
+	var real := func(a: Array) -> Array: return a.filter(func(i: int) -> bool: return DB.ZOMBIES[i].id != "crawler")
+	ok(real.call(Shift.roster(5, 1)).map(name_of) == ["clerk", "junior"], "piano 1: solo impiegati e junior")
+	var wrong := 0; var met := {}; var same := 0; var share := []
+	for lvl in range(1, DB.LAST_FLOOR + 1):
+		var born := DB.ZOMBIES.filter(func(d: Dictionary) -> bool: return d.lvl == lvl and not d.id in ["clerk", "crawler"])
+		if born.size() != (1 if lvl <= 8 else 0): wrong += 1
+		var spec := 0
+		var first := {}
+		for s in 200:
+			var on := Shift.roster(s, lvl)
+			if on != Shift.roster(s, lvl) or on.has(DB.BOSS) or not on.has(0): wrong += 1
+			if on.size() != real.call(on).size() + int(lvl > 1): wrong += 1
+			if real.call(on).size() != 2 + lvl / 2: wrong += 1
+			if on.any(func(i: int) -> bool: return DB.ZOMBIES[i].lvl > lvl): wrong += 1
+			if born.any(func(d: Dictionary) -> bool: return not on.has(DB.ZOMBIES.find(d))): wrong += 1
+			if Shift.memo(s, lvl).id == "promo" and not on.map(name_of).has("janitor"): wrong += 1
+			first[str(on)] = 1
+			h.roster = on
+			for k in 20:
+				var z := h.pick_type(lvl, 60)
+				if not on.has(z): wrong += 1
+				if z != 0: spec += 1
+				met[z] = 1
+		if lvl >= 4 and first.size() < 3: same += 1
+		share.append(spec / 40.0)
+	ok(wrong == 0, "un tipo nuovo a piano, sempre presente al debutto; gli altri a rotazione (%d errori)" % wrong)
+	ok(same == 0, "dal piano 4 la squadra cambia da una notte all'altra")
+	ok(met.size() == DB.ZOMBIES.size() - 1, "tutti i tipi compaiono, l'Amministratore solo come capo")
+	ok(share[0] < 30.0 and share[-1] > share[0] * 1.6 and share[-1] < 70.0, "gli speciali crescono coi piani: %s %%" % [share])
 
 func t_chaos() -> void:
 	print("disordine")

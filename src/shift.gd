@@ -30,6 +30,25 @@ static func memo(s: int, lvl: int) -> Dictionary:
 	return pool[absi(hash([s, lvl, "circolare"])) % pool.size()]
 
 
+## Chi è in servizio stanotte: gli impiegati, sempre chi debutta a questo piano e solo una parte degli altri già incontrati.
+## Più si sale, più sono: 1, 2, 2, 3, 3, 4, 4, 5, 5, 6. Lo strisciante non conta: è un collega qualsiasi che non si regge in piedi.
+static func roster(s: int, lvl: int) -> Array[int]:
+	var out: Array[int] = [0]
+	var old: Array[int] = []
+	for i in range(1, DB.ZOMBIES.size()):
+		var d: Dictionary = DB.ZOMBIES[i]
+		if i == DB.BOSS or lvl < d.lvl:
+			continue
+		if d.lvl == lvl or d.id == "crawler" or d.id == "janitor" and memo(s, lvl).id == "promo":      # la circolare promette colossi
+			out.append(i)
+		else:
+			old.append(i)
+	old.sort_custom(func(a: int, b: int) -> bool: return hash([s, lvl, a]) < hash([s, lvl, b]))
+	var n := 1 + lvl / 2 - out.filter(func(i: int) -> bool: return i != 0 and DB.ZOMBIES[i].id != "crawler").size()
+	out.append_array(old.slice(0, maxi(0, n)))
+	return out
+
+
 static func goal(s: int, lvl: int) -> Dictionary:
 	return GOALS[absi(hash([s, lvl, "obiettivo"])) % GOALS.size()]
 

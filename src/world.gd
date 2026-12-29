@@ -55,6 +55,7 @@ var _hist := []
 var _chk := 0.0
 var _groan_t := 0.0
 var memo: Dictionary = Shift.MEMOS[0]      # circolare del piano
+var roster: Array[int] = [0]               # tipi di zombie in servizio a questo piano
 var goal: Dictionary = Shift.GOALS[0]      # obiettivo facoltativo
 var goal_n := 0                            # avanzamento; -1 = fallito
 var combo := 0
@@ -200,6 +201,7 @@ func new_room(lvl: int) -> void:
 	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
 	horde.setup(room, lvl)
 	horde.memo = memo
+	horde.roster = roster
 	for i in room.items:
 		_new_item(i.kind, i.type, i.pos, [])
 	if memo.id == "stock":
@@ -231,6 +233,8 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	_busy.clear()
 	kills = 0
 	memo = Shift.memo(s, lvl) if bench == 0 else Shift.MEMOS[0]
+	roster = Shift.roster(s, lvl)
+	hview.staff = roster
 	goal = Shift.goal(s, lvl)
 	goal_n = 0
 	combo = 0

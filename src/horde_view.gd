@@ -1,19 +1,19 @@
 class_name HordeView
 extends Node3D
-## Disegna tutta l'orda con un MultiMesh per corpo (HordeBody). Riceve bersagli (dal server locale o dalla rete) e interpola.
+## Draws the whole horde with one MultiMesh per body (HordeBody). Receives targets (from the local server or the network) and interpolates.
 
-const CAP := 200              # per corpo
+const CAP := 200              # per body
 const AREA := AABB(Vector3(-10, -2, -10), Vector3(60, 8, 60))
-const SHIRTS: Array[Color] = [Color(1, 1, 1), Color(0.78, 0.86, 1.1), Color(1.12, 0.86, 0.76), Color(0.82, 1.04, 0.80), Color(0.72, 0.70, 0.74), Color(1.12, 1.06, 0.88)]      # gli impiegati sono tanti: abiti diversi
+const SHIRTS: Array[Color] = [Color(1, 1, 1), Color(0.78, 0.86, 1.1), Color(1.12, 0.86, 0.76), Color(0.82, 1.04, 0.80), Color(0.72, 0.70, 0.74), Color(1.12, 1.06, 0.88)]      # there are many clerks: different clothes
 const BITES := ["attack", "attack_swipe", "attack_bite"]
 const BANGS := ["bang_fists", "bang_shoulder", "slam_high", "ram"]
 const SMASH := ["attack", "bang_fists", "bang_claw", "bang_shoulder", "slam_high", "ram", "shove", "slam_low", "reach_over", "kick"]
-const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # contro armadi e scaffali
-const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # contro scrivanie, divani e mobili ribaltati
-const FACES := ["kick", "bang_claw"]        # divani, banconi e mobili ribaltati: non c'è un piano a portata di pugno
-const QUEUE := 0.85        # oltre questa distanza dalla porta non ci si arriva: si aspetta il turno
+const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # against cabinets and shelves
+const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # against desks, sofas and toppled furniture
+const FACES := ["kick", "bang_claw"]        # sofas, counters and toppled furniture: there is no top within reach of a fist
+const QUEUE := 0.85        # beyond this distance from the door there is no reaching it: wait for a turn
 const DOOR_HALF := 0.05
-const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # quanto la mesh sta dentro le sue celle
+const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # how far the mesh sits inside its cells
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
 const ACT_SOUND := {"junior": "leap", "janitor": "brute", "manager": "retch", "ceo2": "boss", "developer": "sabotage", "accountant": "snarl", "cleaner": "groan", "guard2": "dry"}
@@ -22,7 +22,7 @@ class Body:
 	var clips := {}
 	var hand := PackedFloat32Array()
 	var rest := PackedVector3Array()
-	var pose: Image            # le stesse pose della texture, per sapere dov'è un'articolazione
+	var pose: Image            # the same poses as the texture, to know where a joint is
 	var view: MultiMeshInstance3D
 	var shadow: MultiMeshInstance3D
 	var buf := PackedFloat32Array()
@@ -30,8 +30,8 @@ class Body:
 
 class V:
 	var body: Body
-	var acting := 0.0        # da quanto fa la sua azione speciale
-	var armed := false       # guardia che ha ancora la pistola
+	var acting := 0.0        # how long it has been doing its special action
+	var armed := false       # guard that still has the pistol
 	var type := 0
 	var pos: Vector2
 	var tpos: Vector2
@@ -43,46 +43,46 @@ class V:
 	var prev := 0.0
 	var blend := 0.0
 	var y := 0.0
-	var gap := 0.265         # distanza vera fra il centro del corpo e ciò che colpisce
-	var flat := false        # davanti c'è una scrivania o un tavolo
-	var back := 0.0          # arretrato quanto serve perché mani e testa tocchino il mobile senza entrarci
+	var gap := 0.265         # real distance between the centre of the body and what it hits
+	var flat := false        # there is a desk or a table ahead
+	var back := 0.0          # moved back as needed for hands and head to touch the furniture without going in
 	var dead := -1.0
 	var seen := 0.0
 	var flash := 0.0
 	var vel: Vector2
 	var tint := Color.WHITE
-	var rate := 1.0          # ritmo personale delle animazioni
+	var rate := 1.0          # personal rhythm of the animations
 	var size := 1.0
 	var ph := 0.0
-	var move := "walk"       # le sue varianti: al passo e quando scatta
+	var move := "walk"       # its variants: at walking pace and when sprinting
 	var dash := "sprint"
 	var fast := false
 	var turn := -1
-	var usual := 1.0         # passo abituale, m/s
-	var real := 0.0          # velocità vera, smussata
+	var usual := 1.0         # usual pace, m/s
+	var real := 0.0          # real speed, smoothed
 	var bite := "attack"
 	var bang := "attack"
 	var high := "attack"
 	var low := "attack"
-	var cut := 0             # parti perse (Gore)
-	var hit := ""            # reazione al colpo in corso, e quanto manca
+	var cut := 0             # lost parts (Gore)
+	var hit := ""            # reaction to the hit under way, and how long is left
 	var hit_t := 0.0
 	var hit_rate := 1.0
-	var fate := ""           # come morirà
+	var fate := ""           # how it will die
 	var push := 1.0
-	var prone := false       # striscia
-	var hold := 0.0          # fermo immagine sul colpo
-	var jets: Array = []     # [osso, secondi]: sangue che zampilla
+	var prone := false       # crawls
+	var hold := 0.0          # freeze frame on the hit
+	var jets: Array = []     # [bone, seconds]: spurting blood
 	var trail := 0.0
 
-## Un pezzo staccato: la stessa mesh del corpo, con visibile solo quella parte.
+## A severed piece: the same mesh as the body, with only that part visible.
 class Bit:
 	var body: Body
 	var part := 0
 	var frame := 0
 	var s := 1.0
 	var tint := Color.WHITE
-	var c: Vector3           # centro e asse del pezzo, nel modello
+	var c: Vector3           # centre and axis of the piece, in the model
 	var axis: Vector3
 	var half := 0.1
 	var r := 0.05
@@ -93,23 +93,23 @@ class Bit:
 	var t := 0.0
 	var drip := 0.0
 	var rest := false
-	var gun := false         # la mano stringe ancora la pistola
+	var gun := false         # the hand still clutches the pistol
 
 const BITS := 40
 var bits: Array[Bit] = []
-var fx: Fx                       # sangue e schegge; senza, non schizza
-var scars := {}                  # id -> parti perse, anche se lo zombie non si è ancora visto
+var fx: Fx                       # blood and splinters; without, no splashes
+var scars := {}                  # id -> lost parts, even if the zombie has not been seen yet
 
 var room: Room
 var items := {}
 var tris := []
 var corpses: Array[V] = []
-var bodies := {}       # nome del corpo -> Body
+var bodies := {}       # body name -> Body
 var level := 1
-var sd := 0                      # seme del piano
-var now := 0.0                   # orologio della fase
-var hurry := 1.0                 # passo moltiplicato dalla circolare
-var staff: Array[int] = [0]      # tipi in servizio: gli striscianti sono scelti fra loro
+var sd := 0                      # floor seed
+var now := 0.0                   # phase clock
+var hurry := 1.0                 # pace multiplied by the memo
+var staff: Array[int] = [0]      # types on duty: crawlers are picked among them
 var _guns: MultiMeshInstance3D
 var _gun_xf := Transform3D.IDENTITY
 var _gbuf := PackedFloat32Array()
@@ -167,7 +167,7 @@ func _body(name_of: String, b: HordeBody, albedo: Texture2D, normal: Texture2D) 
 	return o
 
 
-## La pistola delle guardie: una mesh sola, disegnata nella mano di ognuna.
+## The guards' pistol: a single mesh, drawn in each one's hand.
 func _gun_mesh() -> Mesh:
 	var n := RoomView.prop("pistol")
 	var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
@@ -244,13 +244,13 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 	v.seen = time
 
 
-## Ogni pochi secondi cambia modo di colpire, ognuno coi suoi tempi.
+## Every few seconds it changes its way of hitting, each to its own schedule.
 func _swap(v: V, from: Array, own: String) -> String:
 	var turn := int((time + v.ph) / (2.6 + v.rate))
 	return own if turn % 2 == 0 else _pick(from, turn + int(v.ph))
 
 
-## Che cosa ha davanti e quanto dista: serve a fermarsi dove mani e spalle toccano davvero.
+## What it has in front and how far: needed to stop where hands and shoulders really touch.
 func _facing(v: V) -> void:
 	v.gap = 0.265
 	if room == null:
@@ -278,7 +278,7 @@ func _facing(v: V) -> void:
 		return
 
 
-## Passo e animazioni del momento, gli stessi che il server usa per muoverlo.
+## Current pace and animations, the same ones the server uses to move it.
 func _gait(id: int, v: V) -> void:
 	var n := Gait.turn(id, sd, now)
 	if n == v.turn:
@@ -295,13 +295,13 @@ func _gait(id: int, v: V) -> void:
 	v.usual = Gait.speed(v.type, id, level, sd) * Gait.mood(v.type, id, level, sd, n) * hurry
 
 
-## Striscia chiunque sia in servizio.
+## Anyone on duty can crawl.
 func _any(k: int) -> String:
 	var on := staff.map(func(t: int) -> String: return DB.ZOMBIES[t].body).filter(func(b: String) -> bool: return b != "")
 	return on[k % on.size()]
 
 
-## Una variante, sempre la stessa per lo stesso zombie.
+## A variant, always the same for the same zombie.
 func _pick(from: Array, k: int) -> String:
 	return from[(k * 7 + k / 4) % from.size()]
 
@@ -321,7 +321,7 @@ func kill(id: int, dir: Vector2) -> Vector2:
 	v.vel = dir * 2.2 * v.push
 	scars.erase(id)
 	v.hit = ""
-	if v.prone:                                             # era già a terra: si ferma lì
+	if v.prone:                                             # it was already on the ground: it stops there
 		_set_clip(v, "crawl")
 	else:
 		_set_clip(v, v.fate if v.fate != "" else _pick(DEATHS, id))
@@ -332,7 +332,7 @@ func kill(id: int, dir: Vector2) -> Vector2:
 	return v.pos
 
 
-## Dove sta adesso un'articolazione, nel modello.
+## Where a joint is right now, in the model.
 func joint(v: V, bone: int) -> Vector3:
 	var f := int(_frame(v))
 	var p := v.body.rest[bone]
@@ -347,7 +347,7 @@ func _world(v: V, m: Vector3) -> Vector3:
 	return Vector3(v.pos.x, v.y, v.pos.y) + Basis(Vector3.UP, v.yaw) * m * (DB.ZOMBIES[v.type].scale * v.size)
 
 
-## Il colpo è andato a segno: reazione, pezzi, sangue. Restituisce dove.
+## The hit landed: reaction, pieces, blood. Returns where.
 func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2) -> Vector2:
 	if part:
 		scars[id] = scars.get(id, 0) | part
@@ -366,7 +366,7 @@ func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vecto
 	if clip.begins_with("death"):
 		v.fate = clip
 		v.push = {"pellet": 1.8, "blast": 2.4, "homer": 3.4, "bat": 1.7, "heavy": 2.0}.get(how, 1.0)
-		v.push = 1.0 + (v.push - 1.0) * DB.ZOMBIES[v.type].get("kb", 1.0)      # i colossi non volano
+		v.push = 1.0 + (v.push - 1.0) * DB.ZOMBIES[v.type].get("kb", 1.0)      # colossi do not fly
 	elif clip != "":
 		v.prev = _frame(v)
 		v.blend = 1.0
@@ -380,7 +380,7 @@ func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vecto
 	return v.pos
 
 
-## Stacca una parte: di netto con l'ascia, lontano con la mazza, a pezzi da vicino col fucile.
+## Severs a part: cleanly with the axe, far with the bat, to pieces up close with the shotgun.
 func _sever(v: V, part: int, how: String, dir: Vector2) -> void:
 	var d: Array = Gore.PARTS[part]
 	var a := joint(v, d[0])
@@ -388,7 +388,7 @@ func _sever(v: V, part: int, how: String, dir: Vector2) -> void:
 	var at := _world(v, a)
 	var to := Vector3(dir.x, 0, dir.y)
 	v.jets.append([d[0], 1.6 if part != Gore.HEAD else 2.2])
-	var smash := part == Gore.HEAD and (how in ["heavy", "blast"] or how in ["pellet", "bat"] and randf() < 0.6)      # la testa scoppia: niente da far volare
+	var smash := part == Gore.HEAD and (how in ["heavy", "blast"] or how in ["pellet", "bat"] and randf() < 0.6)      # the head bursts: nothing to send flying
 	if fx:
 		fx.puff("drops", at, to + Vector3(0, 0.6, 0), 1.6)
 		fx.puff("mist", at, to, 1.5)
@@ -444,7 +444,7 @@ func _fly(o: Bit, dt: float) -> void:
 				fx.stain(Vector2(o.p.x, o.p.z), randf_range(0.25, 0.5))
 			o.v = Vector3(o.v.x * 0.55, -o.v.y * 0.28 if o.v.y < -1.2 else 0.0, o.v.z * 0.55)
 			o.w *= 0.45
-		if o.p.y < low + 0.03:                            # a terra si corica e si ferma
+		if o.p.y < low + 0.03:                            # on the ground it lies down and stops
 			var flat := u.cross(Vector3(u.x, 0, u.z).normalized())
 			if flat.length() > 0.02:
 				o.b = (Basis(flat.normalized(), minf(flat.length(), dt * 7.0)) * o.b).orthonormalized()
@@ -475,7 +475,7 @@ func _fly(o: Bit, dt: float) -> void:
 	o.body.buf[i + 16] = o.frame; o.body.buf[i + 17] = 0.0; o.body.buf[i + 18] = 0.0; o.body.buf[i + 19] = 0.0
 
 
-## Zampilli dai monconi, e la scia di chi striscia.
+## Spurts from the stumps, and the trail of crawlers.
 func _bleed(v: V, dt: float) -> void:
 	for j: Array in v.jets:
 		var before: float = j[1]
@@ -509,8 +509,8 @@ func _set_clip(v: V, c: String) -> void:
 		if c.begins_with("trip"):
 			v.t = 0.0
 		elif c in ["fallen", "shocked"]:
-			v.t = v.ph if c == "shocked" else fmod(v.ph, 0.35)      # mai tutti nella stessa posa
-		elif c == v.bite or c in SMASH:          # chi morde parte dall'inizio, chi batte sulle porte da un punto a caso
+			v.t = v.ph if c == "shocked" else fmod(v.ph, 0.35)      # never all in the same pose
+		elif c == v.bite or c in SMASH:          # biters start from the beginning, door bangers from a random point
 			v.t = 0.0 if v.state == Horde.S.ATTACK else v.ph
 
 
@@ -525,7 +525,7 @@ func _process(dt: float) -> void:
 		if time - v.seen > 1.0:
 			items.erase(id)
 			continue
-		if v.hold > 0.0:                                    # fermo immagine: il colpo si sente
+		if v.hold > 0.0:                                    # freeze frame: the hit is felt
 			v.hold -= dt
 			_write(v, DB.ZOMBIES[v.type].scale * v.size)
 			continue
@@ -543,7 +543,7 @@ func _process(dt: float) -> void:
 			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low) if v.flat else _swap(v, FACES, FACES[id % 2])); sp = 1.75 * v.rate
 			Horde.S.TRIP: _set_clip(v, "trip"); sp = 2.2
 			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall"); sp = 1.4
-			Horde.S.BANG:                          # alterna colpi e attese, ognuno coi suoi tempi
+			Horde.S.BANG:                          # alternates hits and waits, each to its own schedule
 				var busy := v.gap < QUEUE and sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
 				_set_clip(v, _swap(v, BANGS, v.bang) if busy else "idle")
 				sp = 1.75 * v.rate
@@ -556,7 +556,7 @@ func _process(dt: float) -> void:
 					v.t = 0.0
 				v.acting += dt
 				if d.id == "junior":
-					lift = sin(clampf((v.acting / d.act[0] - 0.12) / 0.76, 0.0, 1.0) * PI) * 0.25          # il resto dello stacco è già nell'animazione
+					lift = sin(clampf((v.acting / d.act[0] - 0.12) / 0.76, 0.0, 1.0) * PI) * 0.25          # the rest of the take-off is already in the animation
 				if d.id == "guard" and own == "act2" and v.acting > 1.3:
 					v.armed = false
 			Horde.S.STUN: _set_clip(v, "stun"); sp = 1.4
@@ -567,20 +567,20 @@ func _process(dt: float) -> void:
 				if Engine.get_process_frames() % 16 == id % 16:
 					_gait(id, v)
 				v.real = lerpf(v.real, real, 1.0 - exp(-dt * 6.0))
-				v.fast = v.real > v.usual * (1.15 if v.fast else 1.32) and v.real > 1.6      # soglie diverse: non cambia passo di continuo
+				v.fast = v.real > v.usual * (1.15 if v.fast else 1.32) and v.real > 1.6      # different thresholds: the gait does not keep changing
 				if real < 0.2: _set_clip(v, "idle"); sp = v.rate
 				else:
 					var c := v.dash if v.fast else v.move
 					_set_clip(v, c)
 					var cs: float = Gait.SPEED.get(c, v.body.clips[c][3])
 					sp = clampf(real / (cs * d.scale * v.size), 0.5, 2.4)
-		if v.hit_t > 0.0:                                   # la reazione al colpo copre tutto il resto
+		if v.hit_t > 0.0:                                   # the reaction to the hit covers everything else
 			v.hit_t -= dt
 			if v.clip != v.hit:
 				_set_clip(v, v.hit)
 			sp = v.hit_rate
 			lift = 0.0
-		elif v.prone and v.state != Horde.S.CHASE:      # da terra non si alza più nessuno
+		elif v.prone and v.state != Horde.S.CHASE:      # nobody gets up from the ground any more
 			_set_clip(v, "crawl")
 			sp = 0.25 if v.state in [Horde.S.STUN, Horde.S.SHOCKED, Horde.S.FALLEN] else 1.6
 		elif v.cut & Gore.LEFT_ARM and v.cut & Gore.RIGHT_ARM and v.state == Horde.S.ATTACK:
@@ -631,7 +631,7 @@ func _process(dt: float) -> void:
 	_guns.multimesh.visible_instance_count = g
 
 
-## Mano destra nel mondo, com'è in questo momento.
+## Right hand in the world, as it is at this moment.
 func hand(v: V) -> Transform3D:
 	var o := int(_frame(v)) * 12
 	var h := v.body.hand
@@ -640,12 +640,12 @@ func hand(v: V) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, v.yaw).scaled(Vector3.ONE * s), Vector3(v.pos.x, v.y, v.pos.y)) * m
 
 
-## Dove punta la pistola rispetto al corpo (radianti), e la volata.
+## Where the pistol points relative to the body (radians), and the muzzle.
 func arm_yaw(id: int) -> float:
 	var v: V = items.get(id)
 	if v == null:
 		return 0.0
-	var d := -hand(v).basis.z.normalized()           # -Z del socket: la canna
+	var d := -hand(v).basis.z.normalized()           # -Z of the socket: the barrel
 	return angle_difference(v.yaw, atan2(d.x, d.z)) if Vector2(d.x, d.z).length() > 0.25 else 0.0
 
 

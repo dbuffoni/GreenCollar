@@ -1,144 +1,172 @@
 # Green Collar
 
-## Descrizione del progetto
-Rogue-lite cooperativo per 1-4 giocatori, in isometrica, in un grattacielo di uffici invaso da colleghi zombie. Si spostano i mobili per
-barricarsi, si piazzano trappole e si resiste alle orde: più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, dieci personaggi,
-16 armi, smembramento, un Amministratore da battere ai piani 5 e 10.
+## What it is
+A cooperative rogue-lite for 1-4 players, seen from an isometric camera, in an office tower overrun by zombie colleagues. HR's newest interns
+drag furniture into barricades, place traps and hold out against endless hordes: the longer they stay, the better they get paid.
+Ten floors of 4-5 rooms, ten zombie characters, 16 weapons, dismemberment, and a CEO to deal with on floors 5 and 10.
 
-## Istruzioni del progetto (per Claude)
-- Rispondi in italiano, diretto; davanti a una scelta dai una raccomandazione motivata.
-- **Nel progetto Claude** si ragiona su idee, regole, bilanciamento e codice: niente si può avviare, quindi le proposte vanno dette da provare.
-  **Claude Code**, in locale, modifica il codice, lancia i test e produce gli asset. Una decisione pronta si chiude con un blocco da
-  passargli: obiettivo, comportamento, valori, file, asset necessari, verifica.
-- **AssetPipeline** (modelli, animazioni, suoni) esiste solo in locale: nel progetto Claude non è disponibile e non va sostituita con servizi
-  cloud. Se serve un asset, descrivilo: aspetto, movimento, durata, velocità.
-- Non inventare funzioni, valori o asset: si parte da `src/db.gd` e `CATALOGO.md` (generato, non si modifica a mano). Per personaggi e
-  animazioni usa i codici, per esempio `Z07.A40`. `assets/` non serve nel progetto: per l'aspetto chiedi una foto.
-- **Regole decise:** si parte col revolver; massimo 3 trappole; un tipo di zombie nuovo a piano; orde mai all'unisono; armi ben diverse e mazza
-  molto forte; la Guardia spara a caso; l'Amministratore perde pezzi solo morendo. Se una proposta le contraddice, dillo.
-- **Vincoli:** in rete decide il server; 100 zombie a schermo, con pose già cotte e senza scheletri singoli.
-- Il repo è pubblico: mai password, token o dati personali.
+## Project instructions (for Claude)
+- **Language, permanent rule:** talk to the project owner in Italian. The software itself is English only, with British spelling: game texts, code,
+  comments, tests, logs, file names, documentation and commit messages. `tests/test_language.sh` fails if Italian comes back.
+- Be direct; when there is a choice, give one reasoned recommendation. Game texts use dry corporate humour.
+- **In the Claude project** we discuss ideas, rules, balance and code: nothing can run there, so proposals must be marked as untested.
+  **Claude Code**, on the local machine, changes the code, runs the tests and produces assets. A finished decision ends with a block to hand over:
+  goal, behaviour, values, files, assets needed, checks.
+- **AssetPipeline** (models, animations, sounds) exists only on the local machine: it is not available in the Claude project and must not be replaced by
+  cloud services. If an asset is needed, describe it: look, movement, length, speed.
+- Do not invent functions, values or assets: start from `src/balance.gd`, `src/db.gd` and `CATALOG.md` (generated, never edited by hand). Use codes for
+  characters and animations, for example `Z07.A40`. `assets/` is not needed in the Claude project: ask for a picture instead.
+- **Decided:** start with the revolver; at most 3 traps; one new zombie type per floor; hordes never in unison; weapons that feel very different and a very
+  strong bat; the Security Guard shoots at random; the CEO loses pieces only when he dies. If a proposal contradicts this, say so.
+- **Limits:** the server decides everything online; up to 220 zombies alive, with baked poses and no individual skeletons.
+- The repository is public: never commit passwords, tokens or personal data.
 
-## Avvio
-Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengono da AssetPipeline (`work/sfx/gc_armi`, `gc_zombi`, `gc_mondo`, `gc_staff`): dopo `--only package` si copia `packages/sfx/<gruppo>/godot/<gruppo>` in `assets/sfx/`.
+## Running it
+Godot 4.8 (GDScript) + Blender.
 
     source ~/Dev/AssetPipeline/env.sh
-    $GODOT --path .                      # menu: da solo, ospita, entra (porta UDP 27800)
-    tests/run.sh                         # tutti i test senza grafica
-    $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- foglio.png shotgun boom wreck:desk   # effetti
-    $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- foglio.png desk sofa               # prese, con misure
-    $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- foglio.png cabinet                # barricate
-    tests/play.sh ; tests/four.sh        # partite di bot in rete: coppie, e quattro giocatori
-    tests/balance.sh 60                  # difficoltà: bot che resistono 60 s
-    $GODOT --path . -s res://tests/gallery.gd -- foto.png             # foto di armi e trappole
-    $GODOT --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=P03 foglio.png              # armi in mano a un personaggio
-    $GODOT --path . -- solo hero=P02                                  # parte con quel personaggio
-    $GODOT --path . --disable-vsync -- solo bot bench=100 quit=26     # misura degli fps
+    $GODOT --path .                      # menu: play alone, host, join (UDP port 27800)
+    tests/run.sh                         # all the tests without graphics, in parallel
+    tests/play.sh ; tests/four.sh        # network games played by bots: pairs, and four players
+    tests/balance.sh 1 1 1 10            # difficulty: players, floor, seconds of siege before leaving, games
+    tests/balance.sh 1 1 1 10 base:7,alive:2.5      # the same with other horde numbers, without touching the files
+    $GODOT --path . -- solo hero=P02     # start with that character
+    $GODOT --path . --disable-vsync -- solo bot bench=100 quit=26     # measure the frame rate
 
-| comando | tasto |
-|---|---|
-| muovi / corri / mira e spara | WASD / Shift / mouse (gamepad: levette e grilletto) |
-| afferra un mobile o rianima | E |
-| ruota (mobile afferrato) o ricarica | R |
-| ribalta uno schedario o una libreria | F |
-| trappola: tieni premuto per vedere dove va, rilascia per piazzarla / cambia tipo | G / T |
-| revolver / arma raccolta, vista, zoom | 1 / 2, Q e C, rotella |
-| abilità attiva / carta premio | Spazio / 1-3 |
-| aiuto, pausa | H, Esc |
+Check sheets, saved as pictures:
 
-## Personaggi giocabili
-| codice | nome | file (`assets/characters/`) | altezza |
+    $GODOT --path . --windowed --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER             # every screen of the interface
+    $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- sheet.png shotgun boom wreck:desk    # effects
+    $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- sheet.png desk sofa                # hands on furniture, with measures
+    $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- sheet.png cabinet                 # barricades
+    $GODOT --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=P03 sheet.png               # weapons in a character's hands
+    $GODOT --path . -s res://tests/gallery.gd -- picture.png                                          # weapons and traps
+
+| action | keyboard and mouse | gamepad |
+|---|---|---|
+| move / run / aim and shoot | WASD / Shift / mouse | sticks and right trigger |
+| grab furniture, revive, swap weapon | E | see H in the game |
+| rotate furniture held, or reload | R | |
+| topple a cabinet or a bookshelf | F | |
+| trap: hold to see where it goes, release to place it / change type | G or right button / T | |
+| revolver / picked up weapon, view, zoom | 1 / 2, Q and C, wheel | |
+| active ability / choose a card | Space / 1-3 | |
+| done barricading | Enter | D-pad left |
+| help, pause | H, Esc | Back, Start |
+
+## Rules
+The numbers behind phases, horde, exit, points, career and benefits are all in **`src/balance.gd`**.
+
+**A floor.** 45 s to barricade (it ends early if everyone is ready), then the siege:
+
+| phase | length | leave? | cards shown face up | points per kill |
+|---|---|---|---|---|
+| Regular shift | 90 s | no | | 1 |
+| First exit | 20 s | yes | 0 of 3 | 1 |
+| Tier-one overtime | 60 s | no | | 1.5 |
+| Second exit | 20 s | yes | 1 of 3 | 1.5 |
+| Tier-two overtime | 45 s | no | | 2 |
+| Open exit | no limit | always | 2 of 3 | 3 |
+
+In the last 10 s of a shift and while the exit is open for 20 s nobody new comes in and doors take no damage. To leave, the whole team stands in the lit
+square for 3 s; anyone down must be revived first. On floors 5 and 10 the exit stays closed while the CEO is alive.
+
+**The horde.** Arrivals every 10 s = `(9 + floor + s / 15) * team`, where `s` counts the seconds of shift on this floor (exits excluded) and
+`team = 1 + 0.9 * (players - 1)`. At most `3 * arrivals` alive together, never more than 220. Six zombies wait outside each door. Health grows by 12% per floor.
+Arrivals come in waves and small groups whose average is the formula.
+
+**Cards** (`perks.gd`). After each floor every player takes one of three, from a personal deck of 68 copies (4 of each common card, 2 rare, 1 epic).
+A face-down card shows only its category. Passive cards add up; only one active card can be carried. In a team, whoever has not chosen after 30 s
+gets one at random. Cards last for one run.
+
+**Points and career.** Kills are worth points for the whole team; the floor objective adds 20%. Points are divided among the players when the floor is
+cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
+
+**Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
+faster but weaker zombies, wet floor...). Team kills close together build a streak: rewards at 10, 25, 50 and 90. None of them ever adds cards.
+
+**Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times
+longer. They walk around furniture while there is another way, otherwise they break it; chairs and plants get trampled, with a stumble.
+
+**Weapons and traps.** The revolver has infinite ammo; one other weapon can be carried, swapped with E and thrown away when empty. Every weapon has its
+own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
+third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
+
+**Things that explode** (`boom` in `DB.FURN`, `DB.PILE`; `tests/test_boom.gd`): a copier takes 5 revolver shots, a server 10 with a bigger blast, an
+extinguisher one. Extinguishers close together go off together and add up. They hurt players too.
+
+## Playable characters
+| code | name | background | advantage | files (`assets/characters/`) | height |
+|---|---|---|---|---|---|
+| P01 | Intern 03 | Ex-special forces | Reload 10% faster | `marine` | 1.80 m |
+| P02 | Intern 04 | Former curling champion | Move furniture 20% faster | `p02_curling` | 1.72 m |
+| P04 | Intern 05 | Ex-warehouse runner | +6% speed | `p04_runner` | 1.80 m |
+| P03 | Intern 06 | Ex-convict, second-chance programme | +15 maximum health | `p03_recovery` | 1.88 m |
+
+Chosen from the menu (`picker.gd`), saved, and visible online. Two players can take the same one: the ring on the floor tells them apart. Data in `DB.HEROES`.
+
+A new character is built in AssetPipeline (`work/<name>`); then `tools/anims/import_hero.sh <name>` brings in model and animations, compresses the 4096
+textures and fits the animations to its legs (`ground.gd`). Hands, weapons and furniture adapt to its size by themselves; `stance_sheet.gd` (palm on the
+weapon), `hold_sheet.gd` (furniture) and `feet_sheet.gd` (feet) check it.
+
+## Zombies
+| code | zombie | from floor | what only they do |
 |---|---|---|---|
-| P01 | Marine | `marine` | 1,80 m |
-| P02 | Curling | `p02_curling` | 1,72 m |
-| P03 | Recovery | `p03_recovery` | 1,88 m |
-| P04 | Runner | `p04_runner` | 1,80 m |
+| Z07 | Clerk | 1, always | nothing: the common zombie |
+| Z04 | Junior Developer | 1 | runs and jumps over desks and low barricades |
+| Z09 | Cleaner | 2 | wets the floor: slippery, and it conducts electricity |
+| Z08 | Janitor | 3 | lifts furniture and throws it |
+| Z10 | Security Guard | 4 | shoots at random, other zombies included |
+| Z03 | Manager | 5 | vomits acid, and explodes when he dies |
+| Z06 | Accountant | 6 | grabs and holds until somebody shoots her |
+| Z05 | Developer | 7 | disarms traps |
+| Z02 | Director | 8 | calls and enrages everyone nearby |
+| Z01 | CEO | 5 and 10 | fires a player: the whole horde goes after them |
 
-Si scelgono dal menu (*Personaggio*, `picker.gd`); la scelta resta salvata e si vede in rete. Due giocatori possono prendere lo stesso: li
-distingue l'anello a terra. **Per ora sono uguali**: le particolarità, quando decise, vanno in `DB.HEROES`.
+Each floor introduces one type (`lvl` in `DB.ZOMBIES`). `Shift.roster` decides who is really in: clerks, the debut, and a random part of those already met
+(1, 2, 2, 3, 3, 4, 4, 5, 5, 6 special types from floor 1 to 10). From floor 2 some of them crawl.
 
-Un personaggio nuovo: si costruisce in AssetPipeline (`work/<nome>`), poi `tools/anims/import_hero.sh <nome>` porta modello e animazioni,
-comprime le texture 4096 e adatta le animazioni alle sue gambe (`ground.gd`: i piedi toccano terra). Mani, armi e mobili si adattano
-da soli alle sue misure; lo controllano `stance_sheet.gd` (palmo sull'arma), `hold_sheet.gd` (mobili) e `feet_sheet.gd` (piedi).
+They start from the pictures `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manager --to lods`, then `tools/anims/bake_staff.sh z03_manager` brings the
+model, the shared animations and its own into `assets/characters/staff/<body>.res`. Its own clips are in `work/gc_staff`, their cuts in `HordeBaker.OWN`, the
+character in `DB.ZOMBIES`, the logic in `Horde._special`. Try one: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
 
-## Codice (`src/`)
-- `db.gd` dati di armi, trappole, zombie, mobili e bottino: **i contenuti si aggiungono qui**.
-- `room.gd` stanza come dati puri (griglia 0,5 m, generazione da seme, percorsi); `horde.gd` simulazione sul server.
-- `world.gd` partita e rete: chi ospita decide zombie, mobili, trappole e danni.
-- `perks.gd` le 24 carte premio; `save.gd` primati e titolo (solo estetici), in `user://`.
-- `horde_view.gd` + `horde.gdshader` orda: un MultiMesh per corpo, con animazioni cotte in una texture (`horde_body.gd`).
-- `staff.gd` effetti delle azioni speciali: pozze, mobili lanciati, presa, licenziamento, spari della guardia.
-- `grip_modifier.gd` mani sulla presa del mobile (e schiena piegata se serve); `fx.gd` + `debris.gd` effetti e rottami.
-- `stance_modifier.gd` impugnatura di ogni arma (`STANCES`): il punto per la mano sinistra si cerca sulla forma dell'arma; `shift.gd` circolari, obiettivi e serie; `sfx.gd` suoni.
-- `picker.gd` scelta del personaggio; `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
+**Pose touch-ups** (`horde_pose.gd`, applied while baking): the mouth opens (`MOUTH`), hits reach the surface of doors and furniture (`STRIKE`), every run
+carries the arms in its own way (`RUN`). After a change: raise `VERSION`, run `tools/anims/rebake.sh` (all in about 40 s, no GPU) and `tests/test_contact.gd`.
 
-Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [nome ...]`.
+**How the horde moves** (`gait.gd`): 21 shared gaits from 0.45 to 5.5 m/s (`Gait.SPEED`), plus the personal ones. Every zombie's pace comes from the floor
+seed, its number and its mood turn: every 5-14 seconds it may slow down, change gait, sprint or tire. Server and clients work it out separately and get the
+same result. Clips are chosen by speed, so feet do not slide. To add one: `selection.json` in `AssetPipeline/work/gc_gaits`, `HordeBaker.CLIPS`, `Gait.SPEED`,
+`Catalog.COMMON`, then `bake_staff.sh`. Test: `tests/test_gait.gd`.
 
-Le animazioni nuove nascono in `AssetPipeline/work/gc_infected` e `gc_marine` (Kimodo): si sceglie il campione in
-`animations/selection.json` e si importa con `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` ne fa il
-foglio di controllo. I due pacchetti approvati non vengono toccati.
+**Impacts and dismemberment** (`gore.gd`): the server decides in `Gore.strike` what comes off and which reaction plays, by weapon, distance, side and some
+chance (`Gore.CUT`); `cl_hurt` tells everyone. The shader squashes the lost part onto the joint; the flying piece is the same mesh with only that part visible.
+Losing an arm means less damage, losing a leg means crawling, losing the limb it needs means no special action (`Gore.able`). The Janitor is maimed only by
+strong hits (`Gore.STRONG`), the Manager always bursts. Clips in `AssetPipeline/work/gc_hits` and `HordeBaker.HITS`, codes A60-A81. Tests: `tests/test_gore.gd`,
+`tests/gore_sheet.gd`.
 
-### Zombie (`assets/characters/staff/<corpo>.res`)
-Nascono dalle foto `AssetPipeline/input/Z01..Z10`: `build_character.py z03_manager --to lods`, poi `tools/anims/bake_staff.sh z03_manager`
-porta nel gioco modello, animazioni comuni e sue. Le sue stanno in `work/gc_staff`, i tagli in `HordeBaker.OWN`, il carattere in
-`DB.ZOMBIES`, la logica in `Horde._special`. Prova: `$GODOT --headless --path . -s res://tests/test_staff.gd -- guard`.
+## Codes and developer mode
+Every character and animation has a unique code with a description, for example `Z04.A32`: the list is `CATALOG.md`, generated from `src/catalog.gd` with
+`$GODOT --headless --path . -s res://tools/catalog.gd` (a test checks that it is up to date). Menu, *Developer mode*: *Character review* shows a character and an
+animation up close with their props, and P photographs the scene into `GreenCollar` in the system pictures folder; *Hit test* is a room to try weapons in.
 
-**Ritocchi alle pose** (`src/horde_pose.gd`, applicati in cottura, nessuna animazione nuova da generare): la bocca si apre (posizione per volto in
-`MOUTH`), i colpi arrivano a filo di porte e mobili (`STRIKE`), ogni corsa porta le braccia a modo suo (`RUN`). Dopo una modifica: alzare `VERSION`,
-`tools/anims/rebake.sh` (tutti in ~40 s, senza GPU) e `tests/test_contact.gd`.
+    $GODOT --path . -- review=Z04.A32@0.43                                                # opens there, stopped at 0.43 s
+    $GODOT --path . -- trial=bat                                                          # hit test with that weapon
+    $GODOT --path . -s res://tests/test_review.gd -- /folder Z04.A32@0.43 sheet=Z07       # photos and a full sheet
 
-**Cose che esplodono** (`boom` in `DB.FURN`, `DB.PILE`; prova: `tests/test_boom.gd`): fotocopiatrice 5 colpi di revolver, server 10 e scoppio più
-grande, estintore un colpo solo; gli estintori vicini scoppiano insieme e ognuno aggiunge raggio e danno. Feriscono anche i giocatori.
+## Code (`src/`)
+- `balance.gd` every formula and pacing number; `db.gd` weapons, traps, zombies, furniture, characters and loot: **content is added here**.
+- `room.gd` a floor as pure data (0.5 m grid, generated from a seed, paths); `horde.gd` the simulation, on the server.
+- `world.gd` the game and the network: the host decides zombies, furniture, traps, damage, points and cards.
+- `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
+- `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
+- `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
+- `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
+- `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 
-| codice | zombie | dal piano | azione che fa solo lui |
-|---|---|---|---|
-| Z07 | Impiegato | 1, sempre | nessuna: è lo zombie comune |
-| Z04 | Junior developer | 1 | corre e salta scrivanie e barricate basse |
-| Z09 | Addetta pulizie | 2 | bagna il pavimento: si scivola, ma conduce la corrente |
-| Z08 | Addetto pulizie | 3 | solleva un mobile e lo lancia |
-| Z10 | Guardia | 4 | spara a caso con la pistola, colpendo anche gli altri zombie |
-| Z03 | Manager | 5 | vomita acido, ed esplode quando muore |
-| Z06 | Contabile | 6 | afferra e trattiene finché non le si spara |
-| Z05 | Developer | 7 | disattiva le trappole |
-| Z02 | Direttrice | 8 | richiama e aizza chi le sta vicino |
-| Z01 | Amministratore | 5 e 10 | licenzia un giocatore: tutta l'orda va su di lui |
-
-Ogni piano fa debuttare un tipo (campo `lvl` in `DB.ZOMBIES`). Chi c'è davvero lo decide `Shift.roster`: gli impiegati, chi debutta
-e una parte a sorte degli altri già incontrati (1, 2, 2, 3, 3, 4, 4, 5, 5, 6 tipi speciali dal piano 1 al 10). Dal piano 2 qualcuno striscia.
-
-### Come si muove l'orda (`gait.gd`)
-Ventuno andature comuni, da 0,45 a 5,5 m/s (`Gait.SPEED`), più quelle proprie. Il passo di ogni zombie viene da seme del piano, numero e
-turno d'umore: ogni 5-14 secondi può rallentare, cambiare andatura, scattare o stancarsi. Server e computer collegati lo calcolano
-ognuno per sé e ottengono lo stesso risultato. La clip si sceglie per velocità, così i piedi non pattinano. Gli arrivi vanno a ondate
-e a gruppetti (`World._spawner`), con la stessa quantità media di prima. Le clip nascono in `AssetPipeline/work/gc_gaits`; per aggiungerne
-una: `selection.json`, `HordeBaker.CLIPS`, `Gait.SPEED`, `Catalog.COMMON`, poi `bake_staff.sh`. Prova: `tests/test_gait.gd`.
-
-### Impatti e smembramento (`gore.gd`)
-Il server decide in `Gore.strike` che cosa si stacca e quale reazione parte, secondo arma, distanza, lato e un po' di caso (`Gore.CUT`);
-`cl_hurt` lo dice a tutti. Lo shader dell'orda schiaccia la parte persa sull'articolazione, così il moncone si chiude da solo; il pezzo che
-vola è la stessa mesh con visibile solo quella parte. Chi perde un braccio fa meno male, chi perde una gamba striscia.
-L'Amministratore da vivo non si mutila, l'Addetto pulizie solo coi colpi forti (`Gore.STRONG`), il Manager esplode sempre a pezzi; chi perde l'arto
-che gli serve perde anche l'azione speciale (`Gore.able`). Chi striscia muore a terra.
-Clip in `AssetPipeline/work/gc_hits` e `HordeBaker.HITS`, codici A60-A81. Per provarlo: *Modalità sviluppatore*, *Prova impatti*, oppure `-- prova=bat`. Prove: `tests/test_gore.gd`, `tests/gore_sheet.gd`.
-
-### Codici e modalità sviluppatore
-Ogni personaggio e ogni animazione ha un codice univoco con descrizione, per esempio `Z04.A32`: elenco in `CATALOGO.md`, che si
-genera da `src/catalog.gd` con `$GODOT --headless --path . -s res://tools/catalogo.gd` (un test controlla che sia aggiornato).
-Menu, *Modalità sviluppatore*, *Revisione personaggi* (`review.gd`): personaggio e animazione da vicino, coi loro oggetti. Il tasto P
-fotografa la scena a tutto schermo con codice, istante e data in sovrimpressione, in `Immagini/GreenCollar`.
-
-    $GODOT --path . -- review=Z04.A32@0.43                                     # apre lì, fermo a 0,43 s
-    $GODOT --path . -s res://tests/test_review.gd -- /cartella Z04.A32@0.43 foglio=Z07   # foto e foglio completo
-
-## Regole di gioco decise
-Si parte col revolver (munizioni infinite); si porta una sola altra arma, che si scambia con E e si butta quando è scarica.
-Muri e mobili sono solidi per tutti: si passa solo dalle porte e dai varchi. Gli zombie entrano solo dalle porte; un mobile
-subito dietro una porta la fa reggere circa quattro volte tanto. Aggirano i mobili finché esiste un'altra strada, altrimenti li
-sfondano (tre zombie: schedario circa 45 s, scrivania 30 s); sedie e vasi li travolgono, inciampando.
-Al massimo 3 trappole. Acqua e scossa si sommano, l'olio prende fuoco. Da soli ci si rialza una volta per piano.
-
-Ogni piano ha un obiettivo facoltativo (una carta in più) e, dal secondo, una circolare: un imprevisto che cambia le regole
-(luci spente, zombie veloci ma fragili, pavimento bagnato...). Le uccisioni ravvicinate della squadra fanno serie: premi a 10,
-25, 50 e 90; più la serie è lunga, meno tempo c'è per la successiva. Dati in `shift.gd`.
-Ogni arma ha il suo ritmo (raffica, giri che salgono, colpo singolo: campi `burst`, `gap`, `spin` in `db.gd`); `tests/test_fire.gd`
-stampa colpi e danni al secondo. La mischia è a corto raggio ma molto forte: la mazza stende gruppi e ogni terzo colpo di fila vale doppio.
+## Assets from AssetPipeline
+- **Furniture, weapons, traps:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
+- **Animations** start in `work/gc_infected` and `work/gc_marine` (Kimodo): choose the sample in `animations/selection.json` and import it with
+  `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` makes the check sheet. Approved packages are never touched.
+- **Sounds** are built there with `--only package`, then the folder inside each group's `godot/` is copied into `assets/sfx/` under the name used here:
+  `packages/sfx/gc_armi` → `gc_weapons`, `packages/sfx/gc_zombi` → `gc_zombies`, `packages/sfx/gc_mondo` → `gc_world`, `packages/sfx/gc_staff` → `gc_staff`.
+  After copying, replace the old folder name inside its `.tres` and `.import` files.

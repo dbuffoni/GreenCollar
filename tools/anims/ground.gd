@@ -1,9 +1,9 @@
 extends SceneTree
-## Appoggia a terra i giocatori: le clip nascono con l'altezza di bacino di uno scheletro standard, ma le gambe di ognuno sono diverse.
-## Prima il bacino si scala come le gambe (ricavato dalla posa ferma), poi ogni clip si sposta finché il punto più basso tocca il pavimento.
-## Si può rilanciare: su clip già a posto non cambia nulla. Uso: $GODOT --headless --path . -s res://tools/anims/ground.gd -- marine p02_curling ...
-const VARY := ["death", "get_up", "place_trap"]       # si va a terra o ci si rialza: lo spostamento segue la clip
-const STEP := 6                      # un vertice ogni STEP: basta per suole, ginocchia, schiena
+## Puts players on the ground: clips are made with the hip height of a standard skeleton, but everyone's legs are different.
+## First the hips scale like the legs (taken from the still pose), then every clip shifts until its lowest point touches the floor.
+## Can be run again: on clips already in place nothing changes. Usage: $GODOT --headless --path . -s res://tools/anims/ground.gd -- marine p02_curling ...
+const VARY := ["death", "get_up", "place_trap"]       # going to the ground or getting up: the shift follows the clip
+const STEP := 6                      # one vertex every STEP: enough for soles, knees, back
 
 class Body:
 	var sk: Skeleton3D
@@ -30,7 +30,7 @@ class Body:
 			var b := _mi.skin.get_bind_bone(q)
 			_bind.append(b if b >= 0 else sk.find_bone(_mi.skin.get_bind_name(q)))
 
-	## Quota del punto più basso della mesh nella posa attuale.
+	## Height of the lowest point of the mesh in the current pose.
 	func low() -> float:
 		var b := []
 		for q in _bind.size():
@@ -45,7 +45,7 @@ class Body:
 			y = minf(y, p)
 		return y
 
-	## Punti più bassi lungo la clip.
+	## Lowest points along the clip.
 	func lows(clip: String, n := 12) -> Array:
 		ap.play(clip)
 		var out := []
@@ -55,7 +55,7 @@ class Body:
 		return out
 
 
-## add: uno solo per tutta la clip, oltre a una serie di valori lungo la clip.
+## add: a single value for the whole clip, or a series of values along the clip.
 static func _shift(an: Animation, mul: float, add: Array) -> void:
 	for t in an.get_track_count():
 		if an.track_get_type(t) == Animation.TYPE_POSITION_3D and String(an.track_get_path(t).get_concatenated_subnames()) == "Hips":
@@ -91,10 +91,10 @@ func _initialize() -> void:
 						add.append(-(low[maxi(i - 1, 0)] + 2.0 * low[i] + low[mini(i + 1, low.size() - 1)]) / 4.0)
 				else:
 					low.sort()
-					add.append(-low[3])                       # non il minimo: un piede che striscia un attimo non deve sollevare il resto
+					add.append(-low[3])                       # not the minimum: a foot scraping for a moment must not lift the rest
 				_shift(b.ap.get_animation(full), 1.0, add)
 				done.append("%s %s" % [c, "/".join([add[0], add[-1]].map(func(q: float) -> String: return "%+d" % roundi(q * 1000))) if c in VARY else "%+d" % roundi(add[0] * 1000)])
 			ResourceSaver.save(b.ap.get_animation_library(l), paths[l], ResourceSaver.FLAG_COMPRESS if l == "x" else 0)
-		print("A TERRA %s: gambe ×%.3f, ritocchi mm: %s" % [id, mul, ", ".join(done)])
+		print("GROUNDED %s: legs ×%.3f, touch-ups mm: %s" % [id, mul, ", ".join(done)])
 		n.free()
 	quit()

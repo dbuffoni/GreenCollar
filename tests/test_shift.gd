@@ -1,5 +1,5 @@
 extends SceneTree
-## Circolari, obiettivi, serie e carte nuove.
+## Memos, objectives, streaks and new cards.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -14,8 +14,8 @@ func _initialize() -> void:
 	for s in 400:
 		seen[Shift.memo(s, 4).id] = true
 		goals[Shift.goal(s, 4).id] = true
-	ok(seen.size() == Shift.MEMOS.size() - 1 and goals.size() == Shift.GOALS.size(), "escono tutte le circolari e tutti gli obiettivi")
-	ok(Shift.memo(5, 1).id == "" and Shift.memo(5, DB.BOSS_EVERY).id == "", "niente circolare al primo piano e con l'Amministratore")
+	ok(seen.size() == Shift.MEMOS.size() - 1 and goals.size() == Shift.GOALS.size(), "every memo and every objective comes up")
+	ok(Shift.memo(5, 1).id == "" and Shift.memo(5, DB.BOSS_EVERY).id == "", "no memo on the first floor or with the CEO")
 	var m: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(m)
 	await process_frame
@@ -24,7 +24,7 @@ func _initialize() -> void:
 	await create_timer(0.2).timeout
 	var w: World = m.world
 	var p: Player = w.me()
-	for id: String in ["blackout", "rush", "wet", "stock", "gas", "promo"]:      # ogni circolare regge un piano vero
+	for id: String in ["blackout", "rush", "wet", "stock", "gas", "promo"]:      # every memo holds up on a real floor
 		var s := 0
 		while Shift.memo(s, 4).id != id: s += 1
 		w.cl_room(s, 4, [])
@@ -38,7 +38,7 @@ func _initialize() -> void:
 			z.pos = w.room.nearest_free(w.room.start + Vector2(2, 0))
 			w.horde.damage(z, 9999.0, Vector2.RIGHT, 1.0)
 		await create_timer(0.1).timeout
-		ok(w.memo.id == id and w.kills >= 12, "circolare %s: piano giocabile" % id)
+		ok(w.memo.id == id and w.kills >= 12, "memo %s: playable floor" % id)
 	w.cl_room(1, 1, [])
 	w.horde.setup(w.room, 1); w.horde.memo = w.memo
 	w.cl_phase(World.P.SIEGE, 0.0, false)
@@ -48,18 +48,18 @@ func _initialize() -> void:
 	var before := w.items.size()
 	for i in 25: w.cl_died(60000, Vector2.RIGHT)
 	await process_frame
-	ok(w.combo == 25 and is_equal_approx(w._vit[1].hp, 60.0), "serie da 10: salute a tutti")
-	ok(p.active_cd <= 0.0 and p.adren > 4.0, "serie da 25: abilità e adrenalina")
+	ok(w.combo == 25 and is_equal_approx(w._vit[1].hp, 60.0), "streak of 10: health for everyone")
+	ok(p.active_cd <= 0.0 and p.adren > 4.0, "streak of 25: ability and adrenaline")
 	ok(not w.goal_done() and w.goal_n == 25, "25 of 30 for the streak objective")
 	for i in 25: w.cl_died(60000, Vector2.RIGHT)
 	await process_frame
 	ok(w.goal_done(), "30 in a row: objective reached")
-	ok(w.items.size() == before + 1, "serie da 50: arriva un rifornimento")
+	ok(w.items.size() == before + 1, "streak of 50: supplies arrive")
 	for i in 40: w.cl_died(60000, Vector2.RIGHT)
 	await create_timer(0.1).timeout
 	w.combo_t = 0.05
 	await create_timer(0.2).timeout
-	ok(w.combo == 0 and w.combo_best == 90, "la serie finisce, la migliore resta")
+	ok(w.combo == 0 and w.combo_best == 90, "the streak ends, the best one stays")
 	ok(Shift.GOALS.map(func(g: Dictionary) -> int: return g.n) == [30, 12, 5, 9, 1], "objectives: 30 streak, 12 traps, 5 crushed, 9 s doors, nobody down")
 	w.goal = Shift.GOALS[4]; w.goal_n = 0
 	w.god = false; w.coffee = true
@@ -93,7 +93,7 @@ func _initialize() -> void:
 	var id: int = w.room.furn.keys()[0]
 	hp = w.room.furn[id].hp
 	w._hurt_furn(id, 20.0)
-	w.room.entries[0].open = true                      # spigolo di muro dietro la porta: non è un mobile da sfondare
+	w.room.entries[0].open = true                      # wall corner behind the door: it is not furniture to break
 	var en: Dictionary = w.room.entries[0]
 	var cell := w.room.idx(Room.cell_of(en.pos + en.dir * 0.3))
 	w.room.kind[cell] = Room.WALL
@@ -101,7 +101,7 @@ func _initialize() -> void:
 	z = w.horde.spawn(0, 0)
 	z.pos = en.pos - en.dir * 0.1; z.state = Horde.S.ENTER
 	w.horde._step(z, 0.05)
-	ok(z.state == Horde.S.ENTER, "uno spigolo di muro non è un mobile da sfondare")
+	ok(z.state == Horde.S.ENTER, "a wall corner is not furniture to break")
 	ok(is_equal_approx(hp - w.room.furn[id].hp, 17.6), "Hardware Store: tougher furniture")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

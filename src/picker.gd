@@ -1,8 +1,8 @@
 class_name Picker
 extends Control
-## Scelta del personaggio: i quattro fianco a fianco in 3D, quello indicato fa un passo avanti sotto la luce.
+## Character choice: the four side by side in 3D, the selected one steps forward into the light.
 signal chosen(hero: int)
-const WIDE := 5.2                  # metri inquadrati in larghezza: una colonna ciascuno
+const WIDE := 5.2                  # metres framed in width: one column each
 const BACK := Vector3(0, 1.1, 7.2)
 
 var focus := 0
@@ -18,7 +18,7 @@ func _ready() -> void:
 	bg.color = Color(0.012, 0.014, 0.02)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fit := AspectRatioContainer.new()              # le colonne restano sotto i personaggi su ogni schermo
+	var fit := AspectRatioContainer.new()              # the columns stay below the characters on any screen
 	fit.ratio = 16.0 / 9.0
 	add_child(fit)
 	fit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,7 +71,7 @@ func _stage() -> void:
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.2
-	env.fog_enabled = true                             # il pavimento sfuma nel buio
+	env.fog_enabled = true                             # the floor fades into the dark
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = env.background_color
 	env.fog_depth_begin = 7.8
@@ -122,7 +122,7 @@ func _stage() -> void:
 			ap.remove_animation_library(l)
 		ap.add_animation_library("", load(path + "_animations.tres"))
 		ap.play("idle")
-		ap.speed_scale = 0.85 + 0.08 * i                   # ognuno respira per conto suo
+		ap.speed_scale = 0.85 + 0.08 * i                   # each one breathes on its own
 		ap.seek(0.9 * i, true)
 		bodies.append(b)
 	_lamp.position = Vector3(_x(0), 4.6, 2.4)

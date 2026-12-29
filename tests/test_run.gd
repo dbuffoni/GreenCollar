@@ -1,5 +1,5 @@
 extends SceneTree
-## Partita guidata: assedio, uscita, carte, ogni abilità, zombie esplosivo, boss, finale sul tetto.
+## Guided game: siege, exit, cards, every ability, exploding zombie, boss, finale on the roof.
 var fails := 0
 var w: World
 var p: Player
@@ -39,12 +39,12 @@ func _initialize() -> void:
 	hud._pick(0); await wait(0.2)
 	ok(p.offer.is_empty() and not p.swap and p.revealed >= 0 and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
 	await wait(2.4)
-	ok(w.level == 2 and w.phase == World.P.PREP, "si passa al piano 2")
-	for i in Perks.LIST.size():                          # le abilità attive, una per una
+	ok(w.level == 2 and w.phase == World.P.PREP, "on to floor 2")
+	for i in Perks.LIST.size():                          # the active abilities, one by one
 		if not Perks.LIST[i].get("active", false): continue
 		var id: String = Perks.LIST[i].id
 		siege(5.0)
-		for f in w.room.furn.keys(): w.cl_furn_gone(f)        # campo libero: l'esito non dipende dalla stanza estratta
+		for f in w.room.furn.keys(): w.cl_furn_gone(f)        # open ground: the outcome does not depend on the room drawn
 		p.teleport(Vector2(w.room.rooms[0].get_center()) * Room.CELL); w.rpc("cl_perks", 1, {}, i); p.active_cd = 0.0
 		w._vit[1].hp = 30.0
 		await wait(0.1)
@@ -64,24 +64,24 @@ func _initialize() -> void:
 			"adren": good = p.espresso > 6.0
 			"wall": good = w.room.furn.size() == furn + 1
 			"turret": good = w.turrets.size() == 1 and zs.any(func(z): return z.hp < 70.0 * w.horde.hp_scale - 10.0)
-		ok(good, "abilità: " + Perks.LIST[i].name)
+		ok(good, "ability: " + Perks.LIST[i].name)
 	siege(5.0)
 	var a := w.horde.spawn(4, 0); a.entry = -1; a.pos = w.room.start
 	var b := w.horde.spawn(0, 0); b.entry = -1; b.pos = w.room.start + Vector2(0.8, 0)
 	w.horde.damage(a, 999.0, Vector2.RIGHT, 0.0); await wait(0.2)
-	ok(b.hp < 20.0, "lo zombie gonfio esplode e ferisce i vicini")
+	ok(b.hp < 20.0, "the bloated zombie explodes and wounds its neighbours")
 	w.new_room(5); await wait(0.2)
 	w.phase_t = Balance.BARRICADE; await wait(0.3)
-	ok(w._boss_z != null and w.boss > 0.99, "piano 5: arriva l'Amministratore")
+	ok(w._boss_z != null and w.boss > 0.99, "floor 5: the CEO arrives")
 	w._spawn = -9999.0; w.phase_t = Balance.starts_at(1) + 0.1; await wait(0.2)
-	ok(not w.exit_open, "finché è vivo l'uscita resta chiusa")
+	ok(not w.exit_open, "while he is alive the exit stays closed")
 	w.horde.damage(w._boss_z, 1e6, Vector2.RIGHT, 0.0); await wait(0.2)
-	ok(w.exit_open, "morto il boss si apre")
+	ok(w.exit_open, "with the boss dead it opens")
 	w.new_room(10); await wait(0.2)
 	siege(Balance.starts_at(1) + 0.1); w._boss_z = null; await wait(0.2)
 	p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(3.4)
-	ok(w.phase == World.P.WIN, "piano 10 superato: vittoria")
-	w.new_room(2); await wait(0.2)                          # porta puntellata: resiste di più
+	ok(w.phase == World.P.WIN, "floor 10 cleared: victory")
+	w.new_room(2); await wait(0.2)                          # propped door: holds longer
 	w.phase = World.P.PREP; w.phase_t = 0.0
 	for f in w.room.furn.keys(): w.cl_furn_gone(f)
 	var secs := []
@@ -92,11 +92,11 @@ func _initialize() -> void:
 				if w.room.propped(e) or not w.room.can_place(-5, "desk", Vector2i(x, y), 0, false): continue
 				w.room.add_furn({"id": 777, "type": "desk", "c": Vector2i(x, y), "rot": 0, "toppled": false, "hp": 100.0})
 				if not w.room.propped(e): w.room.remove_furn(777)
-		ok(w.room.propped(e) == held, "porta %s" % ("puntellata" if held else "libera"))
+		ok(w.room.propped(e) == held, "door %s" % ("propped" if held else "unpropped"))
 		w.doors.clear(); e.open = false
 		var t := 0.0
 		while not e.open and t < 60.0: w._assault(0, 0.1); t += 0.1
 		secs.append(t)
-	ok(secs[1] > secs[0] * 3.0, "la porta puntellata regge %.0f s invece di %.0f" % [secs[1], secs[0]])
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	ok(secs[1] > secs[0] * 3.0, "the propped door holds %.0f s instead of %.0f" % [secs[1], secs[0]])
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

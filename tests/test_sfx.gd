@@ -1,5 +1,5 @@
 extends SceneTree
-## Suoni: ogni nome usato esiste nel pacchetto, i continui si ripetono e sfumano, i limiti di voci tengono, gli eventi di gioco li fanno partire.
+## Sounds: every name used exists in the package, continuous ones loop and fade, voice limits hold, game events start them.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -12,7 +12,7 @@ func _initialize() -> void:
 	Save.off = true
 	var names := {}
 	for k: String in Sfx.MIX.keys() + Sfx.LOOPS.keys(): names[k] = true
-	for w in DB.WEAPONS:                               # ogni arma ha la sua voce
+	for w in DB.WEAPONS:                               # every weapon has its voice
 		if w.get("mode", "") != "melee": names[w.id] = true
 	for s: String in World.TRAP_SOUND.values(): names[s] = true
 	var re := RegEx.create_from_string('Sfx\\.(?:at|at2|ui)\\("(\\w+)"|Sfx\\.(?:later|hold)\\([^,]+, "(\\w+)"|"(reload_\\w+|beat_\\w+|break_\\w+|drag_\\w+|hit_\\w+)"')
@@ -22,13 +22,13 @@ func _initialize() -> void:
 				if r.get_string(i) != "": names[r.get_string(i)] = true
 	for k in ["heal", "coffee"]: names[k] = true
 	if not DirAccess.dir_exists_absolute("res://assets/sfx"):
-		print("RISULTATO: SALTATO, pacchetto dei suoni non ancora installato (assets/sfx)")
+		print("RESULT: SKIPPED, sound package not installed yet (assets/sfx)")
 		quit(0)
 		return
 	var missing := names.keys().filter(func(n: String) -> bool: return Sfx.me.stream(n) == null)
-	ok(missing.is_empty(), "%d suoni usati, mancanti: %s" % [names.size(), missing])
+	ok(missing.is_empty(), "%d sounds used, missing: %s" % [names.size(), missing])
 	var bad := Sfx.LOOPS.keys().filter(func(n: String) -> bool: return not (Sfx.me.stream(n) is AudioStreamOggVorbis and Sfx.me.stream(n).loop))
-	ok(bad.is_empty(), "i suoni continui si ripetono %s" % [bad])
+	ok(bad.is_empty(), "continuous sounds loop %s" % [bad])
 	m._solo()
 	await create_timer(0.3).timeout
 	var w: World = m.world
@@ -41,12 +41,12 @@ func _initialize() -> void:
 	var by := {}
 	for v in Sfx.me._voices:
 		if v.playing: by[v.get_meta("n")] = by.get(v.get_meta("n"), 0) + 1
-	ok(by.get("groan", 0) <= 4 and by.get("rifle", 0) <= 6, "limite di voci rispettato %s" % by)
-	Sfx.hold("prova", "fire", Vector3.ZERO, 0.0, 0.15)
+	ok(by.get("groan", 0) <= 4 and by.get("rifle", 0) <= 6, "voice limit respected %s" % by)
+	Sfx.hold("trial", "fire", Vector3.ZERO, 0.0, 0.15)
 	await create_timer(0.1).timeout
-	ok(Sfx.me._held.has("prova"), "il suono continuo parte")
+	ok(Sfx.me._held.has("trial"), "the continuous sound starts")
 	await create_timer(1.0).timeout
-	ok(not Sfx.me._held.has("prova"), "e si spegne se nessuno lo richiama")
+	ok(not Sfx.me._held.has("trial"), "and stops if nobody calls it again")
 	Sfx.count.clear()
 	w.cl_phase(World.P.SIEGE, 0.0, false)
 	w.cl_open(0)
@@ -61,7 +61,7 @@ func _initialize() -> void:
 	w.cl_furn_broken(id)
 	await create_timer(0.6).timeout
 	for n in ["alarm", "door_break", "revolver", "place", "shock", "explosion", "hurt", "down", "revive"]:
-		ok(Sfx.count.get(n, 0) > 0, "parte: " + n)
-	ok(Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("beat_")) and Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("break_")), "il mobile suona quando è colpito e quando si rompe")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+		ok(Sfx.count.get(n, 0) > 0, "starts: " + n)
+	ok(Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("beat_")) and Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("break_")), "furniture sounds when hit and when it breaks")
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

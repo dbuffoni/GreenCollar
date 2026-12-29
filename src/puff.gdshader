@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled;
-// Fumo, polvere, nebbia di sangue: sbuffo rumoroso che si sfalda con l'età. COLOR dalla rampa, INSTANCE_CUSTOM.y = età.
+// Smoke, dust, blood mist: a noisy puff that falls apart with age. COLOR from the ramp, INSTANCE_CUSTOM.y = age.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-uniform float glow = 0.0;       // >0: fuoco, la densità accende il colore
+uniform float glow = 0.0;       // >0: fire, density lights up the colour
 varying float age;
 varying float seed;
 void vertex() {
@@ -23,7 +23,7 @@ void fragment() {
 	float d = clamp(r, 0.0, 1.0) * 1.35 + n - 0.95 - age * age * 0.55;
 	float a = smoothstep(0.0, mix(1.05, 0.8, glow), d);
 	vec4 w = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0);
-	a *= clamp((VERTEX.z - w.z / w.w) * 4.0, 0.0, 1.0);       // niente tagli netti contro pavimento e muri
+	a *= clamp((VERTEX.z - w.z / w.w) * 4.0, 0.0, 1.0);       // no hard cuts against floor and walls
 	vec3 c = COLOR.rgb * (0.72 + 0.5 * n + 0.18 * p.y * -1.0);
 	c = mix(c, COLOR.rgb * (0.35 + 1.1 * smoothstep(0.1, 1.0, d)) + vec3(0.55, 0.3, 0.08) * smoothstep(0.6, 1.2, d), glow);
 	ALBEDO = c;

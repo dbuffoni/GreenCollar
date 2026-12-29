@@ -16,7 +16,7 @@ var help := PanelContainer.new()
 var cards := HBoxContainer.new()
 var boss := ProgressBar.new()
 var _shown: Array = []
-var task := Label.new()             # circolare e obiettivo
+var task := Label.new()             # memo and objective
 var combo := Label.new()
 var _combo := 0
 var _pop := 0.0
@@ -191,7 +191,7 @@ func _ready_text(m: Player) -> String:
 	return ("READY, waiting for the others  %d/%d" if world.ready_set.has(m.peer) else "ENTER when you are ready  %d/%d") % [n, world.players.size()]
 
 
-## In alto a sinistra circolare e obiettivo; a destra la serie, che pulsa a ogni uccisione e sbiadisce quando sta per finire.
+## Memo and objective at the top left; the streak at the right, pulsing with every kill and fading when it is about to end.
 func _task(dt: float) -> void:
 	task.visible = world.phase <= World.P.CLEAR
 	var g := world.goal
@@ -239,7 +239,7 @@ func _intro(z: Dictionary) -> String:
 	return "NEW COLLEAGUE: %s\n\u201c%s\u201d\n%s\n" % [z.name.to_upper(), z.line, z.tip + "\n" if z.tip != "" else ""]
 
 
-## Riquadro dei comandi, si apre e chiude con H.
+## Controls panel, opens and closes with H.
 func _help() -> void:
 	var t := RichTextLabel.new()
 	t.bbcode_enabled = true

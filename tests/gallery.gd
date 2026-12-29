@@ -1,5 +1,5 @@
 extends SceneTree
-## Foto di gruppo dei contenuti: $GODOT --path . -s res://tests/gallery.gd -- <file.png>
+## Group photo of the content: $GODOT --path . -s res://tests/gallery.gd -- <file.png>
 func _initialize() -> void:
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)

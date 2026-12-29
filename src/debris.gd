@@ -1,6 +1,6 @@
 class_name Debris
 extends MultiMeshInstance3D
-## Bossoli, schegge, assi e fogli: pezzi con gravità, rimbalzi e attrito, disegnati in un colpo solo. Solo estetica.
+## Casings, splinters, planks and paper: pieces with gravity, bounces and friction, drawn in one go. Looks only.
 const CAP := 520
 
 class Bit:
@@ -11,7 +11,7 @@ class Bit:
 	var s: Vector3
 	var c: Color
 	var t := 10.0
-	var air := 0.0            # resistenza dell'aria: i fogli svolazzano
+	var air := 0.0            # air resistance: paper flutters
 	var rest := false
 
 var room: Room
@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 		if not b.rest:
 			_fly(b, dt)
 	for b in bits:
-		var k := clampf(b.t / 1.2, 0.0, 1.0)              # alla fine si rimpicciolisce e sparisce
+		var k := clampf(b.t / 1.2, 0.0, 1.0)              # at the end it shrinks and disappears
 		multimesh.set_instance_transform(n, Transform3D(Basis(b.q).scaled_local(b.s * maxf(k, 0.02)), b.p))
 		multimesh.set_instance_color(n, b.c)
 		n += 1
@@ -83,7 +83,7 @@ func _fly(b: Bit, dt: float) -> void:
 	b.v.y -= (9.8 if b.air == 0.0 else 3.0) * dt
 	b.v *= 1.0 - minf(b.air * dt, 0.9)
 	var np := b.p + b.v * dt
-	if room:                                               # rimbalza sui muri
+	if room:                                               # bounces off walls
 		var c := Room.cell_of(Vector2(np.x, np.z))
 		if not room.inside(c) or (room.kind[room.idx(c)] == Room.WALL and np.y < 2.6):
 			b.v.x *= -0.35
@@ -95,7 +95,7 @@ func _fly(b: Bit, dt: float) -> void:
 	if b.p.y < thin * 0.5 + 0.01 and b.v.y < 0.0:
 		b.p.y = thin * 0.5 + 0.01
 		if b.v.y > -0.9:
-			b.rest = true                                  # si posa di piatto sulla faccia più larga
+			b.rest = true                                  # settles flat on its widest face
 			var up := Vector3.UP
 			var ax := Vector3(1, 0, 0) if b.s.x == thin else (Vector3(0, 1, 0) if b.s.y == thin else Vector3(0, 0, 1))
 			var g := b.q * ax

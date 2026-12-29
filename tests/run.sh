@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Tutti i test senza grafica, in parallelo. Uso: tests/run.sh
+# All the tests without graphics, in parallel. Usage: tests/run.sh
 cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
 for s in rooms1 rooms2 logic perks chaos; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
+tests/test_language.sh >"$D/language" 2>&1 & pids+=($!)
 for t in career cards hero human run arsenal menu review gait gore boom contact sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
 for g in "junior janitor manager director ceo" "guard developer accountant cleaner clerk"; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_staff.gd -- $g >"$D/staff_${g%% *}" 2>&1 & pids+=($!)
@@ -15,7 +16,7 @@ for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "co
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- x $g >"$D/hold_${g// /_}" 2>&1 & pids+=($!)
 done
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=()
-for h in P01 P02 P03 P04; do                                   # ogni personaggio: armi, mobili, piedi
+for h in P01 P02 P03 P04; do                                   # every character: weapons, furniture, feet
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=$h >"$D/stance_$h" 2>&1 & pids+=($!)
 done
 for c in marine p02_curling p03_recovery p04_runner; do timeout 60 "$GODOT" --headless --path . -s res://tests/feet_sheet.gd -- $c >"$D/feet_$c" 2>&1 & pids+=($!); done
@@ -24,7 +25,7 @@ for h in P02 P03 P04; do for g in "desk chair cabinet" "bookshelf copier sofa" "
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- hero=$h x $g >"$D/hold_${h}_${g// /_}" 2>&1 & pids+=($!)
 done; done
 for p in "${pids[@]}"; do wait "$p" || rc=1; done
-timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- perf >"$D/perf" 2>&1 || rc=1      # da solo: misura i tempi
+timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- perf >"$D/perf" 2>&1 || rc=1      # on its own: it measures times
 cat "$D"/* | grep -v '^Godot Engine\|^$'
-if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi
-[ $rc = 0 ] && echo 'TUTTI I TEST OK' || echo 'TEST FALLITI'; exit $rc
+if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FAILED: script errors'; rc=1; fi
+[ $rc = 0 ] && echo 'ALL TESTS OK' || echo 'TESTS FAILED'; exit $rc

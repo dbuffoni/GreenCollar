@@ -1,10 +1,10 @@
 extends SceneTree
-## Impugnature: ogni arma ha la sua posa e il palmo sinistro tocca l'arma (distanza misurata dalla sua superficie). Con un'immagine salva il foglio. -- [foglio.png]
+## Holds: every weapon has its own pose and the left palm touches the weapon (distance measured from its surface). With an image it saves the sheet. -- [sheet.png]
 const W := 300
 const H := 300
 func _initialize() -> void:
-	root.unfocusable = true                   # non ruba i tasti a chi sta lavorando
-	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: con quel personaggio
+	root.unfocusable = true                   # does not steal keys from whoever is working
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: with that character
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -48,7 +48,7 @@ func _initialize() -> void:
 		var gap := _gap(p) if StanceModifier.STANCES[DB.WEAPONS[i].id].has("left") else 0.0
 		var ok: bool = err < 0.01 and gap < 0.025
 		if not ok: fails += 1
-		print("  %s %-13s mano destra alta %.2f avanti %.2f, braccio corto di %.0f mm, palmo-arma %.0f mm" % ["ok  " if ok else "FAIL", DB.WEAPONS[i].id, hand.y, poses[DB.WEAPONS[i].id].z, err * 1000, gap * 1000])
+		print("  %s %-13s right hand up %.2f forward %.2f, arm short by %.0f mm, palm to weapon %.0f mm" % ["ok  " if ok else "FAIL", DB.WEAPONS[i].id, hand.y, poses[DB.WEAPONS[i].id].z, err * 1000, gap * 1000])
 		if not args.is_empty():
 			await RenderingServer.frame_post_draw
 			var im := root.get_texture().get_image()
@@ -61,17 +61,17 @@ func _initialize() -> void:
 		for c: String in poses:
 			if a < c and poses[a].distance_to(poses[c]) < 0.02:
 				close += 1
-				print("       uguali: ", a, " e ", c)
-	print("  %s armi con la stessa posa: %d" % ["ok  " if close <= 1 else "FAIL", close])
+				print("       same: ", a, " and ", c)
+	print("  %s weapons with the same pose: %d" % ["ok  " if close <= 1 else "FAIL", close])
 	if close > 1: fails += 1
 	if not args.is_empty(): sheet.save_png(args[0])
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	main.queue_free()
 	await process_frame
 	quit(fails)
 
 
-## Distanza vera fra il centro del palmo sinistro e la superficie dell'arma.
+## Real distance between the centre of the left palm and the weapon's surface.
 func _gap(p: Player) -> float:
 	var palm: Vector3 = p._model.find_child("socket_hand_l", true, false).global_position
 	var best := INF

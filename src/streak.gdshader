@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
-// Proiettile in volo, sempre rivolto alla camera. CUSTOM.x: 0 = punta incandescente che sfuma dietro, 1 = scia d'aria che si disperde,
-// 2 = raggio laser, 3 = lingua di fiamma, 4 = bagliore alla bocca. CUSTOM.y intensità, CUSTOM.z seme. Asse z dell'istanza = direzione × lunghezza, asse x = spessore.
+// Bullet in flight, always facing the camera. CUSTOM.x: 0 = glowing tip fading behind, 1 = air trail that disperses,
+// 2 = laser beam, 3 = tongue of flame, 4 = glow at the muzzle. CUSTOM.y strength, CUSTOM.z seed. Instance z axis = direction × length, x axis = thickness.
 uniform sampler2D noise : repeat_enable;
 varying flat vec4 kind;
 varying float along;
@@ -11,19 +11,19 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	vec3 look = normalize(INV_VIEW_MATRIX[2].xyz);
 	vec3 side = normalize(cross(dir, look)) * w;
-	vec3 p = mid - dir * VERTEX.z + side * VERTEX.x;       // VERTEX.z = -0.5 in testa
+	vec3 p = mid - dir * VERTEX.z + side * VERTEX.x;       // VERTEX.z = -0.5 at the head
 	kind = INSTANCE_CUSTOM;
 	along = length(dir);
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {
-	float x = 1.0 - UV.y;                                  // 1 in testa, 0 in coda
+	float x = 1.0 - UV.y;                                  // 1 at the head, 0 at the tail
 	float r = abs(UV.x - 0.5) * 2.0;
 	vec3 c = COLOR.rgb;
 	float f;
 	if (kind.x < 0.5) {
-		float taper = mix(0.15, 1.0, x);                   // goccia: punta piena, coda sottile
+		float taper = mix(0.15, 1.0, x);                   // drop: full tip, thin tail
 		float body = smoothstep(taper, 0.0, r) * pow(x, 2.6) * smoothstep(1.0, 0.94, x);
 		float core = smoothstep(taper * 0.4, 0.0, r) * pow(x, 5.0) * smoothstep(1.0, 0.94, x);
 		c = mix(c, vec3(1.0, 0.97, 0.9) * 2.2, core);
@@ -38,7 +38,7 @@ void fragment() {
 		f = smoothstep(0.95, 0.0, d);
 		f *= f;
 		c = mix(c, vec3(1.0, 0.86, 0.66), smoothstep(0.35, 0.9, f)) * 1.5;
-	} else if (kind.x > 2.5) {                             // nasce già larga alla bocca, si sfrangia e si arrossa in punta
+	} else if (kind.x > 2.5) {                             // starts wide at the muzzle, frays and reddens at the tip
 		float n = texture(noise, vec2(UV.x * 0.35 + kind.z, UV.y * 0.5 + kind.z * 2.3)).r;
 		float m = texture(noise, vec2(UV.x * 0.9 - kind.z, UV.y * 1.2 + kind.z)).r;
 		float w = mix(0.4, 0.95, smoothstep(0.0, 0.3, x)) * sqrt(max(1.0 - x, 0.0)) * 1.1;

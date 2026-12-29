@@ -1,5 +1,5 @@
 extends SceneTree
-## Smembramento: frequenze per arma, regole, server e schermo d'accordo, costo.
+## Dismemberment: rates by weapon, rules, server and screen in agreement, cost.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -26,7 +26,7 @@ func _initialize() -> void:
 		for i in 300:
 			var z := h.spawn(0, 0); z.entry = -1; z.pos = Vector2(14, 10); z.yaw = -PI / 2 if i % 4 else PI / 2; z.state = Horde.S.CHASE
 			var got := {}
-			if i >= 200: z.hp = 400.0                      # i robusti reggono la mazza: anche loro devono reagire
+			if i >= 200: z.hp = 400.0                      # the sturdy ones take the bat: they must react too
 			var f := func(_id: int, clip: String, part: int, _how: String, _s: float, _d: Vector2) -> void:
 				if clip != "": kinds[clip] = 1; seen[clip] = 1
 				if part: got["cut"] = true
@@ -44,14 +44,14 @@ func _initialize() -> void:
 			if got.has("bad"): bad += 1
 			if z.hp <= 0.0: kills += 1
 			else: h.list.erase(z)
-		line += "\n         %-22s %3d%% mutilati, %2d animazioni" % [w.name, cuts / 3, kinds.size()]
+		line += "\n         %-22s %3d%% maimed, %2d animations" % [w.name, cuts / 3, kinds.size()]
 		if cuts < 15 or kinds.size() < 2: bad += 1
-	ok(bad == 0, "ogni arma stacca qualcosa e ha più reazioni; da vivi la testa resta" + line)
-	ok(seen.size() == Gore.CLIPS.size() - 1, "tutte le %d animazioni di impatto si usano %s" % [Gore.CLIPS.size() - 1, Gore.CLIPS.filter(func(c: String) -> bool: return c != "" and not seen.has(c))])
+	ok(bad == 0, "every weapon severs something and has several reactions; the living keep their head" + line)
+	ok(seen.size() == Gore.CLIPS.size() - 1, "all %d impact animations are used %s" % [Gore.CLIPS.size() - 1, Gore.CLIPS.filter(func(c: String) -> bool: return c != "" and not seen.has(c))])
 	h = arena(3)
 	var rows := ""
 	var wrong := []
-	for t in DB.ZOMBIES.size():                                              # ogni personaggio, con ogni arma che ferisce
+	for t in DB.ZOMBIES.size():                                              # every character, with every weapon that wounds
 		var d: Dictionary = DB.ZOMBIES[t]
 		var live := 0; var gone_ := 0; var n := 0
 		for w: Dictionary in DB.WEAPONS:
@@ -62,7 +62,7 @@ func _initialize() -> void:
 				var f := func(_id: int, clip: String, part: int, _how: String, _s: float, _d: Vector2) -> void:
 					if clip != "" and not Gore.uses(d.id, clip): wrong.append([d.id, clip])
 					if clip != "" and d.id == "crawler": wrong.append([d.id, clip])
-					if z.hp > 0.0 and part & Gore.HEAD: wrong.append([d.id, "testa"])
+					if z.hp > 0.0 and part & Gore.HEAD: wrong.append([d.id, "head"])
 				h.hurt.connect(f)
 				var was := 0
 				for shot in 400:
@@ -73,12 +73,12 @@ func _initialize() -> void:
 				h.hurt.disconnect(f)
 				n += 1
 				live += int(was != 0); gone_ += int(z.cut != 0)
-		if d.id == "ceo" and live > 0: wrong.append("ceo mutilato da vivo")
-		if gone_ < n / 5: wrong.append([d.id, "quasi mai mutilato"])
-		if d.has("boom") and gone_ < n * 0.85: wrong.append([d.id, "esplode intero"])
-		rows += "\n         %-18s %3d%% mutilati, %2d%% già da vivi" % [d.name, gone_ * 100 / n, live * 100 / n]
-	ok(wrong.is_empty(), "tutti i personaggi si smembrano secondo le loro regole %s" % [wrong.slice(0, 4)] + rows)
-	h = arena(4)                                                             # la presa si scioglie solo perdendo un arto
+		if d.id == "ceo" and live > 0: wrong.append("ceo maimed while alive")
+		if gone_ < n / 5: wrong.append([d.id, "almost never maimed"])
+		if d.has("boom") and gone_ < n * 0.85: wrong.append([d.id, "explodes in one piece"])
+		rows += "\n         %-18s %3d%% maimed, %2d%% while still alive" % [d.name, gone_ * 100 / n, live * 100 / n]
+	ok(wrong.is_empty(), "every character comes apart by its own rules %s" % [wrong.slice(0, 4)] + rows)
+	h = arena(4)                                                             # the grip breaks only by losing a limb
 	var acc := h.spawn(DB.ZOMBIES.find_custom(func(d: Dictionary) -> bool: return d.id == "accountant"), 0)
 	acc.entry = -1; acc.pos = Vector2(14, 10); acc.held = 1; acc.grip = 999.0; acc.act = 3.0; acc.act_len = 4.0; acc.state = Horde.S.ACT2; acc.hp = 9999.0
 	h.players = {1: Vector2(14.8, 10)}
@@ -86,9 +86,9 @@ func _initialize() -> void:
 	for i in 900:
 		if acc.cut or acc.stun > 0.0: break
 		h.damage(acc, 1.0, Vector2.RIGHT, 0.0, 0.0, {"how": "shot"})
-	ok(acc.cut != 0, "chi afferra non molla per un graffio, solo se perde un pezzo")
+	ok(acc.cut != 0, "a grabber does not let go for a scratch, only for a lost piece")
 	h.tick(1.0 / 30)
-	ok(acc.held == 0 and not Gore.able("accountant", acc.cut) and not Gore.able("guard", Gore.FORE_R) and Gore.able("guard", Gore.ARM_L), "senza l'arto che serve niente presa, pistola, lancio")
+	ok(acc.held == 0 and not Gore.able("accountant", acc.cut) and not Gore.able("guard", Gore.FORE_R) and Gore.able("guard", Gore.ARM_L), "without the limb it needs: no grip, pistol or throw")
 	h = arena(2)
 	var z := h.spawn(0, 0)
 	z.entry = -1; z.pos = Vector2(5, 10); z.cut = Gore.SHIN_L
@@ -96,36 +96,36 @@ func _initialize() -> void:
 	var from := z.pos
 	for i in 150: h.tick(1.0 / 30)
 	var gone := z.pos.distance_to(from)
-	ok(gone > 1.0 and gone < 3.6, "senza una gamba striscia ancora verso il giocatore (%.1f m in 5 s)" % gone)
-	ok(Gore.power(Gore.ARM_L) < 1.0 and Gore.power(Gore.ARM_L | Gore.FORE_R) < Gore.power(Gore.ARM_L), "meno braccia, meno danno")
+	ok(gone > 1.0 and gone < 3.6, "without a leg it still crawls towards the player (%.1f m in 5 s)" % gone)
+	ok(Gore.power(Gore.ARM_L) < 1.0 and Gore.power(Gore.ARM_L | Gore.FORE_R) < Gore.power(Gore.ARM_L), "fewer arms, less damage")
 	var hv := HordeView.new(); root.add_child(hv); hv.set_process(false)
 	await process_frame
-	hv.hurt(7, "", Gore.FORE_L, "", 0.0, Vector2.ZERO)                      # la notizia arriva prima dello zombie
+	hv.hurt(7, "", Gore.FORE_L, "", 0.0, Vector2.ZERO)                      # the news arrives before the zombie
 	hv.target(7, 0, Horde.S.CHASE, 0.0, Vector2(5, 5))
-	ok(hv.items[7].cut == Gore.FORE_L and hv.bits.is_empty(), "chi entra a partita iniziata vede i mutilati, senza pezzi che volano")
+	ok(hv.items[7].cut == Gore.FORE_L and hv.bits.is_empty(), "late joiners see the maimed, without flying pieces")
 	var miss := []
 	for b: String in hv.bodies:
 		for c in Gore.CLIPS:
 			if c != "" and not hv.bodies[b].clips.has(c) or hv.bodies[b].rest.is_empty(): miss.append(b + "/" + c)
-	ok(miss.is_empty(), "impatti cotti in tutti i corpi %s" % [miss])
-	for t in DB.ZOMBIES.size():                          # chi striscia muore a terra, anche se era nato in piedi
+	ok(miss.is_empty(), "impacts baked into every body %s" % [miss])
+	for t in DB.ZOMBIES.size():                          # crawlers die on the ground, even if they started on their feet
 		hv.target(20 + t, t, Horde.S.CHASE, 0.0, Vector2(9, 9))
 		hv.hurt(20 + t, "lose_leg_left", Gore.SHIN_L, "axe", 1.0, Vector2.RIGHT)
 		hv.kill(20 + t, Vector2.RIGHT)
-	ok(hv.corpses.all(func(v: HordeView.V) -> bool: return v.clip == "crawl"), "chi striscia muore dov'è, senza rialzarsi")
+	ok(hv.corpses.all(func(v: HordeView.V) -> bool: return v.clip == "crawl"), "crawlers die where they are, without getting up")
 	hv.clear()
 	var gd := DB.ZOMBIES.find_custom(func(d: Dictionary) -> bool: return d.id == "guard")
 	hv.target(50, gd, Horde.S.CHASE, 0.0, Vector2(9, 9))
 	hv.hurt(50, "", Gore.ARM_R, "axe", 0.0, Vector2.RIGHT)
 	hv._process(0.01)
-	ok(not hv.items[50].armed and hv.bits[0].gun and hv._gbuf.size() >= 12, "la guardia perde il braccio con la pistola in pugno")
+	ok(not hv.items[50].armed and hv.bits[0].gun and hv._gbuf.size() >= 12, "the guard loses the arm with the pistol in its fist")
 	hv.clear()
 	for i in 60:
 		hv.target(100 + i, 0, Horde.S.CHASE, 0.0, Vector2(5 + i * 0.1, 8))
 		hv.hurt(100 + i, "", Gore.ARM_L | Gore.SHIN_R, "axe", 0.0, Vector2.RIGHT)
 	var t := Time.get_ticks_usec()
 	for i in 120: hv._process(1.0 / 60)
-	ok(hv.bits.size() == HordeView.BITS, "al massimo %d pezzi in scena (%.2f ms a fotogramma)" % [HordeView.BITS, (Time.get_ticks_usec() - t) / 120000.0])
-	ok(hv.bits.all(func(b: HordeView.Bit) -> bool: return b.p.y > 0.0 and b.p.y < 0.6), "i pezzi si posano a terra")
-	print("RISULTATO: %s" % ("tutto ok" if fails == 0 else "%d errori" % fails))
+	ok(hv.bits.size() == HordeView.BITS, "at most %d pieces on stage (%.2f ms per frame)" % [HordeView.BITS, (Time.get_ticks_usec() - t) / 120000.0])
+	ok(hv.bits.all(func(b: HordeView.Bit) -> bool: return b.p.y > 0.0 and b.p.y < 0.6), "the pieces settle on the ground")
+	print("RESULT: %s" % ("all ok" if fails == 0 else "%d errors" % fails))
 	quit(1 if fails else 0)

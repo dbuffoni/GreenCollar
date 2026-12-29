@@ -1,29 +1,29 @@
 class_name Room
 extends RefCounted
-## Piano dell'edificio come dati puri: stanze, griglia, mobili, ingressi, oggetti e campo dei percorsi. Nessun nodo: identica su ogni peer dallo stesso seme.
+## A floor of the building as pure data: rooms, grid, furniture, entrances, items and path field. No nodes: identical on every peer from the same seed.
 
 const CELL := 0.5
-enum { FREE, LOW, HIGH, WALL }          # WALL: muro interno, non si sfonda
+enum { FREE, LOW, HIGH, WALL }          # WALL: inner wall, cannot be broken
 const MIN_ROOM := 13
 const DIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
 const UNREACHED := 1 << 29
-const BODY := 0.235                    # raggio dei corpi: passano a filo in un varco di una cella
+const BODY := 0.235                    # radius of the bodies: they just fit through a one-cell gap
 
 var w := 36
 var h := 26
 var level := 1
 var kind := PackedByteArray()
 var owner_id := PackedInt32Array()
-var reserved := PackedByteArray()      # celle dell'uscita: niente mobili
+var reserved := PackedByteArray()      # exit cells: no furniture
 var furn := {}                         # id -> {id,type,c:Vector2i,rot,toppled,hp}
 var entries: Array[Dictionary] = []    # {side,at:int,pos:Vector2,dir:Vector2,type,open}
 var exit := {}
 var rooms: Array[Rect2i] = []
-var themes := PackedInt32Array()       # tema di ogni stanza
-var walls: Array[Dictionary] = []      # muri interni {vert, at, a, b, doors:[prima cella del varco]}
-var items: Array[Dictionary] = []      # oggetti iniziali {kind, type, pos}
+var themes := PackedInt32Array()       # theme of every room
+var walls: Array[Dictionary] = []      # inner walls {vert, at, a, b, doors:[first cell of the gap]}
+var items: Array[Dictionary] = []      # starting items {kind, type, pos}
 var start := Vector2.ZERO
-var _clear: Array[Rect2i] = []         # zone senza mobili all'inizio (varchi)
+var _clear: Array[Rect2i] = []         # areas without furniture at the start (gaps)
 var dist := PackedInt32Array()
 var next := PackedInt32Array()
 
@@ -36,7 +36,7 @@ func generate(seed_value: int, lvl: int) -> void:
 		_layout(rng)
 		if _playable():
 			return
-	push_error("stanza non valida dopo 50 tentativi, seme %d" % seed_value)
+	push_error("no valid room after 50 attempts, seed %d" % seed_value)
 
 
 func _layout(rng: RandomNumberGenerator) -> void:
@@ -52,7 +52,7 @@ func _layout(rng: RandomNumberGenerator) -> void:
 	entries.clear()
 	items.clear()
 	_split(rng, rng.randi_range(4, 5))
-	# uscita in una stanza, ingressi degli zombie distribuiti nelle altre
+	# exit in one room, zombie entrances spread over the others
 	var order := _shuffled(rng, rooms.size())
 	exit = {}
 	exit = _opening(rng, order[0], "exit")
@@ -71,7 +71,7 @@ func _layout(rng: RandomNumberGenerator) -> void:
 		themes.append(th[i % th.size()])
 		id = _furnish(rng, id, rooms[i], DB.THEMES[themes[i]])
 	start = nearest_free(Vector2(rooms[order[1]].get_center()) * CELL)
-	# oggetti: un'arma in quasi ogni stanza, trappole sparse
+	# items: a weapon in almost every room, traps here and there
 	for i in rooms.size():
 		if i != order[1]:
 			_item(rng, rooms[i], "weapon", DB.random_of(DB.WEAPONS, rng, level, 1))
@@ -79,7 +79,7 @@ func _layout(rng: RandomNumberGenerator) -> void:
 			_item(rng, rooms[i], "trap", DB.random_of(DB.TRAPS, rng, level))
 
 
-func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle non userebbe il seme del piano
+func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle would not use the floor seed
 	var a := range(n)
 	for i in range(n - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -89,7 +89,7 @@ func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffl
 	return a
 
 
-## Divide il piano in stanze con muri di una cella e varchi da 1,5 m, che si possono barricare.
+## Splits the floor into rooms with one-cell walls and 1.5 m gaps, which can be barricaded.
 func _split(rng: RandomNumberGenerator, count: int) -> void:
 	rooms.assign([Rect2i(0, 0, w, h)])
 	walls.clear()
@@ -118,7 +118,7 @@ func _split(rng: RandomNumberGenerator, count: int) -> void:
 			var i := idx(_wc(m, 0, t))
 			kind[i] = WALL
 			owner_id[i] = -2
-	for m in walls:                         # muri lunghi: due varchi, così ci sono giri e vie di fuga
+	for m in walls:                         # long walls: two gaps, so there are loops and escape routes
 		for k in (2 if m.b - m.a >= 24 else 1):
 			for attempt in 40:
 				var t := rng.randi_range(m.a + 2, m.b - 5)
@@ -126,7 +126,7 @@ func _split(rng: RandomNumberGenerator, count: int) -> void:
 				for d in m.doors:
 					if absi(d - t) < 8:
 						good = false
-				for u in range(t - 1, t + 4):          # non dove un altro muro si innesta
+				for u in range(t - 1, t + 4):          # not where another wall joins
 					if kind[idx(_wc(m, -1, u))] == WALL or kind[idx(_wc(m, 1, u))] == WALL:
 						good = false
 				if good:
@@ -164,7 +164,7 @@ func _furnish(rng: RandomNumberGenerator, id: int, r: Rect2i, th: Dictionary) ->
 				var rot: int = [0, 3, 2, 1][s]
 				var sz := footprint(it[0], rot, false)
 				var c := Vector2i(rng.randi_range(r.position.x + 1, r.end.x - sz.x - 1), rng.randi_range(r.position.y + 1, r.end.y - sz.y - 1))
-				if tall:                              # i mobili alti stanno contro le pareti
+				if tall:                              # tall furniture stands against the walls
 					match s:
 						0: c.y = r.position.y
 						1: c.x = r.end.x - sz.x
@@ -174,7 +174,7 @@ func _furnish(rng: RandomNumberGenerator, id: int, r: Rect2i, th: Dictionary) ->
 				id = _try(id, it[0], c, rot)
 				if id != before:
 					break
-	for k in rng.randi_range(1, 2):                    # estintori: si spingono e si ammucchiano
+	for k in rng.randi_range(1, 2):                    # extinguishers: can be pushed and piled up
 		for attempt in 12:
 			var before := id
 			id = _try(id, "canister", Vector2i(rng.randi_range(r.position.x + 1, r.end.x - 2), rng.randi_range(r.position.y + 1, r.end.y - 2)), rng.randi_range(0, 3))
@@ -191,7 +191,7 @@ func _item(rng: RandomNumberGenerator, r: Rect2i, k: String, type: int) -> void:
 			return
 
 
-## Apertura sul perimetro esterno, in corrispondenza della stanza data. {} se non c'è posto.
+## Opening on the outer perimeter, matching the given room. {} if there is no space.
 func _opening(rng: RandomNumberGenerator, ri: int, type: String) -> Dictionary:
 	var r := rooms[ri]
 	var sides := []
@@ -233,7 +233,7 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 	for z in _clear:
 		if z.intersects(Rect2i(c, sz)):
 			return id
-	for o in entries + [exit]:            # la mappa iniziale non blocca gli ingressi
+	for o in entries + [exit]:            # the starting layout does not block the entrances
 		for f in _front_cells(o, 3):
 			if Rect2i(c, sz).has_point(f):
 				return id
@@ -241,7 +241,7 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 	return id + 1
 
 
-## Dall'uscita si raggiunge ogni ingresso, ogni stanza e ogni oggetto senza spostare né sfondare nulla.
+## From the exit every entrance, room and item can be reached without moving or breaking anything.
 func _playable() -> bool:
 	if exit.is_empty() or entries.size() < 3 or rooms.size() < 4 or furn.size() < 14:
 		return false
@@ -268,7 +268,7 @@ func room_at(p: Vector2) -> int:
 	return -1
 
 
-# ---------- griglia ----------
+# ---------- grid ----------
 func idx(c: Vector2i) -> int:
 	return c.y * w + c.x
 
@@ -344,7 +344,7 @@ func remove_furn(id: int) -> void:
 		furn.erase(id)
 
 
-## Rotazione di 90° attorno al centro, provando piccoli spostamenti. Vector2i(-1,-1) se non c'è spazio.
+## Rotation by 90° around the centre, trying small shifts. Vector2i(-1,-1) if there is no space.
 func rotated_cell(id: int) -> Vector2i:
 	var f: Dictionary = furn[id]
 	var a := footprint(f.type, f.rot, f.toppled)
@@ -356,7 +356,7 @@ func rotated_cell(id: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Ribaltamento lontano da chi spinge: restituisce {c, rot} oppure {} se non c'è spazio.
+## Toppling away from the pusher: returns {c, rot} or {} if there is no space.
 func topple_result(id: int, from: Vector2) -> Dictionary:
 	var f: Dictionary = furn[id]
 	if f.toppled or not DB.FURN[f.type].topple:
@@ -373,7 +373,7 @@ func topple_result(id: int, from: Vector2) -> Dictionary:
 	return {"c": c, "rot": rot} if can_place(id, f.type, c, rot, true) else {}
 
 
-## Punto libero più vicino, sempre dalla stessa parte dei muri.
+## Nearest free point, always on the same side of the walls.
 func nearest_free(p: Vector2) -> Vector2:
 	var lo := Vector2.ONE * (BODY + 0.01)
 	p = p.clamp(lo, Vector2(w, h) * CELL - lo)
@@ -394,7 +394,7 @@ func nearest_free(p: Vector2) -> Vector2:
 	return p
 
 
-## C'è un muro fra due punti?
+## Is there a wall between two points?
 func walled(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / 0.05)
 	for i in range(1, n):
@@ -404,7 +404,7 @@ func walled(a: Vector2, b: Vector2) -> bool:
 	return false
 
 
-## Spinge un cerchio fuori dalle celle occupate che tocca. skip: mobile da ignorare.
+## Pushes a circle out of the occupied cells it touches. skip: furniture to ignore.
 func settle(p: Vector2, r: float, skip := -9) -> Vector2:
 	for pass_n in 3:
 		var moved := false
@@ -423,7 +423,7 @@ func settle(p: Vector2, r: float, skip := -9) -> Vector2:
 				moved = true
 				if q > 0.000001:
 					p = near + d / sqrt(q) * r
-				else:                                      # centro dentro la cella: esce dal lato libero più vicino
+				else:                                      # centre inside the cell: leaves by the nearest free side
 					var best := INF
 					var to := p
 					for k in 4:
@@ -442,7 +442,7 @@ func settle(p: Vector2, r: float, skip := -9) -> Vector2:
 	return p
 
 
-## Sposta un corpo di "step" scivolando lungo gli ostacoli. Passi corti: niente attraversamenti a nessuna velocità.
+## Moves a body by "step", sliding along obstacles. Short steps: no passing through at any speed.
 func slide(p: Vector2, step: Vector2, r := BODY, skip := -9) -> Vector2:
 	var n := maxi(1, ceili(step.length() / 0.12))
 	for i in n:
@@ -454,7 +454,7 @@ func slide(p: Vector2, step: Vector2, r := BODY, skip := -9) -> Vector2:
 	return p
 
 
-## Il cerchio sta qui senza toccare nulla?
+## Does the circle fit here without touching anything?
 func fits(p: Vector2, r: float, skip := -9) -> bool:
 	for y in range(floori((p.y - r) / CELL), floori((p.y + r) / CELL) + 1):
 		for x in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
@@ -466,7 +466,7 @@ func fits(p: Vector2, r: float, skip := -9) -> bool:
 	return true
 
 
-## Spazio libero davanti a un punto (muri e mobili, anche bassi), fino a maxd.
+## Free space ahead of a point (walls and furniture, low ones too), up to maxd.
 func gap(p: Vector2, d: Vector2, maxd: float) -> float:
 	var t := 0.0
 	while t < maxd:
@@ -482,7 +482,7 @@ func area_of(f: Dictionary) -> Rect2:
 	return Rect2(Vector2(r.position) * CELL, Vector2(r.size) * CELL)
 
 
-## Un mobile sta subito dietro questa porta?
+## Is there furniture right behind this door?
 func propped(e: Dictionary) -> bool:
 	for c in _front_cells(e, 2):
 		if inside(c) and owner_id[idx(c)] >= 0 and not DB.FURN[furn[owner_id[idx(c)]].type].has("light"):
@@ -490,9 +490,9 @@ func propped(e: Dictionary) -> bool:
 	return false
 
 
-# ---------- percorsi ----------
-## Dijkstra a secchi dai bersagli verso l'esterno. Un mobile si sfonda solo se non esiste nessun'altra strada;
-## sedie e vasi (light) si travolgono inciampando. on_foot: percorsi di una persona, che non sfonda nulla.
+# ---------- paths ----------
+## Bucket Dijkstra from the targets outwards. Furniture is broken only if there is no other way at all;
+## chairs and plants (light) are trampled with a stumble. on_foot: paths of a person, who breaks nothing.
 func compute_flow(targets: Array, on_foot := false) -> void:
 	var n := w * h
 	dist.resize(n)
@@ -542,7 +542,7 @@ func compute_flow(targets: Array, on_foot := false) -> void:
 
 
 func _enter_cost(i: int, on_foot: bool) -> int:
-	if kind[i] == FREE:
+	if kind[i] == FREE or kind[i] == WALL:      # WALL: only a target standing right on the edge of a wall
 		return 0
 	var f: Dictionary = furn[owner_id[i]]
 	if DB.FURN[f.type].has("light") and not on_foot:
@@ -550,7 +550,7 @@ func _enter_cost(i: int, on_foot: bool) -> int:
 	return 2500 + int(f.hp * 0.5)
 
 
-## Raggio 2D: distanza percorsa prima di un muro o di un mobile alto (i mobili bassi non fermano i colpi).
+## 2D ray: distance covered before a wall or tall furniture (low furniture does not stop shots).
 func ray(o: Vector2, d: Vector2, maxd: float) -> float:
 	var t := 0.0
 	while t < maxd:

@@ -1,14 +1,14 @@
 class_name RoomView
 extends Node3D
-## Aspetto della stanza: pavimento, muri con spaccato verso la camera, mobili, ingressi, trappole.
+## Look of the room: floor, walls cut away towards the camera, furniture, entrances, traps.
 
 const WALL_H := 2.6
-const BASE_H := 1.05         # la parte bassa di un muro resta sempre piena: si vede che di lì non si passa
-const GHOST := 0.86          # trasparenza della parte alta quando il muro copre la vista
+const BASE_H := 1.05         # the lower part of a wall always stays solid: you can see there is no way through
+const GHOST := 0.86          # transparency of the upper part when the wall blocks the view
 
-## Misure vere di un modello, per appoggiarci le mani e tenere le distanze.
+## Real size of a model, to put hands on it and keep distances.
 class Hull:
-	var half: Vector2          # mezza larghezza e mezza profondità nel mondo
+	var half: Vector2          # half width and half depth in the world
 	func face(n: Vector2) -> float:
 		return absf(n.x) * half.x + absf(n.y) * half.y
 
@@ -35,7 +35,7 @@ static func skin(f: Dictionary) -> Hull:
 	var s := Hull.new()
 	s.half = Vector2(b.size.x, b.size.y if f.toppled else b.size.z) * 0.5
 	if f.type == "plant":
-		s.half = Vector2(0.16, 0.16)                 # conta il vaso, non le foglie
+		s.half = Vector2(0.16, 0.16)                 # the pot counts, not the leaves
 	if f.rot % 2 == 1:
 		s.half = Vector2(s.half.y, s.half.x)
 	return s
@@ -55,7 +55,7 @@ var _t := 0.0
 var _flicker: Array[OmniLight3D] = []
 
 static func prop(n: String) -> Node3D:
-	if n == "canister":                                  # lo stesso estintore che si impugna, in piedi e a grandezza di mobile
+	if n == "canister":                                  # the same extinguisher you wield, upright and furniture-sized
 		var o := Node3D.new()
 		var e: Node3D = load("res://assets/props/extinguisher.glb").instantiate()
 		e.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.55), Vector3(0, 0.465, 0.12))
@@ -148,7 +148,7 @@ func build(r: Room) -> void:
 	for i in r.rooms.size():
 		var c := Vector2(r.rooms[i].position) * Room.CELL
 		var s := Vector2(r.rooms[i].size) * Room.CELL
-		for k in 2:                              # due plafoniere lungo il lato maggiore
+		for k in 2:                              # two ceiling lights along the longer side
 			var l := OmniLight3D.new()
 			var t := 0.27 + 0.46 * k
 			l.position = Vector3(c.x + s.x * (t if s.x >= s.y else 0.5), 2.7, c.y + s.y * (0.5 if s.x >= s.y else t))
@@ -166,7 +166,7 @@ func build(r: Room) -> void:
 	floor_mat.set_shader_parameter("tint", ImageTexture.create_from_image(img))
 
 
-## Muri interni: un nodo per muro, alto o ribassato a seconda di dove si trova il giocatore.
+## Inner walls: one node per wall, tall or lowered depending on where the player is.
 func _inner_walls(m: Material) -> void:
 	for wl in room.walls:
 		var n := Node3D.new()
@@ -221,7 +221,7 @@ func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material)
 		side.add_child(mi)
 
 
-## I muri fra camera e stanza restano in piedi: solo la parte alta diventa trasparente, come vetro.
+## Walls between camera and room stay standing: only the upper part turns transparent, like glass.
 func cutaway(cam_dir: Vector2, p: Vector2, dt: float) -> void:
 	for i in inner:
 		var side: float = (i.pos - p.x) * cam_dir.x if i.vert else (i.pos - p.y) * cam_dir.y
@@ -245,7 +245,7 @@ func _ghost(n: Node3D, state: Dictionary, on: bool, dt: float) -> void:
 	state["g"] = g
 	state["set"] = true
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # stipiti e ante a metà strada
+		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # jambs and door leaves halfway
 		m.transparency = g * part
 
 
@@ -284,10 +284,10 @@ func place_furn(f: Dictionary, dur: float) -> void:
 	tw.tween_property(m, "transform", mt, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-var _sway := {}           # id -> oscillazione: molla smorzata, a = inclinazione (radianti) nel verso del mondo
-var _bars := {}           # id -> barra di resistenza, visibile per un po' dopo ogni colpo
+var _sway := {}           # id -> swing: damped spring, a = tilt (radians) in world direction
+var _bars := {}           # id -> resistance bar, visible for a while after every hit
 
-## Colpo sul mobile: sobbalza, si inclina sempre di più man mano che cede e mostra quanto resta.
+## Hit on furniture: it jolts, leans more and more as it gives way and shows how much is left.
 func hurt_furn(id: int, left: float, dir := Vector2.ZERO) -> void:
 	if not furn.has(id):
 		return
@@ -295,7 +295,7 @@ func hurt_furn(id: int, left: float, dir := Vector2.ZERO) -> void:
 	if not f.toppled:
 		var s: Dictionary = _sway.get_or_add(id, {"a": Vector2.ZERO, "v": Vector2.ZERO, "rest": Vector2.ZERO})
 		var push := (dir if dir != Vector2.ZERO else Vector2.from_angle(randf() * TAU)).rotated(randf_range(-0.35, 0.35))
-		var tall: float = DB.FURN[f.type].tall                     # gli alti e leggeri oscillano di più
+		var tall: float = DB.FURN[f.type].tall                     # tall and light ones swing more
 		s.v += push * clampf(0.55 + tall * 0.75, 0.8, 1.9) * (0.75 + 0.6 * (1.0 - left))
 		s.rest = push * 0.05 * (1.0 - left)
 	if not _bars.has(id) or not is_instance_valid(_bars[id].node):
@@ -349,7 +349,7 @@ func highlight(id: int, on: bool) -> void:
 		mi.material_overlay = m
 
 
-## La porta cede: cade nella stanza se c'è posto, altrimenti va in pezzi contro il mobile che la puntellava.
+## The door gives way: it falls into the room if there is space, otherwise it breaks against the furniture propping it.
 func open_entry(i: int, fx: Fx = null) -> void:
 	var e := entry_nodes[i]
 	if e.open:
@@ -368,7 +368,7 @@ func open_entry(i: int, fx: Fx = null) -> void:
 	tw.chain().tween_property(leaf, "position:y", -0.3, 1.0).set_delay(6.0)
 
 
-## Circolare "Risparmio energetico": restano un filo di luce dalle plafoniere, le torce, gli ingressi rossi e l'uscita.
+## "Energy Saving" memo: what remains is a glimmer from the ceiling lights, the torches, the red entrances and the exit.
 func lights_out() -> void:
 	for l in _flicker:
 		l.light_energy = 0.18
@@ -475,7 +475,7 @@ func remove_trap(id: int) -> void:
 		traps.erase(id)
 
 
-## Barcolla: si inclina attorno allo spigolo di base opposto al colpo, torna indietro e batte a terra.
+## Wobbles: tilts around the base edge opposite the hit, comes back and thumps on the floor.
 func _rock(dt: float) -> void:
 	for id in _sway.keys():
 		var s: Dictionary = _sway[id]
@@ -489,13 +489,13 @@ func _rock(dt: float) -> void:
 		var n: Node3D = furn[id]
 		var m: Node3D = n.get_node("M")
 		var still: bool = s.v.length() < 0.01 and (s.a - s.rest).length() < 0.002
-		var ax := Vector3(s.a.y, 0, -s.a.x)                          # asse orizzontale perpendicolare alla spinta
+		var ax := Vector3(s.a.y, 0, -s.a.x)                          # horizontal axis perpendicular to the push
 		var ang: float = s.a.length()
 		if ang < 0.0005:
 			m.transform = Transform3D.IDENTITY
 		else:
 			var d := Vector2(s.a) / ang
-			var half: float = skin(f).face(d)                         # perno sullo spigolo, così non affonda nel pavimento
+			var half: float = skin(f).face(d)                         # pivot on the edge, so it does not sink into the floor
 			var piv := Vector3(d.x, 0, d.y) * half
 			var b := Basis(ax.normalized(), ang)
 			var w := Transform3D(b, piv - b * piv)
@@ -520,7 +520,7 @@ func _process(dt: float) -> void:
 		_flicker[2].light_energy = 2.0 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
 	for i in entry_nodes.size() - 1:
 		var e := entry_nodes[i]
-		if not e.open:                         # la porta trema: preavviso di dove entreranno
+		if not e.open:                         # the door shakes: a warning of where they will come in
 			var k := maxf(0.0, sin(_t * 9.0 + i * 2.1)) * (1.0 if fmod(_t + i * 0.7, 2.2) < 1.2 else 0.15)
 			e.leaf.rotation.x = k * 0.05
 			e.light.light_energy = 0.6 + k * 2.4

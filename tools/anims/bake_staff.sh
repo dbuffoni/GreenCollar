@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Porta nel gioco uno o più zombie di AssetPipeline: animazioni comuni + sue -> assets/characters/staff/<corpo>.res
-# Uso: tools/anims/bake_staff.sh z03_manager [z07_clerk ...]   (il modello deve essere arrivato almeno al passo "lods")
+# Brings one or more AssetPipeline zombies into the game: shared animations + their own -> assets/characters/staff/<body>.res
+# Usage: tools/anims/bake_staff.sh z03_manager [z07_clerk ...]   (the model must have reached at least the "lods" step)
 set -euo pipefail
 G="$(cd "$(dirname "$0")/../.." && pwd)"; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
 W="$AP_ROOT/work"

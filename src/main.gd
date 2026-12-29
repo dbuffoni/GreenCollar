@@ -1,5 +1,5 @@
 extends Node
-## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | trial[=WEAPON] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
+## Start-up, menu and network. Options after "--": solo | host | join=IP | review[=Z04.A32[@SECONDS]] | trial[=WEAPON] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDS (repeatable) | quit=S | speed=N
 var port := 27800
 var menu: Control
 var status: Label
@@ -7,10 +7,10 @@ var ip: LineEdit
 var world: World
 var bot := false
 var bench := 0
-var trial := ""                 # prova impatti: "-" oppure l'arma con cui cominciare
+var trial := ""                 # hit test: "-" or the weapon to start with
 var leave := 60.0
 var zoom := 0.0
-var first := 1               # piano di partenza, per i test
+var first := 1               # starting floor, for the tests
 var shots: Array = []
 var quit_at := -1.0
 var clock := 0.0
@@ -25,7 +25,7 @@ var _file: Button
 const STORY := """The parent company, Overmore Inc., ships a modified coffee to one of its branches. It is meant to make employees want to stay in the office and work 24 hours a day. The project is called Project Evergreen, and it works too well: the employees work themselves to death, and then carry on as zombies.
 
 Head office knows what happened. At night it sends in up to four HR interns, hired and shipped out without even time to change clothes. It is a suicide mission: climb the building and clean it up before the union finds out. If they are discovered, the company will deny ever sending them."""
-var hero := ""                 # personaggio da riga di comando; vuoto = quello scelto nel menu
+var hero := ""                 # character from the command line; empty = the one chosen in the menu
 var _who: Button
 var record: Label
 var nohud := false
@@ -33,7 +33,7 @@ var _samples := PackedFloat32Array()
 
 
 func _ready() -> void:
-	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # test e bot non toccano i primati
+	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
 	_inputs()
 	if Save.option("fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
@@ -72,7 +72,7 @@ func _ready() -> void:
 		_: _join(mode.substr(5))
 
 
-## Il 3D non supera ~1200 righe: su schermi 4K e oltre l'interfaccia resta nitida e la GPU respira.
+## 3D never exceeds ~1200 lines: on 4K screens and above the interface stays sharp and the GPU can breathe.
 func _scale3d() -> void:
 	var h := float(get_window().size.y)
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
@@ -331,7 +331,7 @@ func _close_profile() -> void:
 	_file.grab_focus()
 
 
-## Scelta del personaggio: resta salvata e vale da soli e in rete.
+## Character choice: it is saved and applies alone and online.
 func _pick() -> void:
 	if picker or world:
 		return
@@ -361,18 +361,18 @@ func _who_text() -> void:
 
 func my_hero() -> int:
 	if hero == "" and bot:
-		return randi() % DB.HEROES.size()          # i bot li provano tutti
+		return randi() % DB.HEROES.size()          # bots try them all
 	return DB.hero_of(hero if hero != "" else str(Save.option("character", "")))
 
 
-## Modalità sviluppatore: gli strumenti si aggiungono come pulsanti in _menu().
+## Developer mode: tools are added as buttons in _menu().
 func _dev(on: bool) -> void:
 	dev.visible = on
 	menu.visible = not on
 	(dev if on else menu).find_children("*", "Button", true, false)[0].grab_focus()
 
 
-## Una stanza per provare armi, impatti e smembramento.
+## A room to test weapons, impacts and dismemberment.
 func _trial(arm := "") -> void:
 	if world or review:
 		return
@@ -401,7 +401,7 @@ func _review(code := "") -> void:
 			review.seek(float(code.get_slice("@", 1)))
 
 
-## Da soli il gioco si ferma davvero; in rete si apre solo il riquadro.
+## Alone the game really stops; online only the panel opens.
 func _pause(on: bool) -> void:
 	pause.visible = on
 	get_tree().paused = on and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
@@ -410,7 +410,7 @@ func _pause(on: bool) -> void:
 
 
 func _solo() -> void:
-	if world:                      # doppio clic o Invio ripetuto: una partita sola
+	if world:                      # double click or repeated Enter: one game only
 		return
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_start()
@@ -527,7 +527,7 @@ func _report() -> void:
 		print("SYNC ok=%d failed=%d" % world.sync)
 	if _samples.size() > 10:
 		_samples.sort()
-		print("BENCH zombie=%d medio=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  finestra=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],
+		print("BENCH zombies=%d average=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  window=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],
 			world.sim_ms, RenderingServer.get_video_adapter_name(), get_window().size, get_viewport().scaling_3d_scale, world.hview.tris])
 
 

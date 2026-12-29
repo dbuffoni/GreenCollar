@@ -1,22 +1,22 @@
 class_name Review
 extends Node3D
-## Modalità sviluppatore, revisione dei personaggi: uno zombie da vicino, con le pose vere del gioco e gli oggetti che gli servono.
-## Tutto dipende solo dall'istante `t` della clip (secondi), così si può scorrere avanti e indietro e fotografare sempre lo stesso momento.
+## Developer mode, character review: one zombie up close, with the game's real poses and the objects it needs.
+## Everything depends only on the instant `t` of the clip (seconds), so you can scrub back and forth and always photograph the same moment.
 signal closed
 
-const O := Vector2(200, 200)               # dove sta lo zombie: a metà di un pavimento grande abbastanza da non vederne il bordo
-const LEFT := 400.0                        # larghezza dei pannelli
+const O := Vector2(200, 200)               # where the zombie stands: in the middle of a floor large enough to hide its edge
+const LEFT := 400.0                        # width of the panels
 const LOW_H := 262.0
-const HOLD := 0.8                          # pausa sull'ultima posa prima di ricominciare
-const VIEWS := [["Tre quarti", 0.6, 0.16], ["Fronte", 0.0, 0.08], ["Fianco", PI / 2, 0.08], ["Dietro", PI, 0.12], ["Gioco", PI / 4, 0.955]]
+const HOLD := 0.8                          # pause on the last pose before starting again
+const VIEWS := [["Three-quarter", 0.6, 0.16], ["Front", 0.0, 0.08], ["Side", PI / 2, 0.08], ["Back", PI, 0.12], ["Game", PI / 4, 0.955]]
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0]
-const VICTIM := {"attack": 0.8, "attack_swipe": 0.8, "attack_bite": 0.72, "act": 0.8, "act2": 0.62}      # distanza della vittima; act e act2 della Contabile
+const VICTIM := {"attack": 0.8, "attack_swipe": 0.8, "attack_bite": 0.72, "act": 0.8, "act2": 0.62}      # distance of the victim; the Accountant's act and act2
 
-static var folder := ""                    # dove finiscono le foto; vuoto = Immagini/GreenCollar
+static var folder := ""                    # where photos go; empty = Pictures/GreenCollar
 
 var body := "z07_clerk"
 var clip := "idle"
-var t := 0.0                               # secondi di animazione
+var t := 0.0                               # animation seconds
 var playing := true
 var speed := 1.0
 var props_on := true
@@ -27,19 +27,19 @@ var last_photo := ""
 var _hv := HordeView.new()
 var _fx := Fx.new()
 var _v: HordeView.V
-var _set := Node3D.new()                   # oggetti di scena
-var _move := Callable()                    # (secondi di gioco, frazione) -> sposta gli oggetti
-var _events: Array = []                    # [frazione, Callable]: lampi e suoni, solo mentre scorre
+var _set := Node3D.new()                   # stage props
+var _move := Callable()                    # (game seconds, fraction) -> moves the props
+var _events: Array = []                    # [fraction, Callable]: flashes and sounds, only while playing
 var _cam := Camera3D.new()
 var _yaw := 0.6
 var _pitch := 0.16
-var _dist := 1.0                           # zoom: 1 = figura intera
+var _dist := 1.0                           # zoom: 1 = full figure
 var _iso := false
-var _view := 0                             # inquadratura scelta; -1 = girata a mano
-var _open := 0.6                           # angolo del tre quarti: di lato, dove porta, mobile o vittima non coprono lo zombie
+var _view := 0                             # chosen framing; -1 = turned by hand
+var _open := 0.6                           # three-quarter angle: from the side where door, furniture or victim do not hide the zombie
 var _aim := Vector3.ZERO
-var _wide := 1.0                           # quanto spazio chiede la scena
-var _look := Vector3.ZERO                  # centro della scena, dal corpo
+var _wide := 1.0                           # how much room the scene needs
+var _look := Vector3.ZERO                  # centre of the scene, from the body
 var _wait := 0.0
 var _walked := 0.0
 var _busy := false
@@ -77,7 +77,7 @@ func _ready() -> void:
 	pick(body, clip)
 
 
-# ---------- scena ----------
+# ---------- scene ----------
 func _light() -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -97,7 +97,7 @@ func _light() -> void:
 	_set_light()
 
 
-## Studio: chiaro e uniforme, per giudicare forme e texture. Gioco: le stesse luci di una stanza vera.
+## Studio: bright and even, to judge shapes and textures. Game: the same lights as a real room.
 func _set_light() -> void:
 	_env.background_color = Color(0.012, 0.014, 0.02) if game_light else Color(0.23, 0.25, 0.28)
 	_env.ambient_light_color = Color(0.42, 0.52, 0.72) if game_light else Color(0.80, 0.86, 1.0)
@@ -177,7 +177,7 @@ func pick(b: String, c: String) -> void:
 	_what.select(Catalog.clips(b).find(clip))
 	_what.ensure_current_is_visible()
 	_code.text = "%s   %s: %s" % [Catalog.code(b, clip), Catalog.PEOPLE[b][0], Catalog.title(b, clip)]
-	_about.text = Catalog.text(b, clip) + ("" if Catalog.used(b, clip) else "  [di riserva: in gioco questo personaggio non la usa]") + "\n" + Catalog.PEOPLE[b][1]
+	_about.text = Catalog.text(b, clip) + ("" if Catalog.used(b, clip) else "  [spare: this character does not use it in the game]") + "\n" + Catalog.PEOPLE[b][1]
 	_slider.max_value = length()
 	_stage()
 	if _view == 0:
@@ -196,7 +196,7 @@ func jump_who(d: int) -> void:
 	pick(l[posmod(l.find(body) + d, l.size())], clip)
 
 
-## Un fotogramma avanti o indietro (30 al secondo).
+## One frame forward or back (30 per second).
 func nudge(d: int) -> void:
 	playing = false
 	seek((roundf(t * 30.0) + d) / 30.0)
@@ -208,7 +208,7 @@ func seek(to: float) -> void:
 	_draw()
 
 
-# ---------- oggetti di scena ----------
+# ---------- stage props ----------
 func _put(n: Node3D, p: Vector3, yaw := 0.0) -> Node3D:
 	_set.add_child(n)
 	n.position = Vector3(O.x, 0, O.y) + p
@@ -270,7 +270,7 @@ func _stage() -> void:
 		_action(s, here)
 
 
-## Una porta o un mobile a filo del corpo: arretra quanto serve perché ci arrivino mani e testa, come nel gioco.
+## A door or furniture flush with the body: it moves back as needed for hands and head to reach, as in the game.
 func _against(n: Node3D, half: float, far: int) -> void:
 	_put(n, Vector3(0, 0, Room.BODY + 0.03 + half), PI)
 	_open = 1.95
@@ -285,7 +285,7 @@ func _furniture(type: String, far: int) -> void:
 	_events.append([0.3, func() -> void: Sfx.at(snd, Vector3(O.x, 1.0, O.y))])
 
 
-## Il giocatore, fermo davanti allo zombie.
+## The player, standing still in front of the zombie.
 func _marine(dist: float) -> void:
 	_victim = load("res://assets/characters/marine.glb").instantiate()
 	_put(_victim, Vector3(0, 0, dist), PI)
@@ -300,7 +300,7 @@ func _marine(dist: float) -> void:
 	_wide = 1.0 + dist * 0.18
 
 
-## Sedia rovesciata fra i piedi: arriva di corsa, inciampa e prosegue per inerzia.
+## Overturned chair between its feet: arrives running, trips and carries on by inertia.
 func _stumble() -> void:
 	var c := _put(RoomView.prop("chair"), Vector3(0.12, 0.24, -0.15), 0.7)
 	c.rotation.x = PI / 2
@@ -400,7 +400,7 @@ func _action(s: float, here: Vector3) -> void:
 			_events.append([0.4, func() -> void: Sfx.at("scream", here)])
 
 
-## Lo sparo della guardia, dalla mano com'è in questo istante.
+## The guard's shot, from the hand as it is at this instant.
 func _bang() -> void:
 	var h := _hv.hand(_v)
 	var f := -h.basis.z.normalized()
@@ -411,7 +411,7 @@ func _bang() -> void:
 	Sfx.at("pistol", at, -2.0, 0.92)
 
 
-# ---------- tempo ----------
+# ---------- time ----------
 func _process(dt: float) -> void:
 	_toast_t -= dt
 	_toast.visible = _toast_t > 0.0
@@ -472,13 +472,13 @@ func _draw() -> void:
 	_hv.corpses.append(_v)
 	_hv._process(0.0)
 	_slider.set_value_no_signal(t)
-	_time.text = "%s   %s" % [_moment(), "ciclica" if loops() else "una volta sola"]
-	_play.text = "Pausa" if playing else "Avvia"
-	_speed.text = "Velocità %s" % ("di gioco" if speed == 1.0 else "x" + str(speed))
+	_time.text = "%s   %s" % [_moment(), "loops" if loops() else "only once"]
+	_play.text = "Pause" if playing else "Play"
+	_speed.text = "Speed %s" % ("game speed" if speed == 1.0 else "x" + str(speed))
 
 
 func _moment() -> String:
-	return ("%.2f s di %.2f s   fotogramma %d di %d" % [t, length(), int(t * 30.0 + 0.01), int(length() * 30.0)]).replace(".", ",")
+	return "%.2f s of %.2f s   frame %d of %d" % [t, length(), int(t * 30.0 + 0.01), int(length() * 30.0)]
 
 
 func _place_cam(dt: float) -> void:
@@ -491,13 +491,13 @@ func _place_cam(dt: float) -> void:
 	var b := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch)
 	_sun.basis = Basis(Vector3.UP, _yaw - 0.7) * Basis(Vector3.RIGHT, -0.95)
 	_fill.basis = Basis(Vector3.UP, _yaw + 1.1) * Basis(Vector3.RIGHT, -0.3)
-	var tall := 2.35 * s * _wide * _dist / (1.0 - side * LOW_H / view.y)      # metri inquadrati in verticale
+	var tall := 2.35 * s * _wide * _dist / (1.0 - side * LOW_H / view.y)      # metres framed vertically
 	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL if _iso else Camera3D.PROJECTION_PERSPECTIVE
 	_cam.size = tall
 	_cam.fov = 32.0
 	_cam.far = 260.0
 	var away := 12.0 if _iso else tall * 0.5 / tan(deg_to_rad(16.0))
-	var off := side * Vector2(LEFT, LOW_H) * 0.5 / view.y * tall              # al centro della parte libera dai pannelli
+	var off := side * Vector2(LEFT, LOW_H) * 0.5 / view.y * tall              # in the middle of the area free of panels
 	_cam.basis = b
 	_cam.position = _aim + b.z * away - b.x * off.x - b.y * off.y
 	_cam.position.y = maxf(_cam.position.y, 0.08)
@@ -512,7 +512,7 @@ func view(i: int) -> void:
 	_dist = 1.0
 
 
-# ---------- foto ----------
+# ---------- photos ----------
 static func photo_dir() -> String:
 	if folder == "":
 		var pics := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
@@ -520,7 +520,7 @@ static func photo_dir() -> String:
 	return folder
 
 
-## La scena a tutto schermo, senza pannelli, con codice, animazione, istante e data in sovrimpressione.
+## The scene in full screen, without panels, with code, animation, instant and date overlaid.
 func photo(path := "") -> String:
 	if _busy:
 		return ""
@@ -544,7 +544,7 @@ func photo(path := "") -> String:
 	_stamp.visible = false
 	_busy = false
 	last_photo = path if err == OK else ""
-	_toast.text = "Foto salvata: " + path if err == OK else "Foto non riuscita: " + error_string(err)
+	_toast.text = "Photo saved: " + path if err == OK else "Photo failed: " + error_string(err)
 	_toast_t = 6.0
 	return last_photo
 
@@ -568,7 +568,7 @@ func _overlay() -> void:
 		_stamp_text.append(l)
 
 
-# ---------- pannelli ----------
+# ---------- panels ----------
 func _box(c: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = c
@@ -589,7 +589,7 @@ func _label(v: Node, text: String, size: int, c := Color.WHITE) -> Label:
 func _button(v: Control, text: String, f: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE                  # frecce e spazio restano alla revisione
+	b.focus_mode = Control.FOCUS_NONE                  # arrows and space stay with the review
 	b.add_theme_font_size_override("font_size", 17)
 	for st: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(st, _box(Color(0.12, 0.14, 0.19) if st == "normal" else Color(0.36, 0.14, 0.11)))
@@ -619,15 +619,15 @@ func _panels() -> void:
 	side.offset_right = LEFT
 	var v := VBoxContainer.new()
 	side.add_child(v)
-	_label(v, "Personaggio", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Character", 20, Color(1.0, 0.8, 0.33))
 	_who = _list(v, false)
 	for b: String in Catalog.bodies():
 		_who.add_item("%s   %s" % [Catalog.who(b), Catalog.PEOPLE[b][0]])
 	_who.item_selected.connect(func(i: int) -> void: pick(Catalog.bodies()[i], clip))
-	_label(v, "Animazione", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Animation", 20, Color(1.0, 0.8, 0.33))
 	_what = _list(v, true)
 	_what.item_selected.connect(func(i: int) -> void: pick(body, Catalog.clips(body)[i]))
-	_button(v, "Torna al menu  (Esc)", func() -> void: closed.emit())
+	_button(v, "Back to menu  (Esc)", func() -> void: closed.emit())
 	var low := PanelContainer.new()
 	low.add_theme_stylebox_override("panel", _box(Color(0.045, 0.055, 0.075)))
 	_ui.add_child(low)
@@ -652,7 +652,7 @@ func _panels() -> void:
 	c.add_child(_slider)
 	var r := HBoxContainer.new()
 	c.add_child(r)
-	_play = _button(r, "Pausa", _toggle)
+	_play = _button(r, "Pause", _toggle)
 	_play.custom_minimum_size.x = 80
 	_button(r, "-1", nudge.bind(-1))
 	_button(r, "+1", nudge.bind(1))
@@ -668,20 +668,20 @@ func _panels() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(gap)
-	_switch(r, "Oggetti", props_on, func(on: bool) -> void:
+	_switch(r, "Props", props_on, func(on: bool) -> void:
 		props_on = on
 		_stage()
 		_draw())
-	_switch(r, "Luce di gioco", game_light, func(on: bool) -> void:
+	_switch(r, "Game light", game_light, func(on: bool) -> void:
 		game_light = on
 		_set_light())
-	_switch(r, "Suoni", sound, func(on: bool) -> void: sound = on)
-	_button(r, "Foto  (P)", photo)
+	_switch(r, "Sounds", sound, func(on: bool) -> void: sound = on)
+	_button(r, "Photo  (P)", photo)
 	_toast = _label(_ui, "", 18)
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast.add_theme_constant_override("outline_size", 8)
 	_toast.position = Vector2(LEFT + 20, 50)
-	var hint := _label(_ui, "Trascina: gira   Rotella: zoom   Spazio: pausa   Sinistra e destra: fotogramma   Su e giù: animazione   Pag su e giù: personaggio", 15, Color(0.8, 0.84, 0.9, 0.8))
+	var hint := _label(_ui, "Drag: rotate   Wheel: zoom   Space: pause   Left and right: frame   Up and down: animation   Page up and down: character", 15, Color(0.8, 0.84, 0.9, 0.8))
 	hint.position = Vector2(LEFT + 20, 16)
 
 

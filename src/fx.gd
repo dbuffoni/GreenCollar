@@ -1,8 +1,8 @@
 class_name Fx
 extends Node3D
-## Effetti visivi: volata, traccianti, impatti per materiale, sangue, esplosioni, fuoco, archi elettrici, rottami. Riserve fisse.
+## Visual effects: muzzle flashes, tracers, impacts by material, blood, explosions, fire, electric arcs, wreckage. Fixed pools.
 
-## Per arma: fl fiammata (0 = nessuna), sh bossolo [dimensioni, colore], k rinculo, sm fumo, proj proiettile visibile.
+## Per weapon: fl flash (0 = none), sh casing [size, colour], k recoil, sm smoke, proj visible projectile.
 const BRASS := Color(0.85, 0.6, 0.22)
 const GUNS := {
 	"revolver": {"fl": 1.2, "k": 1.35, "sm": 1.0},
@@ -18,8 +18,8 @@ const GUNS := {
 	"launcher": {"fl": 0.7, "k": 1.4, "sm": 1.5},
 	"tesla": {"fl": 0.0, "k": 0.6, "sm": 0.0},
 }
-## Proiettile visto in volo. len, w: goccia luminosa in metri; c colore; v velocità; every: uno ogni n è tracciante, gli altri si intuiscono
-## appena; air, dur: scia d'aria che resta, intensità e secondi. Senza voce valgono quelli della pistola.
+## Bullet seen in flight. len, w: bright drop in metres; c colour; v speed; every: one in n is a tracer, the others are barely
+## noticeable; air, dur: air trail left behind, strength and seconds. Without an entry the pistol's values apply.
 const TRACE := {
 	"revolver": {"len": 1.5, "w": 0.05, "c": Color(1.5, 0.75, 0.28), "v": 95.0, "air": 0.45, "dur": 0.3},
 	"pistol": {"len": 0.8, "w": 0.03, "c": Color(1.1, 0.85, 0.55), "v": 100.0, "every": 2},
@@ -31,19 +31,19 @@ const TRACE := {
 	"dbarrel": {"len": 0.4, "w": 0.026, "c": Color(1.2, 0.6, 0.3), "v": 65.0},
 	"laser": {"beam": true, "w": 0.05, "c": Color(2.4, 0.12, 0.1), "dur": 0.16},
 }
-## Fiammata di ogni arma. j: lingue [angolo in gradi dalla canna, lunghezza, larghezza]; ball: bagliore alla bocca; c: colore dei bordi; dur: secondi.
+## Flash of every weapon. j: tongues [angle in degrees from the barrel, length, width]; ball: glow at the muzzle; c: edge colour; dur: seconds.
 const FLASH := {
-	"revolver": {"j": [[0, 0.42, 0.20], [48, 0.20, 0.10], [-48, 0.20, 0.10]], "ball": 0.34, "c": Color(1.0, 0.42, 0.12), "dur": 0.055},      # palla larga, sfoghi laterali del tamburo
+	"revolver": {"j": [[0, 0.42, 0.20], [48, 0.20, 0.10], [-48, 0.20, 0.10]], "ball": 0.34, "c": Color(1.0, 0.42, 0.12), "dur": 0.055},      # wide ball, side vents of the cylinder
 	"pistol": {"j": [[0, 0.20, 0.10]], "ball": 0.17, "c": Color(1.0, 0.66, 0.34), "dur": 0.035},
-	"smg": {"j": [[0, 0.15, 0.07]], "ball": 0.12, "c": Color(0.85, 0.72, 0.62), "dur": 0.025},                                             # un tremolio pallido
-	"rifle": {"j": [[0, 0.34, 0.07], [32, 0.22, 0.05], [-32, 0.22, 0.05]], "ball": 0.12, "c": Color(1.0, 0.5, 0.2), "dur": 0.035},          # rompifiamma a tre punte
+	"smg": {"j": [[0, 0.15, 0.07]], "ball": 0.12, "c": Color(0.85, 0.72, 0.62), "dur": 0.025},                                             # a pale flicker
+	"rifle": {"j": [[0, 0.34, 0.07], [32, 0.22, 0.05], [-32, 0.22, 0.05]], "ball": 0.12, "c": Color(1.0, 0.5, 0.2), "dur": 0.035},          # three-pronged flash hider
 	"lmg": {"j": [[0, 0.40, 0.13], [62, 0.28, 0.09], [-62, 0.28, 0.09], [24, 0.30, 0.07], [-24, 0.30, 0.07]], "ball": 0.24, "c": Color(1.0, 0.34, 0.08), "dur": 0.045},
 	"shotgun": {"j": [[0, 0.50, 0.26], [16, 0.42, 0.12], [-16, 0.42, 0.12]], "ball": 0.28, "c": Color(1.0, 0.36, 0.10), "dur": 0.06},
-	"dbarrel": {"j": [[7, 0.72, 0.20], [-7, 0.72, 0.20], [0, 0.40, 0.30]], "ball": 0.36, "c": Color(1.0, 0.28, 0.06), "dur": 0.075},          # due lingue rosse
-	"sniper": {"j": [[104, 0.46, 0.13], [-104, 0.46, 0.13], [0, 0.26, 0.08]], "ball": 0.18, "c": Color(0.95, 0.62, 0.42), "dur": 0.06},        # freno di bocca: sfoga di lato
+	"dbarrel": {"j": [[7, 0.72, 0.20], [-7, 0.72, 0.20], [0, 0.40, 0.30]], "ball": 0.36, "c": Color(1.0, 0.28, 0.06), "dur": 0.075},          # two red tongues
+	"sniper": {"j": [[104, 0.46, 0.13], [-104, 0.46, 0.13], [0, 0.26, 0.08]], "ball": 0.18, "c": Color(0.95, 0.62, 0.42), "dur": 0.06},        # muzzle brake: vents sideways
 	"launcher": {"j": [[0, 0.22, 0.24]], "ball": 0.26, "c": Color(0.9, 0.4, 0.2), "dur": 0.06},
 }
-const MATS := {      # colori di schegge per materiale
+const MATS := {      # splinter colours by material
 	"wood": [Color(0.42, 0.27, 0.15), Color(0.6, 0.42, 0.25), Color(0.3, 0.18, 0.1)],
 	"metal": [Color(0.42, 0.46, 0.52), Color(0.28, 0.31, 0.36), Color(0.6, 0.62, 0.65)],
 	"plastic": [Color(0.12, 0.13, 0.16), Color(0.7, 0.72, 0.74), Color(0.1, 0.16, 0.32)],
@@ -53,7 +53,7 @@ const MATS := {      # colori di schegge per materiale
 }
 
 var shake := 0.0
-var kick := Vector2.ZERO         # spinta della camera nel verso del rinculo
+var kick := Vector2.ZERO         # camera push in the direction of the recoil
 var debris := Debris.new()
 var room: Room:
 	set(r):
@@ -62,7 +62,7 @@ var room: Room:
 var _pool := {}
 var _at := {}
 var _noise: NoiseTexture2D
-var _jets: Array[Dictionary] = []      # fiammate di volata
+var _jets: Array[Dictionary] = []      # muzzle flashes
 var _light: Array[OmniLight3D] = []
 var _li := 0
 var _stains: MultiMeshInstance3D
@@ -71,9 +71,9 @@ var _marks: MultiMeshInstance3D
 var _mi := 0
 var _tracers: MultiMeshInstance3D
 var _streaks: MultiMeshInstance3D
-var _shots: Array[Dictionary] = []     # proiettili e raggi luminosi
-var _count := {}                       # arma -> colpi, per i traccianti
-var _live: Array[Dictionary] = []      # traccianti, dardi e granate in volo
+var _shots: Array[Dictionary] = []     # bullets and light beams
+var _count := {}                       # weapon -> shots, for the tracers
+var _live: Array[Dictionary] = []      # tracers, darts and grenades in flight
 var _arcs: Array[Dictionary] = []
 var _arc_mm: MultiMeshInstance3D
 var _streams := {}
@@ -119,7 +119,7 @@ func _ready() -> void:
 	_setup_tracers()
 
 
-# ---------- costruzione ----------
+# ---------- construction ----------
 func _puff_mat(glow: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://src/puff.gdshader")
@@ -200,7 +200,7 @@ func _make(kind: String, copies: int, n: int, life: float, mat: Material, size: 
 	_at[kind] = 0
 
 
-## Uno sbuffo di particelle nella direzione data.
+## A puff of particles in the given direction.
 func puff(kind: String, p: Vector3, dir := Vector3.UP, size := 1.0) -> void:
 	var a: Array = _pool[kind]
 	var e: GPUParticles3D = a[_at[kind]]
@@ -301,8 +301,8 @@ func clear() -> void:
 	debris.clear()
 
 
-# ---------- colpi ----------
-## Sparo: fiammata, luce, fumo, bossolo.
+# ---------- shots ----------
+## Shot: flash, light, smoke, casing.
 func shot(id: String, at: Vector3, dir: Vector2) -> void:
 	var g: Dictionary = GUNS.get(id, {})
 	if g.is_empty():
@@ -317,18 +317,18 @@ func shot(id: String, at: Vector3, dir: Vector2) -> void:
 	if g.sm > 0.0:
 		puff("smoke", at + d * 0.12, d + Vector3(0, 0.25, 0), 0.45 + 0.35 * g.sm)
 	if g.has("sh"):
-		var side := Vector3(-d.z, 0, d.x)                  # espulsione a destra della canna
+		var side := Vector3(-d.z, 0, d.x)                  # ejected to the right of the barrel
 		debris.add(at - d * 0.4, side * randf_range(1.3, 2.3) + Vector3(0, randf_range(1.6, 2.6), 0) - d * randf_range(0.0, 0.7), g.sh[0], g.sh[1], 7.0)
 
 
-## Il revolver e la doppietta scaricano i bossoli tutti insieme, quando si ricarica.
+## The revolver and the double-barrel drop all their casings together, on reload.
 func dump_shells(id: String, p: Vector3) -> void:
 	var n: int = {"revolver": 6, "dbarrel": 2}.get(id, 0)
 	for i in n:
 		debris.add(p, Vector3(randf_range(-0.6, 0.6), randf_range(0.2, 0.9), randf_range(-0.6, 0.6)), Vector3(0.012, 0.012, 0.034) if n == 6 else Vector3(0.022, 0.022, 0.065), BRASS if n == 6 else Color(0.65, 0.06, 0.04), 8.0)
 
 
-## Tracciante: una scia corta che corre dalla volata al bersaglio. proj: dardo o chiodo, che resta piantato.
+## Tracer: a short streak running from muzzle to target. proj: a dart or nail, which stays stuck.
 func tracer(a: Vector3, b: Vector3, electric := false, proj := "", stick := false, gun := "") -> void:
 	if electric:
 		arc(a, b)
@@ -352,7 +352,7 @@ func _bullet(a: Vector3, b: Vector3, l: float, gun: String) -> void:
 		_shots.pop_front()
 
 
-## Disegna le gocce luminose, le scie d'aria e i raggi: una sola MultiMesh.
+## Draws the bright drops, air trails and beams: a single MultiMesh.
 func _draw_shots(dt: float) -> void:
 	var mm := _streaks.multimesh
 	var n := 0
@@ -367,14 +367,14 @@ func _draw_shots(dt: float) -> void:
 				n = _streak(mm, n, t, 0.0, t.l, q.w, q.c, 2.0, 1.0 - t.t / q.dur)
 			continue
 		var tail: float = maxf(0.0, t.s - q.len)
-		if tail < t.l:                                      # la goccia si accorcia contro il bersaglio, non lo attraversa
+		if tail < t.l:                                      # the drop shortens against the target, it does not go through
 			n = _streak(mm, n, t, tail, minf(maxf(t.s, 0.25), t.l), q.w, q.c, 0.0, t.p)
 			t.s += q.v * dt * randf_range(0.92, 1.08)
 		else:
 			t.t += dt
 		if q.has("air"):
 			var k: float = 1.0 - t.t / q.dur
-			if k > 0.0:                                     # si allarga e si dirada
+			if k > 0.0:                                     # widens and thins out
 				n = _streak(mm, n, t, 0.15, minf(t.s, t.l), 0.05 + 0.13 * (1.0 - k), Color(0.62, 0.68, 0.78), 1.0, q.air * k * k)
 		if tail >= t.l and t.t >= q.get("dur", 0.0):
 			_shots.remove_at(i)
@@ -384,7 +384,7 @@ func _draw_shots(dt: float) -> void:
 		if t.t > q.dur:
 			_jets.remove_at(i)
 			continue
-		var k: float = 1.0 - 0.55 * t.t / q.dur                # un fotogramma pieno, poi si spegne
+		var k: float = 1.0 - 0.55 * t.t / q.dur                # one full frame, then it goes out
 		for j: Array in q.j:
 			var one := {"a": t.a, "d": t.d.rotated(Vector3.UP, deg_to_rad(j[0])), "z": t.z + j[0] * 0.013}
 			n = _streak(mm, n, one, 0.0, j[1] * t.big * k, j[2], q.c, 3.0, k)
@@ -404,12 +404,12 @@ func _streak(mm: MultiMesh, n: int, t: Dictionary, from: float, to: float, w: fl
 	return n + 1
 
 
-## Granata: parabola con scia di fumo; lo scoppio lo comanda il server.
+## Grenade: an arc with a smoke trail; the server commands the blast.
 func grenade(a: Vector3, b: Vector3, t: float) -> void:
 	_live.append({"a": a, "b": b, "l": 1.0, "s": 0.0, "v": 1.0 / maxf(t, 0.05), "gren": true, "tr": 0.0})
 
 
-## Impatto su muro o mobile, secondo il materiale.
+## Impact on a wall or furniture, by material.
 func impact(p: Vector3, normal: Vector3, mat: String, size := 1.0) -> void:
 	var c: Array = MATS.get(mat, MATS.wall)
 	match mat:
@@ -427,7 +427,7 @@ func impact(p: Vector3, normal: Vector3, mat: String, size := 1.0) -> void:
 		debris.add(p + normal * 0.03, (normal + _rnd() * 0.7) * randf_range(1.0, 3.2) + Vector3(0, 1, 0), Vector3(0.008, randf_range(0.012, 0.03), randf_range(0.02, 0.07 if mat == "wood" else 0.035)), c.pick_random(), 4.0)
 
 
-## Schegge da un mobile preso a colpi.
+## Splinters from furniture being hit.
 func chips(p: Vector3, dir: Vector2, mat: String, n: int) -> void:
 	var d := Vector3(dir.x, 0, dir.y).normalized()
 	for i in n:
@@ -435,7 +435,7 @@ func chips(p: Vector3, dir: Vector2, mat: String, n: int) -> void:
 	puff("sparks" if mat == "metal" else "dust", p, d, 0.5)
 
 
-## Colpo su un corpo: nebbia, gocce nel verso del colpo, macchia dietro e schizzo sul muro se è vicino.
+## Hit on a body: mist, drops along the shot, a stain behind and a splash on the wall if it is near.
 func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 	var d := Vector3(dir.x, 0, dir.y)
 	puff("mist", p, d, 0.6 + 0.4 * size)
@@ -450,7 +450,7 @@ func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 				mark(Vector3(s.p.x, p.y + randf_range(-0.35, 0.1), s.p.y), Vector3(s.n.x, 0, s.n.y), 1, randf_range(0.35, 0.8) * size)
 
 
-## Dove e su che cosa finisce un colpo: punto esatto, normale e materiale ("" = a vuoto).
+## Where and on what a shot ends: exact point, normal and material ("" = into thin air).
 func surface(o: Vector2, d: Vector2, dist: float) -> Dictionary:
 	var t := maxf(0.0, dist - 0.16)
 	while t < dist + 0.2:
@@ -499,7 +499,7 @@ func flash(p: Vector3, col := Color(1, 0.75, 0.4), e := 3.0, dur := 0.06) -> voi
 	tw.tween_callback(func() -> void: l.visible = l.light_energy > 0.01)
 
 
-## Fendente: scia chiara che segue la lama.
+## Swing: a pale trail following the blade.
 func sweep(p: Vector3, dir: Vector2, reach: float) -> void:
 	if _sweep.size() < 5:
 		var n := MeshInstance3D.new()
@@ -513,7 +513,7 @@ func sweep(p: Vector3, dir: Vector2, reach: float) -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var v := PackedVector3Array()
 		var c := PackedColorArray()
-		for i in 25:                                        # settore da destra a sinistra, più denso alla fine
+		for i in 25:                                        # sector from right to left, denser at the end
 			var a := lerpf(-1.2, 1.2, i / 24.0)
 			for r: float in [0.72, 1.0]:
 				v.append(Vector3(sin(a) * r, 0, cos(a) * r))
@@ -533,7 +533,7 @@ func sweep(p: Vector3, dir: Vector2, reach: float) -> void:
 	create_tween().tween_property(s, "transparency", 1.0, 0.2)
 
 
-# ---------- esplosioni e rottami ----------
+# ---------- explosions and wreckage ----------
 func boom(p: Vector3, size := 1.0) -> void:
 	puff("fireball", p + Vector3(0, 0.35, 0), Vector3.UP, size)
 	puff("pillar", p + Vector3(0, 0.5, 0), Vector3.UP, size)
@@ -546,7 +546,7 @@ func boom(p: Vector3, size := 1.0) -> void:
 	shake = maxf(shake, 0.35 * size)
 
 
-## Un mobile che cede: pannelli, assi e contenuto volano, ognuno secondo di cosa è fatto.
+## Furniture giving way: panels, planks and contents fly, each according to what it is made of.
 func wreck(f: Dictionary, area: Rect2) -> void:
 	var d: Dictionary = DB.FURN[f.type]
 	var box := RoomView.box_of(f.type).size
@@ -609,8 +609,8 @@ func _rnd() -> Vector3:
 	return Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
 
 
-# ---------- getti continui ----------
-## Lanciafiamme (hot) o estintore: un getto per giocatore, vivo finché arrivano i colpi. reach: spazio libero davanti.
+# ---------- continuous jets ----------
+## Flamethrower (hot) or extinguisher: one jet per player, alive while shots keep coming. reach: free space ahead.
 func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float) -> void:
 	var k := key * 2 + int(hot)
 	if not _streams.has(k):
@@ -635,7 +635,7 @@ func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float) -> v
 	s.l.position = from + Vector3(dir.x, 0.3, dir.y) * minf(reach, 2.2)
 
 
-## Fiamme su un corpo o su una pozza.
+## Flames on a body or on a pool.
 static func fire(radius: float) -> GPUParticles3D:
 	var p := _emitter(int(30 + radius * 45), 0.75, _fire_mat, 0.55, [0.7, 1.0], 14.0, [0.7, 2.0], Vector3(0, 1.4, 0), 0.6, [Color(1.0, 0.5, 0.15, 0.0), Color(1.0, 0.38, 0.07, 1.0), Color(0.7, 0.12, 0.02, 0.8), Color(0.07, 0.06, 0.06, 0.0)])
 	var pm: ParticleProcessMaterial = p.process_material
@@ -646,7 +646,7 @@ static func fire(radius: float) -> GPUParticles3D:
 	return p
 
 
-## Un corpo prende fuoco: le fiamme lo seguono, anche da morto.
+## A body catches fire: the flames follow it, even when dead.
 func ignite(v: HordeView.V, secs: float) -> void:
 	for b in _burning:
 		if b.v == v:
@@ -678,7 +678,7 @@ func _burn(dt: float) -> void:
 var _burning: Array[Dictionary] = []
 
 
-# ---------- elettricità ----------
+# ---------- electricity ----------
 func arc(a: Vector3, b: Vector3) -> void:
 	_arcs.append({"a": a, "b": b, "t": 0.16})
 	if _arcs.size() > 12:
@@ -750,9 +750,9 @@ func _volts(dt: float) -> void:
 		if e.t <= 0.0:
 			_arcs.remove_at(i)
 			continue
-		if randf() < 0.25:                                  # sfarfallio
+		if randf() < 0.25:                                  # flicker
 			continue
-		for strand in 3:                                    # nucleo, ramo sottile e alone azzurro
+		for strand in 3:                                    # core, thin branch and light blue halo
 			var l: float = e.a.distance_to(e.b)
 			var steps := clampi(int(l / 0.11), 5, 26)
 			var bow := _rnd() * 0.14 * minf(l, 1.5)
@@ -761,7 +761,7 @@ func _volts(dt: float) -> void:
 				var f := float(k) / steps
 				var to: Vector3 = e.a.lerp(e.b, f) + (_rnd() * 0.075 * (1.0 + 0.8 * (strand % 2)) + bow * sin(f * PI) if k < steps else Vector3.ZERO)
 				n = _segment(mm, n, from, to, [0.014, 0.008, 0.07][strand], Color(0.8, 0.92, 1.0) if strand < 2 else Color(0.03, 0.12, 0.32))
-				if strand == 0 and randf() < 0.18:          # diramazione
+				if strand == 0 and randf() < 0.18:          # branch
 					n = _segment(mm, n, to, to + _rnd() * 0.4, 0.007, Color(0.5, 0.75, 1.0))
 				from = to
 	mm.visible_instance_count = n

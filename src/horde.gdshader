@@ -1,16 +1,16 @@
 shader_type spatial;
-// Skinning in shader: le pose sono cotte in una texture (riga = fotogramma, 3 texel per osso). Nessun costo CPU per animazione.
+// Skinning in the shader: poses are baked into a texture (row = frame, 3 texels per bone). No CPU cost for animation.
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 varying flat vec3 tint;
 varying flat float flash;
-// Tagli (Gore): in COLOR.a la maschera delle parti perse; negativa = si vede solo quella parte (il pezzo che vola).
+// Cuts (Gore): COLOR.a holds the mask of lost parts; negative = only that part is visible (the flying piece).
 uniform ivec2 part_bones[9];
 uniform vec3 part_joint[9];
-varying float gore;      // 0 = pelle e stoffa, verso 1 = dentro il taglio
+varying float gore;      // 0 = skin and cloth, towards 1 = inside the cut
 varying float blood;
-// Bocca (HordePose): x, y e mezza larghezza a riposo, mezza altezza della fessura. L'apertura è quella dell'osso della mandibola.
+// Mouth (HordePose): x, y and half width at rest, half height of the slit. The opening is that of the jaw bone.
 uniform vec4 mouth;
 varying vec3 skin_at;
 varying float open;
@@ -55,7 +55,7 @@ void vertex() {
 			ivec4 lo = ivec4(greaterThanEqual(bi, ivec4(part_bones[p].x)));
 			ivec4 hi = ivec4(lessThanEqual(bi, ivec4(part_bones[p].y)));
 			bool in_part = dot(vec4(lo * hi), bw) > 0.5;
-			if (in_part != only) {      // sparisce: tutto sull'articolazione, e il buco si chiude da solo
+			if (in_part != only) {      // disappears: everything onto the joint, and the hole closes by itself
 				int b = part_bones[p].x;
 				VERTEX = ((bone(b, f0) * (1.0 - k) + bone(b, f0 + 1) * k) * vec4(part_joint[p], 1.0)).xyz;
 				if (INSTANCE_CUSTOM.z > 0.01) {
@@ -75,7 +75,7 @@ void fragment() {
 	ALBEDO = texture(albedo_tex, UV).rgb * tint;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	ROUGHNESS = 0.85;
-	if (open > 0.02 && skin_at.z > 0.0) {      // dentro la bocca: buio, gengive, due file di denti rotti
+	if (open > 0.02 && skin_at.z > 0.0) {      // inside the mouth: darkness, gums, two rows of broken teeth
 		vec2 q = vec2((skin_at.x - mouth.x) / mouth.z, (mouth.y - skin_at.y) / mouth.w);
 		if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
 			float d = q.y * 0.5 + 0.5;
@@ -95,7 +95,7 @@ void fragment() {
 		float wet = smoothstep(0.25, 0.6, blood + (n - 0.5) * 0.35);
 		ALBEDO = mix(ALBEDO, vec3(0.13, 0.004, 0.006), wet * 0.9);
 		ROUGHNESS = mix(0.85, 0.28, wet);
-		if (gore > 0.03) {      // carne, e l'osso al centro
+		if (gore > 0.03) {      // flesh, and the bone in the middle
 			ALBEDO = mix(vec3(0.30, 0.012, 0.014), vec3(0.15, 0.003, 0.006), n);
 			ALBEDO = mix(ALBEDO, vec3(0.80, 0.70, 0.55), smoothstep(0.70, 0.76, gore));
 			NORMAL_MAP = vec3(0.5, 0.5, 1.0);

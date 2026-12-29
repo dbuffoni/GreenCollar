@@ -1,21 +1,21 @@
 class_name HordePose
 extends RefCounted
-## Ritocchi alle pose mentre si cuociono (HordeBaker): bocca che si apre, mani che toccano davvero, braccia diverse per ogni corsa.
-## Tutto è in coordinate del modello: x verso la sinistra dello zombie, y in alto, z in avanti.
+## Touch-ups to the poses while they are baked (HordeBaker): a mouth that opens, hands that really touch, different arms for every run.
+## Everything is in model coordinates: x towards the zombie's left, y up, z forward.
 const VERSION := 5
 
-## Bocca a riposo: x, y della fessura e mezza larghezza, misurate sui volti.
+## Mouth at rest: x, y of the slit and half width, measured on the faces.
 const MOUTH := {
 	"z01_ceo": Vector3(0.000, 1.601, 0.035), "z02_director": Vector3(-0.002, 1.514, 0.031), "z03_manager": Vector3(-0.006, 1.587, 0.033),
 	"z04_junior": Vector3(-0.005, 1.5655, 0.028), "z05_developer": Vector3(-0.007, 1.436, 0.023), "z06_accountant": Vector3(-0.001, 1.443, 0.029),
 	"z07_clerk": Vector3(0.001, 1.560, 0.034), "z08_janitor": Vector3(-0.003, 1.644, 0.035), "z09_cleaner": Vector3(0.002, 1.430, 0.031),
 	"z10_guard": Vector3(-0.001, 1.624, 0.034),
 }
-const LIP := 0.0022          # mezza altezza della fessura a riposo: è la striscia che si apre
-const GAPE := 27.0           # gradi di apertura massima
+const LIP := 0.0022          # half height of the slit at rest: the strip that opens
+const GAPE := 27.0           # degrees of the widest opening
 
-## Colpi contro porte e mobili. hands: L e R alternate, B insieme, P puntate sempre, X una puntata e l'altra che afferra, "" di peso (spalla).
-## y: altezza del contatto in metri veri; x: distanza dal centro; top: colpisce il piano dall'alto e non la faccia davanti; up: carica.
+## Hits on doors and furniture. hands: L and R alternating, B together, P always planted, X one planted and the other grabbing, "" with its weight (shoulder).
+## y: contact height in real metres; x: distance from the centre; top: hits the top from above and not the front face; up: wind-up.
 const STRIKE := {
 	"bang_fists": {"hands": "LR", "y": 1.36, "x": 0.15, "up": 0.24, "fist": 1.0, "beat": 0.62},
 	"slam_high": {"hands": "B", "y": 1.42, "x": 0.13, "up": 0.50, "fist": 1.0, "beat": 1.0},
@@ -26,7 +26,7 @@ const STRIKE := {
 	"slam_low": {"hands": "B", "y": 0.77, "x": 0.15, "up": 0.50, "fist": 1.0, "beat": 1.0, "low": true, "top": true},
 	"reach_over": {"hands": "X", "y": 0.77, "x": 0.19, "up": 0.22, "fist": 0.2, "beat": 1.25, "low": true, "top": true},
 }
-## Corse: polso rispetto alla spalla [x verso fuori, y, z] a sinistra e a destra, oscillazione col passo, dita chiuse (0-1), polso piegato in gradi.
+## Runs: wrist relative to the shoulder [x outwards, y, z] left and right, swing with the step, closed fingers (0-1), wrist bend in degrees.
 const RUN := {
 	"run_jog": [Vector3(0.10, -0.52, -0.04), Vector3(0.12, -0.51, -0.08), Vector3(0.0, 0.02, 0.13), 0.25, 12.0],
 	"run_limp": [Vector3(0.40, -0.26, -0.08), Vector3(-0.17, -0.34, 0.24), Vector3(0.02, 0.06, 0.05), 0.55, 20.0],
@@ -43,12 +43,12 @@ static func key() -> Array:
 	return [VERSION, MOUTH, LIP, GAPE, STRIKE, RUN]
 
 
-static func _turn(sk: Skeleton3D, i: int, q: Quaternion) -> void:      # ruota un osso, asse nello spazio dello scheletro
+static func _turn(sk: Skeleton3D, i: int, q: Quaternion) -> void:      # turns a bone, axis in skeleton space
 	var pb := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(i, (pb.inverse() * q * pb * sk.get_bone_pose_rotation(i)).normalized())
 
 
-## Porta il polso su un punto, col gomito verso pole. w: quanto conta rispetto alla posa originale.
+## Brings the wrist to a point, elbow towards pole. w: how much it counts against the original pose.
 static func reach(sk: Skeleton3D, side: int, to: Vector3, pole: Vector3, w := 1.0) -> void:
 	if w <= 0.001:
 		return
@@ -73,13 +73,13 @@ static func reach(sk: Skeleton3D, side: int, to: Vector3, pole: Vector3, w := 1.
 	_turn(sk, ib, Quaternion((c - b).normalized(), (a + v * d - b).normalized()))
 
 
-## Gira la mano: dita verso dir, palmo verso palm.
+## Turns the hand: fingers towards dir, palm towards palm.
 static func aim_hand(sk: Skeleton3D, side: int, dir: Vector3, palm: Vector3) -> void:
 	var i := sk.find_bone(SIDES[side] + "Hand")
 	var m := sk.find_bone(SIDES[side] + "HandMiddle1")
 	var r := sk.get_bone_global_rest(i)
 	var fwd := (sk.get_bone_global_rest(m).origin - r.origin).normalized()
-	var from := _frame(fwd, Vector3.DOWN)                # a riposo (braccia a T) il palmo guarda in basso
+	var from := _frame(fwd, Vector3.DOWN)                # at rest (arms in a T) the palm faces down
 	var g := _frame(dir, palm) * from.inverse() * r.basis.orthonormalized()
 	var pb := sk.get_bone_global_pose(sk.get_bone_parent(i)).basis.orthonormalized()
 	sk.set_bone_pose_rotation(i, (pb.inverse() * g).get_rotation_quaternion())
@@ -91,7 +91,7 @@ static func _frame(f: Vector3, down: Vector3) -> Basis:
 	return Basis(f, d, f.cross(d))
 
 
-## Dita: 0 tese, 1 pugno. wrist: gradi di polso, verso il palmo.
+## Fingers: 0 straight, 1 fist. wrist: degrees of the wrist, towards the palm.
 static func curl(sk: Skeleton3D, side: int, k: float, wrist := 0.0) -> void:
 	var ax := Vector3.BACK * (-1.0 if side == 0 else 1.0)
 	for f in ["Index", "Middle", "Ring", "Pinky"]:
@@ -105,29 +105,29 @@ static func curl(sk: Skeleton3D, side: int, k: float, wrist := 0.0) -> void:
 		sk.set_bone_pose_rotation(h, sk.get_bone_pose_rotation(h) * Quaternion(l, deg_to_rad(wrist)))
 
 
-## Braccia di una corsa: ogni andatura ha il suo modo di portarle.
+## Arms of a run: every gait has its own way of carrying them.
 static func run_arms(sk: Skeleton3D, c: String, u: float, wide: float) -> void:
 	var d: Array = RUN[c]
 	var step := clampf((sk.get_bone_global_pose(sk.find_bone("LeftFoot")).origin.z - sk.get_bone_global_pose(sk.find_bone("RightFoot")).origin.z) / 0.7, -1.0, 1.0)
 	for s in 2:
 		var o: float = 1.0 if s == 0 else -1.0
 		var sh := sk.get_bone_global_pose(sk.find_bone(SIDES[s] + "Arm")).origin
-		var p: Vector3 = d[s] - d[2] * step * o              # il braccio va opposto alla sua gamba
-		p += Vector3(0.02, 0.025, 0.02) * sin(u * TAU * (3.0 + s) + s * 2.0)      # mai due passi identici
+		var p: Vector3 = d[s] - d[2] * step * o              # the arm goes opposite to its leg
+		p += Vector3(0.02, 0.025, 0.02) * sin(u * TAU * (3.0 + s) + s * 2.0)      # never two identical steps
 		p.x += wide
 		var back := p.z < -0.2
 		reach(sk, s, sh + Vector3(p.x * o, p.y, p.z), Vector3(0.7 * o, -0.35, 0.3 if back else -0.7))
-		if c == "run_limp" and s == 1:                       # si tiene la pancia
+		if c == "run_limp" and s == 1:                       # holding its belly
 			aim_hand(sk, s, Vector3(0.9, -0.1, 0.35), Vector3(0.2, 0.0, -1.0))
 		elif c == "run_reach":
 			aim_hand(sk, s, Vector3(0, 0.25, 1), Vector3(0, -1, 0.25))
 		curl(sk, s, d[3], d[4] if c != "run_reach" and not (c == "run_limp" and s == 1) else 0.0)
 
 
-## Apertura della bocca (0-1) in un punto della clip.
+## Mouth opening (0-1) at a point of the clip.
 static func gape(c: String, u: float) -> float:
 	var w := 0.5 + 0.5 * sin(u * TAU * 2.0)
-	if c == "attack_bite":                               # si spalanca, azzanna al 45% (quando il server ferisce), poi strappa
+	if c == "attack_bite":                               # opens wide, bites at 45% (when the server wounds), then tears
 		if u < 0.40: return smoothstep(0.04, 0.26, u)
 		if u < 0.46: return 1.0 - smoothstep(0.40, 0.46, u) * 0.92
 		return 0.08 + 0.5 * maxf(0.0, sin((u - 0.46) / 0.54 * PI * 3.0)) * (1.0 - smoothstep(0.8, 1.0, u))
@@ -146,18 +146,18 @@ static func jaw(sk: Skeleton3D, k: float) -> void:
 	sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(l, deg_to_rad(GAPE * k)))
 
 
-## Il morso: allunga il collo e tiene il viso verso la preda invece che verso terra.
+## The bite: stretches the neck and keeps the face towards the prey instead of the ground.
 static func bite(sk: Skeleton3D, u: float) -> void:
 	var k := smoothstep(0.05, 0.3, u) * (1.0 - smoothstep(0.85, 1.0, u))
 	var snap := smoothstep(0.38, 0.46, u) * (1.0 - smoothstep(0.5, 0.62, u))
 	var tear := sin((u - 0.46) * TAU * 4.0) * smoothstep(0.5, 0.6, u) * (1.0 - smoothstep(0.85, 1.0, u))
 	var i := sk.find_bone("Head")
 	var f := sk.get_bone_global_pose(i).basis.get_rotation_quaternion() * sk.get_bone_global_rest(i).basis.get_rotation_quaternion().inverse() * Vector3.BACK
-	var down := asin(clampf(-f.y, -1.0, 1.0))            # quanto guarda in basso
+	var down := asin(clampf(-f.y, -1.0, 1.0))            # how much it looks down
 	var fix := maxf(0.0, down - 0.12 - 0.3 * snap) * k
 	for b: Array in [["Neck1", 0.35], ["Head", 0.65]]:
 		_turn(sk, sk.find_bone(b[0]), Quaternion(Vector3.UP, tear * 0.16) * Quaternion(Vector3.RIGHT, -fix * b[1]))
-	for s in 2:                                          # le mani afferrano le spalle della preda e la tirano a sé, senza coprire il viso
+	for s in 2:                                          # the hands grab the prey's shoulders and pull them in, without covering the face
 		var o: float = 1.0 if s == 0 else -1.0
 		var sh := sk.get_bone_global_pose(sk.find_bone(SIDES[s] + "Arm")).origin
 		var pull := lerpf(0.46, 0.33, smoothstep(0.25, 0.45, u)) + 0.03 * tear * o
@@ -166,17 +166,17 @@ static func bite(sk: Skeleton3D, u: float) -> void:
 
 
 static func beats(c: String, secs: float) -> int:
-	return maxi(1, roundi(secs / STRIKE[c].beat / 1.6))      # in gioco girano a 1,75x
+	return maxi(1, roundi(secs / STRIKE[c].beat / 1.6))      # in the game they play at 1.75x
 
 
-## 0 carica, 1 contatto. Il contatto dura un decimo di battuta.
+## 0 wind-up, 1 contact. Contact lasts a tenth of a beat.
 static func hit(u: float) -> float:
 	if u < 0.42: return 0.0
 	if u < 0.58: return pow((u - 0.42) / 0.16, 1.7)
 	return 1.0 if u < 0.70 else 1.0 - smoothstep(0.70, 1.0, u)
 
 
-## Busto in avanti finché la spalla arriva a portata.
+## Torso forward until the shoulder is within reach.
 static func stoop(sk: Skeleton3D, to: Vector3, room: float, steps: int) -> void:
 	for n in steps:
 		var far := 0.0
@@ -188,7 +188,7 @@ static func stoop(sk: Skeleton3D, to: Vector3, room: float, steps: int) -> void:
 			_turn(sk, sk.find_bone(b), Quaternion(Vector3.RIGHT, deg_to_rad(1.6)))
 
 
-## Mani di un colpo. face: distanza della faccia del mobile. fix: dalla posa al modello (rotazione nulla). s: scala in gioco.
+## Hands of a hit. face: distance of the furniture's face. fix: from pose to model (no rotation). s: scale in the game.
 static func strike(sk: Skeleton3D, c: String, beat: float, face: float, fix: Transform3D, s: float) -> void:
 	var d: Dictionary = STRIKE[c]
 	var u := fposmod(beat, 1.0)
@@ -209,21 +209,21 @@ static func strike(sk: Skeleton3D, c: String, beat: float, face: float, fix: Tra
 			"X": h = 1.0 if k == 0 else hit(u)
 		var dir := Vector3(0, 0, 1)
 		var palm := Vector3(0, -1, 0)
-		if d.hands == "P":                                 # palmi piatti contro il mobile
+		if d.hands == "P":                                 # palms flat against the furniture
 			dir = Vector3(0.12 * o, 1, 0.1)
 			palm = Vector3(0, 0, 1)
-		elif c == "bang_claw":                             # unghie che scendono lungo la faccia
+		elif c == "bang_claw":                             # nails running down the face
 			dir = Vector3(0, 0.45 - h, 0.9)
 			to.y += 0.10 * (1.0 - smoothstep(0.58, 0.72, u))
-		elif d.hands == "X" and k == 1:                    # allunga la mano verso chi sta di là, poi ricade sul piano
+		elif d.hands == "X" and k == 1:                    # stretches a hand towards whoever is beyond, then falls back on the top
 			to.z += 0.24
 		if d.fist >= 0.9 and top:
-			palm = Vector3(-o, 0, 0)                          # pugni a martello
+			palm = Vector3(-o, 0, 0)                          # hammering fists
 		elif d.fist >= 0.9:
 			palm = Vector3(-0.6 * o, -0.8, 0)
 		curl(sk, k, d.fist)
 		var up := Vector3(to.x * 1.25, y + d.up, face - (0.10 if top else 0.34))
-		for pass_n in 2:                                   # prima il polso, poi si corregge di quanto sporge la mano
+		for pass_n in 2:                                   # the wrist first, then correct by how far the hand sticks out
 			var at := up.lerp(to, h)
 			reach(sk, k, inv * at, Vector3(0.75 * o, -0.65, -0.2))
 			aim_hand(sk, k, dir, palm)
@@ -240,11 +240,11 @@ static func strike(sk: Skeleton3D, c: String, beat: float, face: float, fix: Tra
 				else:
 					to.z = face - (tip - w.z) - 0.014
 				if absf(at.y - w.y) + absf(at.z - w.z) > 0.3:
-					break                                          # fuori portata: resta com'è
+					break                                          # out of reach: stays as it is
 
 
-# ---------- pesi sbagliati ----------
-## Orli di giacche e camicie legati per errore a mani e dita lontane: si stirerebbero come spuntoni. Tornano al busto.
+# ---------- wrong weights ----------
+## Hems of jackets and shirts tied by mistake to distant hands and fingers: they would stretch into spikes. Back to the torso.
 static func strays(a: Array, rest: PackedVector3Array) -> void:
 	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var bones: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
@@ -263,7 +263,7 @@ static func strays(a: Array, rest: PackedVector3Array) -> void:
 				most = k
 		if lost <= 0.0:
 			continue
-		if wts[i * 4 + most] > 0.3:                        # c'è già un osso giusto: prende il resto
+		if wts[i * 4 + most] > 0.3:                        # there is already a right bone: it takes the rest
 			wts[i * 4 + most] += lost
 			continue
 		var near := 1
@@ -276,8 +276,8 @@ static func strays(a: Array, rest: PackedVector3Array) -> void:
 	a[Mesh.ARRAY_CUSTOM1] = wts
 
 
-# ---------- bocca ----------
-## Infittisce la mesh attorno alla bocca e lega labbro inferiore e mento all'osso della mandibola.
+# ---------- mouth ----------
+## Refines the mesh around the mouth and ties the lower lip and chin to the jaw bone.
 static func mouth_mesh(a: Array, m: Vector3, head: int, jaw_b: int, fine: bool) -> void:
 	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var front := -INF
@@ -295,7 +295,7 @@ static func mouth_mesh(a: Array, m: Vector3, head: int, jaw_b: int, fine: bool) 
 	pos = a[Mesh.ARRAY_VERTEX]
 	var bones: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
 	var wts: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
-	for i in pos.size():                                 # viso e cranio sono un pezzo solo: nei modelli la metà bassa seguiva il collo e si schiacciava
+	for i in pos.size():                                 # face and skull are one piece: in the models the lower half followed the neck and got squashed
 		var p := pos[i]
 		var fore := smoothstep(front - 0.13, front - 0.07, p.z)
 		var k := smoothstep(lerpf(m.y - 0.01, m.y - 0.080, fore), lerpf(m.y + 0.04, m.y - 0.040, fore), p.y)
@@ -312,7 +312,7 @@ static func mouth_mesh(a: Array, m: Vector3, head: int, jaw_b: int, fine: bool) 
 				wts[i * 4 + j] *= 1.0 - k
 		if own <= 0.0:
 			continue
-		if at < 0:                                         # prende il posto del peso più piccolo
+		if at < 0:                                         # replaces the smallest weight
 			at = 0
 			for j in 4:
 				if wts[i * 4 + j] < wts[i * 4 + at]:
@@ -331,7 +331,7 @@ static func mouth_mesh(a: Array, m: Vector3, head: int, jaw_b: int, fine: bool) 
 		if w <= 0.004:
 			continue
 		var own := 0.0
-		for k in 4:                                        # solo ciò che appartiene alla testa e al collo, non i colletti
+		for k in 4:                                        # only what belongs to the head and neck, not collars
 			if int(bones[i * 4 + k]) >= head - 2 and int(bones[i * 4 + k]) <= head:
 				own += wts[i * 4 + k]
 		w *= own
@@ -346,7 +346,7 @@ static func mouth_mesh(a: Array, m: Vector3, head: int, jaw_b: int, fine: bool) 
 	a[Mesh.ARRAY_CUSTOM1] = wts
 
 
-## Lato troppo lungo per quanto è vicino alla fessura? La regola guarda solo le posizioni: i bordi condivisi si dividono uguale.
+## Is the edge too long for how close it is to the slit? The rule only looks at positions: shared edges are split the same way.
 static func _long(p: Vector3, q: Vector3, c: Vector3, hw: float) -> bool:
 	var a := p
 	var ab := q - p
@@ -411,7 +411,7 @@ static func _split(a: Array, c: Vector3, hw: float) -> void:
 			for k: Vector2i in pairs:
 				for j in 4:
 					src.append((src[k.x * 4 + j] + src[k.y * 4 + j]) * 0.5 if j < 3 else src[k.x * 4 + 3])
-		else:                                              # ossa e pesi: si sommano e restano i quattro più forti
+		else:                                              # bones and weights: add them up and keep the four strongest
 			continue
 		a[ch] = src
 	var bs: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
@@ -430,8 +430,8 @@ static func _split(a: Array, c: Vector3, hw: float) -> void:
 	a[Mesh.ARRAY_CUSTOM1] = ws
 
 
-# ---------- sagoma ----------
-## Vertici radi del corpo, per misurare dove arriva davvero: [ossa, pesi, posizioni]. arms: comprese le braccia.
+# ---------- outline ----------
+## Sparse vertices of the body, to measure how far it really reaches: [bones, weights, positions]. arms: arms included.
 static func sample(m: ArrayMesh, arms: bool) -> Array:
 	var a := m.surface_get_arrays(0)
 	var out := []
@@ -449,7 +449,7 @@ static func sample(m: ArrayMesh, arms: bool) -> Array:
 	return out
 
 
-## Quanto sporge in avanti la sagoma. below: solo sotto questa quota.
+## How far forward the outline goes. below: only under this height.
 static func front(pts: Array, mats: Array, tilt := 0.0, below := INF) -> float:
 	var far := -INF
 	var r := Transform3D(Basis(Vector3.RIGHT, tilt), Vector3.ZERO)

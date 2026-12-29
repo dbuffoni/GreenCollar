@@ -1,5 +1,5 @@
 extends SceneTree
-## Tutti gli zombie in fila, ognuno in un momento della sua azione. Uso: ... -s res://tests/staff_group.gd -- foglio.png
+## All the zombies in a row, each at a moment of its action. Usage: ... -s res://tests/staff_group.gd -- sheet.png
 const POSE := [["clerk", "walk", 0.2], ["junior", "act", 0.45], ["accountant", "act", 0.5], ["guard", "act", 0.55], ["manager", "walk_own", 0.3],
 	["ceo", "act", 0.6], ["director", "act", 0.4], ["janitor", "act", 0.5], ["developer", "walk_own", 0.4], ["cleaner", "act", 0.25]]
 const W := 2000
@@ -55,5 +55,5 @@ func _initialize() -> void:
 	for f in 4: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(args[0])
-	print("FOGLIO ", args[0])
+	print("SHEET ", args[0])
 	quit()

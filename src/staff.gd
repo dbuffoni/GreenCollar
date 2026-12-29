@@ -1,21 +1,21 @@
 class_name Staff
 extends Node3D
-## Azioni speciali degli zombie: il server decide gli effetti (acted), i cl_* li mostrano su ogni computer. Figlio di World, nome "Staff".
+## Zombie special actions: the server decides the effects (acted), the cl_* show them on every computer. Child of World, named "Staff".
 
-const POOL := {"acid": [0.95, 6.0, Color(0.45, 0.62, 0.08, 0.82)], "wet": [1.35, 14.0, Color(0.30, 0.42, 0.50, 0.42)]}      # raggio, durata, colore
-const ACID := 4.0            # danno a ogni morso dell'acido (ogni 0,4 s)
-const FLY := 0.55            # secondi di volo di un mobile lanciato
-const SLOPE := 0.10          # quanto si scivola: inerzia rimasta dopo un decimo di secondo
+const POOL := {"acid": [0.95, 6.0, Color(0.45, 0.62, 0.08, 0.82)], "wet": [1.35, 14.0, Color(0.30, 0.42, 0.50, 0.42)]}      # radius, length, colour
+const ACID := 4.0            # damage of every acid bite (every 0.4 s)
+const FLY := 0.55            # flight seconds of thrown furniture
+const SLOPE := 0.10          # how slippery: inertia left after a tenth of a second
 
 var w: World
 var pools := {}              # id -> {kind, pos, r, t, node}
 var lifts := {}              # zombie -> {node, f, t}
 var _fly: Array[Dictionary] = []
-var _land: Array[Dictionary] = []      # solo server
+var _land: Array[Dictionary] = []      # server only
 var _next := 0
 var _burn := 0.0
-var _seen := {}              # tipi già presentati in questa sessione
-var shots := 0               # per i test
+var _seen := {}              # types already introduced in this session
+var shots := 0               # for the tests
 
 
 func clear() -> void:
@@ -70,7 +70,7 @@ func _pool(kind: String, p: Vector2) -> void:
 	rpc("cl_pool", _next, kind, p)
 
 
-## La guardia spara dove punta il braccio in quel momento: prende chiunque ci sia, zombie compresi.
+## The guard shoots where the arm points at that moment: it hits anyone there, zombies included.
 func _shot(z: Horde.Z) -> void:
 	var yaw := z.yaw + w.hview.arm_yaw(z.id) + w.horde.rng.randf_range(-0.12, 0.12)
 	var d := Vector2(sin(yaw), cos(yaw))
@@ -134,7 +134,7 @@ func tick(dt: float) -> void:
 		_burn = 0.4
 
 
-## Zombie raggiunti dalla corrente attraverso il pavimento bagnato.
+## Zombies reached by the current through the wet floor.
 func wired(area: Rect2) -> Array[Horde.Z]:
 	var out: Array[Horde.Z] = []
 	for d: Dictionary in pools.values():
@@ -143,7 +143,7 @@ func wired(area: Rect2) -> Array[Horde.Z]:
 	return out
 
 
-# ---------- tutti ----------
+# ---------- everyone ----------
 func slippery(p: Vector2) -> bool:
 	for d: Dictionary in pools.values():
 		if d.kind == "wet" and d.pos.distance_squared_to(p) < d.r * d.r:
@@ -226,9 +226,9 @@ func cl_held(q: int, zid: int) -> void:
 		Sfx.at2("grab", p.pos)
 		if p.local:
 			w.fx.shake = maxf(w.fx.shake, 0.2)
-			p.say("AFFERRATO! Sparale per liberarti")
+			p.say("GRABBED! Shoot her to break free")
 		else:
-			w.me().say("Un compagno è bloccato dalla Contabile: aiutalo!")
+			w.me().say("A team-mate is held by the Accountant: help them!")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -241,7 +241,7 @@ func cl_fired(q: int, at: Vector2) -> void:
 	p.sacked = 7.0
 	Sfx.at2("boss", at)
 	w.fx.flash(Vector3(p.pos.x, 2.0, p.pos.y), Color(1.0, 0.15, 0.1), 7.0, 0.8)
-	w.me().say("LICENZIATO! L'orda cerca te" if p.local else "Un compagno è stato licenziato: coprilo!")
+	w.me().say("FIRED! The horde is after you" if p.local else "A team-mate has been fired: cover them!")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -252,7 +252,7 @@ func cl_cut(at: Vector2) -> void:
 	w.fx.flash(Vector3(at.x, 0.4, at.y), Color(0.5, 0.8, 1.0), 4.0, 0.2)
 	Sfx.at2("cut", at)
 	if w.me():
-		w.me().say("La Developer ha disattivato una trappola")
+		w.me().say("The Developer has disarmed a trap")
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -268,7 +268,7 @@ func cl_guard_shot(zid: int, o: Vector2, d: Vector2, dist: float, hit: bool) -> 
 	w._bullet(from, o, d, dist, 1 if hit else 0, "", 1, "pistol")
 
 
-# ---------- aspetto ----------
+# ---------- looks ----------
 func _process(dt: float) -> void:
 	for id: int in pools.keys():
 		var d: Dictionary = pools[id]

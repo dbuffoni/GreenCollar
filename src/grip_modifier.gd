@@ -1,11 +1,11 @@
 class_name GripModifier
 extends SkeletonModifier3D
-## Porta i palmi sui punti di presa del mobile: braccia a due ossa, mani orientate sulla superficie. Così toccano sempre e non entrano mai.
+## Brings the palms to the furniture's grip points: two-bone arms, hands aligned with the surface. So they always touch and never go in.
 var weight := 0.0
-var points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # sinistra, destra, in coordinate mondo
-var out := Vector3.BACK                                        # normale uscente della faccia
-var over := false                                              # true: mani sopra il bordo; false: palmi sulla parete
-var error := 0.0                                               # distanza massima mano-presa, per i test
+var points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]      # left, right, in world coordinates
+var out := Vector3.BACK                                        # outward normal of the face
+var over := false                                              # true: hands over the edge; false: palms on the side
+var error := 0.0                                               # largest hand-to-grip distance, for the tests
 var _arms: Array = []
 
 
@@ -33,7 +33,7 @@ func _process_modification_with_delta(_d: float) -> void:
 	for k in 2:
 		var a: Dictionary = _arms[k]
 		var face := inv * points[k]
-		var side := (mid - face).normalized()                    # verso il centro: lì vanno i pollici
+		var side := (mid - face).normalized()                    # towards the centre: that is where the thumbs go
 		var f := _palm(n, side)
 		var wrist := _wrist(face, n, f)
 		var from := sk.get_bone_global_pose(a.hand).origin
@@ -45,7 +45,7 @@ func _process_modification_with_delta(_d: float) -> void:
 		var to := wrist - p0
 		var l := clampf(to.length(), absf(l1 - l2) + 0.02, l1 + l2 - 0.004)
 		var dir := to.normalized()
-		var pole := Vector3(0, -1, 0) - side * 0.55 + n * 0.25     # gomiti in basso e un po' in fuori
+		var pole := Vector3(0, -1, 0) - side * 0.55 + n * 0.25     # elbows down and slightly out
 		pole = (pole - dir * pole.dot(dir)).normalized()
 		var ca := clampf((l1 * l1 + l * l - l2 * l2) / (2.0 * l1 * l), -1.0, 1.0)
 		var elbow := p0 + dir * (l1 * ca) + pole * (l1 * sqrt(1.0 - ca * ca))
@@ -59,7 +59,7 @@ func _process_modification_with_delta(_d: float) -> void:
 		error = maxf(error, sk.get_bone_global_pose(a.hand).origin.distance_to(wrist))
 
 
-## Verso delle dita, e dove sta il polso perché il palmo tocchi.
+## Direction of the fingers, and where the wrist sits for the palm to touch.
 func _palm(n: Vector3, side: Vector3) -> Vector3:
 	return (-n + Vector3(0, -0.25, 0)).normalized() if over else (Vector3.UP * 0.97 - side * 0.22).normalized()
 
@@ -68,7 +68,7 @@ func _wrist(face: Vector3, n: Vector3, f: Vector3) -> Vector3:
 	return face + (n * 0.075 + Vector3(0, 0.045, 0) if over else n * 0.05 - f * 0.08)
 
 
-## Se le braccia non arrivano alla presa si piega la schiena, quanto basta, e la testa resta su.
+## If the arms do not reach the grip the back bends, just enough, and the head stays up.
 func _bend(sk: Skeleton3D, inv: Transform3D, n: Vector3) -> void:
 	var bent := 0.0
 	var axis := Vector3.UP.cross(-n).normalized()

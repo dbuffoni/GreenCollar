@@ -1,5 +1,5 @@
 extends SceneTree
-## Foglio di controllo delle animazioni importate: una riga per clip, 7 pose. -- <infected|marine> <file.png> [clip,clip...]
+## Check sheet of imported animations: one row per clip, 7 poses. -- <infected|marine> <file.png> [clip,clip...]
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var lib: AnimationLibrary = load("res://assets/characters/%s_extra.res" % a[0])

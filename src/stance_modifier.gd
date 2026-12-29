@@ -1,42 +1,42 @@
 class_name StanceModifier
 extends SkeletonModifier3D
-## Impugnatura diversa per ogni arma: porta la mano destra dove quell'arma si tiene e la sinistra sull'arma.
-## Lavora dopo AimModifier, nel verso della mira. Misure in metri rispetto al petto: [destra, alto, avanti].
-## left: dove regge la mano sinistra, lungo la canna; l'altezza si cerca sulla forma dell'arma, così il palmo la tocca davvero.
-## hold: "handle" = manico chiuso nel pugno, "cup" = mano a coppa sotto la destra. Senza left il braccio pende. tilt: arma verso l'alto (radianti).
+## A different hold for every weapon: brings the right hand where that weapon is held and the left one onto the weapon.
+## Works after AimModifier, along the aim. Measures in metres from the chest: [right, up, forward].
+## left: where the left hand supports it, along the barrel; the height is found on the weapon's shape, so the palm really touches it.
+## hold: "handle" = handle closed in the fist, "cup" = hand cupped under the right one. Without left the arm hangs. tilt: weapon upwards (radians).
 const STANCES := {
-	"revolver": {"r": Vector3(0.12, 0.12, 0.52)},                                     # braccio teso, una mano sola
-	"pistol": {"r": Vector3(0.02, 0.10, 0.44), "left": 0.045, "hold": "cup"},           # due mani davanti al petto
-	"smg": {"r": Vector3(0.10, -0.02, 0.24), "left": 0.15},              # raccolta contro il petto
-	"nailgun": {"r": Vector3(0.20, -0.14, 0.34)},                                     # una mano, bassa
+	"revolver": {"r": Vector3(0.12, 0.12, 0.52)},                                     # straight arm, one hand only
+	"pistol": {"r": Vector3(0.02, 0.10, 0.44), "left": 0.045, "hold": "cup"},           # two hands in front of the chest
+	"smg": {"r": Vector3(0.10, -0.02, 0.24), "left": 0.15},              # tucked against the chest
+	"nailgun": {"r": Vector3(0.20, -0.14, 0.34)},                                     # one hand, low
 	"rifle": {"r": Vector3(0.13, 0.05, 0.20), "left": 0.32},
 	"shotgun": {"r": Vector3(0.15, 0.01, 0.18), "left": 0.38},
-	"dbarrel": {"r": Vector3(0.17, -0.10, 0.18), "left": 0.28},          # sotto l'ascella
-	"sniper": {"r": Vector3(0.10, 0.12, 0.20), "left": 0.25},            # occhio al mirino
+	"dbarrel": {"r": Vector3(0.17, -0.10, 0.18), "left": 0.28},          # under the armpit
+	"sniper": {"r": Vector3(0.10, 0.12, 0.20), "left": 0.25},            # eye to the sight
 	"crossbow": {"r": Vector3(0.12, 0.08, 0.24), "left": 0.24},
-	"lmg": {"r": Vector3(0.17, -0.24, 0.13), "left": 0.24},              # al fianco
+	"lmg": {"r": Vector3(0.17, -0.24, 0.13), "left": 0.24},              # at the hip
 	"flamer": {"r": Vector3(0.15, -0.18, 0.20), "left": 0.21},
 	"launcher": {"r": Vector3(0.14, -0.10, 0.17), "left": 0.21},
 	"tesla": {"r": Vector3(0.20, -0.17, 0.25), "left": 0.18},
 	"extinguisher": {"r": Vector3(0.18, -0.27, 0.26), "left": 0.18},
-	"bat": {"r": Vector3(0.20, 0.06, 0.18), "left": -0.11, "hold": "handle", "tilt": 1.15},   # caricata sopra la spalla
-	"axe": {"r": Vector3(0.12, -0.12, 0.28), "left": 0.24, "hold": "handle", "tilt": 0.75},   # di traverso davanti al petto
+	"bat": {"r": Vector3(0.20, 0.06, 0.18), "left": -0.11, "hold": "handle", "tilt": 1.15},   # wound up over the shoulder
+	"axe": {"r": Vector3(0.12, -0.12, 0.28), "left": 0.24, "hold": "handle", "tilt": 0.75},   # across the chest
 }
 var id := ""
 var weight := 0.0
 var yaw := 0.0
-var pitch := 0.0                 # quanto la canna è alzata in questo momento (tilt compreso)
+var pitch := 0.0                 # how far the barrel is raised at this moment (tilt included)
 var socket: Node3D
 var gun: Node3D
-var error := 0.0                 # quanto manca alla mano sinistra per arrivare all'arma, per i test
-var _palm: Node3D                 # centro del palmo sinistro
-static var _under := {}           # arma -> punto d'appoggio, nelle coordinate dell'arma
+var error := 0.0                 # how far the left hand is from reaching the weapon, for the tests
+var _palm: Node3D                 # centre of the left palm
+static var _under := {}           # weapon -> support point, in weapon coordinates
 var _arms := {}
-var _at := Vector3.ZERO          # passaggio morbido da un'arma all'altra
+var _at := Vector3.ZERO          # smooth change from one weapon to another
 var _fresh := true
 
 
-## Punto dell'arma su cui va il centro del palmo: il primo che si incontra salendo da sotto, un dito più in basso.
+## Point of the weapon where the centre of the palm goes: the first met coming up from below, one finger lower.
 func _hold_point(st: Dictionary) -> Vector3:
 	if not _under.has(id):
 		var y := 0.0
@@ -69,7 +69,7 @@ static func tilt_of(w: String) -> float:
 	return STANCES.get(w, {}).get("tilt", 0.0)
 
 
-## Quanto si chiudono le dita della mano sinistra: strette sull'arma, appena piegate se il braccio pende.
+## How far the fingers of the left hand close: tight on the weapon, barely bent if the arm hangs.
 func left_curl() -> float:
 	return weight * (0.8 if STANCES.get(id, {}).has("left") else 0.4)
 
@@ -87,7 +87,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	_fresh = false
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
 	var right := fwd.cross(Vector3.UP)
-	# busto di tre quarti: la spalla sinistra viene avanti, come chi imbraccia davvero, e la testa resta sul bersaglio
+	# torso at three-quarters: the left shoulder comes forward, as when really shouldering a weapon, and the head stays on target
 	var side: float = (0.75 if st.r.y < -0.05 else 0.55) * weight if st.has("left") and st.left > 0.1 else 0.0
 	for b: Array in [["Spine2", -0.45], ["Chest", -0.55], ["Neck1", 0.5], ["Head", 0.5]]:
 		var i := sk.find_bone(b[0])
@@ -99,8 +99,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	var goal := chest + right * _at.x + Vector3.UP * _at.y + fwd * _at.z
 	var rot := turn * Basis(g.basis.get_rotation_quaternion())
 	var bar := fwd.rotated(right, pitch)
-	var aim := Basis(right, right.cross(bar), -bar)          # l'arma nel gioco è orientata sulla mira, non sulla mano
-	if st.has("left"):                                     # braccia corte: l'arma si avvicina finché la sinistra ci arriva
+	var aim := Basis(right, right.cross(bar), -bar)          # in the game the weapon follows the aim, not the hand
+	if st.has("left"):                                     # short arms: the weapon comes closer until the left hand reaches it
 		var far: Vector3 = goal + rot * socket.transform.origin + aim * _hold_point(st) - _left_rot(right, bar) * _palm.transform.origin
 		var p0 := sk.get_bone_global_pose(_arms.Left.up).origin
 		var p1 := sk.get_bone_global_pose(_arms.Left.fore).origin
@@ -111,13 +111,13 @@ func _process_modification_with_delta(dt: float) -> void:
 	if st.has("left"):
 		var want := _left_rot(right, bar)
 		var hold := (sk.get_bone_global_pose(hand) * socket.transform).origin + aim * _hold_point(st)
-		var p := hold - want * _palm.transform.origin                                               # il polso sta dove il palmo regge l'arma
+		var p := hold - want * _palm.transform.origin                                               # the wrist sits where the palm supports the weapon
 		var q := l.basis.get_rotation_quaternion().slerp(want.get_rotation_quaternion(), weight)
 		_reach(sk, _arms.Left, l.origin.lerp(p, weight), Vector3.DOWN - right * 0.8, Basis(q))
 		error = sk.get_bone_global_pose(_arms.Left.hand).origin.distance_to(p) if weight > 0.99 else 0.0
 	else:
 		var p := chest - right * 0.30 + Vector3.DOWN * 0.42 + fwd * 0.10
-		var hip := sk.get_bone_global_pose(sk.find_bone("LeftLeg")).origin       # il braccio pende accanto alla coscia, mai dentro
+		var hip := sk.get_bone_global_pose(sk.find_bone("LeftLeg")).origin       # the arm hangs beside the thigh, never inside it
 		var knee := sk.get_bone_global_pose(sk.find_bone("LeftShin")).origin
 		var leg := hip.lerp(knee, clampf((hip.y - p.y + 0.08) / maxf(hip.y - knee.y, 0.05), 0.0, 1.0))
 		p -= right * maxf(0.0, 0.17 - (leg - p).dot(right))
@@ -129,14 +129,14 @@ func _process_modification_with_delta(dt: float) -> void:
 		error = 0.0
 
 
-## Mano sinistra col palmo in su sotto la canna, dita verso destra e un po' in avanti.
+## Left hand palm up under the barrel, fingers to the right and slightly forward.
 func _left_rot(right: Vector3, bar: Vector3) -> Basis:
 	var f := (right * 0.85 + bar * 0.35 + right.cross(bar) * 0.25).normalized()
 	var t := (bar - f * bar.dot(f)).normalized()
 	return Basis(f, t, f.cross(t)) * (_arms.Left.frame as Basis).inverse()
 
 
-## Braccio a due ossa fino al polso, gomito verso pole, mano orientata come rot.
+## Two-bone arm to the wrist, elbow towards pole, hand oriented as rot.
 func _reach(sk: Skeleton3D, a: Dictionary, wrist: Vector3, pole: Vector3, rot: Basis) -> void:
 	var p0 := sk.get_bone_global_pose(a.up).origin
 	var p1 := sk.get_bone_global_pose(a.fore).origin

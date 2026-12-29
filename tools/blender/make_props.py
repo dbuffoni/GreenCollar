@@ -1,6 +1,6 @@
-"""Arredi, armi e trappole modulari. Uso: $BLENDER -b --factory-startup -P make_props.py -- <cartella_output> [nome ...]
-Arredi: origine al centro della base, davanti -Y (in Godot +Z), ingombro multiplo di 0,5 m.
-Armi: origine nel pugno, canna +Y, alto +Z (assi del socket hand_r)."""
+"""Modular furniture, weapons and traps. Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
+Furniture: origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m.
+Weapons: origin in the fist, barrel +Y, up +Z (axes of the hand_r socket)."""
 import bpy, sys, os, math, random
 from mathutils import Vector
 
@@ -8,7 +8,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT, ONLY = args[0], set(args[1:])
 MATS = {}
 
-PAL = {  # colore, rugosità, metallo, emissione
+PAL = {  # colour, roughness, metal, emission
     "oak": ((.46, .27, .13), .55, 0, 0), "black": ((.018, .019, .022), .45, .3, 0), "white": ((.62, .63, .62), .5, 0, 0),
     "steel": ((.30, .33, .36), .38, .8, 0), "grey": ((.17, .19, .21), .6, .2, 0), "fabric": ((.035, .075, .13), .95, 0, 0),
     "red": ((.42, .03, .025), .5, 0, 0), "green": ((.045, .15, .035), .8, 0, 0), "soil": ((.05, .03, .02), 1, 0, 0),
@@ -49,8 +49,8 @@ def cyl(c, r, h, m, axis="Z", n=16, r2=None, bev=.004, rot=None):
                                     rotation=[math.radians(a) for a in rr])
     return fin(bpy.context.object, m, bev)
 
-# ---------- arredi ----------
-def desk():      # 3x2 celle, h 0,75
+# ---------- furniture ----------
+def desk():      # 3x2 cells, h 0.75
     box((0, 0, .735), (1.46, .92, .04), "oak", .01)
     for x in (-.68, .68):
         for y in (-.4, .4): box((x, y, .36), (.05, .05, .71), "black")
@@ -74,7 +74,7 @@ def chair():     # 1x1
     for x in (-.23, .23):
         box((x, 0, .66), (.04, .26, .03), "black"); box((x, .05, .56), (.03, .04, .2), "black")
 
-def cabinet():   # schedario doppio 2x1, h 1,8
+def cabinet():   # double cabinet 2x1, h 1.8
     box((0, .01, .9), (.96, .44, 1.78), "grey", .012)
     for sx in (-.235, .235):
         for i in range(4):
@@ -82,7 +82,7 @@ def cabinet():   # schedario doppio 2x1, h 1,8
             box((sx, -.234, .22 + i * .425), (.12, .008, .06), "paper", 0)
     box((-.2, 0, 1.87), (.36, .3, .16), "wood2")
 
-def bookshelf(): # 3x1, h 1,9
+def bookshelf(): # 3x1, h 1.9
     for x in (-.72, .72): box((x, 0, .95), (.04, .42, 1.9), "wood2")
     box((0, .2, .95), (1.44, .02, 1.9), "wood2")
     random.seed(4)
@@ -95,7 +95,7 @@ def bookshelf(): # 3x1, h 1,9
                 box((x + w / 2, -.02, .06 + i * .366 + h / 2), (w * .92, .26, h), random.choice(["red", "blue", "black", "paper", "green", "yellow"]), .003)
             x += w
 
-def copier():    # 2x2, h 1,15
+def copier():    # 2x2, h 1.15
     box((0, 0, .42), (.8, .74, .8), "white", .02); box((0, 0, .92), (.86, .78, .2), "grey", .02)
     box((0, .06, 1.07), (.84, .62, .1), "white", .02); box((-.2, -.33, 1.05), (.34, .16, .03), "black", .005, (25, 0, 0))
     box((-.2, -.335, 1.07), (.2, .1, .015), "screen", 0, (25, 0, 0)); box((.3, -.34, 1.045), (.07, .07, .02), "greenglow", .004, (25, 0, 0))
@@ -118,13 +118,13 @@ def plant():     # 1x1
         bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.055, radius2=.004, depth=l, location=Vector((0, 0, .33)) + d * l / 2)
         o = bpy.context.object; o.rotation_mode = "QUATERNION"; o.rotation_quaternion = d.to_track_quat("Z", "Y"); o.scale = (1, .25, 1); fin(o, "green", 0)
 
-def partition(): # 3x1, h 1,5
+def partition(): # 3x1, h 1.5
     box((0, 0, .8), (1.44, .07, 1.36), "partition", .015); box((0, 0, 1.49), (1.48, .09, .03), "steel")
     for x in (-.73, .73): box((x, 0, .76), (.035, .09, 1.5), "steel"); box((x, 0, .02), (.05, .44, .04), "steel")
     box((-.3, -.04, 1.1), (.21, .006, .29), "paper", 0, (0, 3, 0)); box((.1, -.04, 1.15), (.09, .006, .09), "yellow", 0); box((.25, -.04, 1.05), (.09, .006, .09), "yellow", 0, (0, 8, 0))
 
-# ---------- ingressi (larghi 1,5 m) ----------
-def door():      # anta doppia; il telaio è a parte
+# ---------- entrances (1.5 m wide) ----------
+def door():      # double door; the frame is separate
     for s in (-1, 1):
         box((s * .37, 0, 1.05), (.72, .06, 2.08), "wood2", .01); box((s * .37, -.035, 1.45), (.34, .02, .8), "grey", .01)
         cyl((s * .07, -.07, 1.0), .018, .3, "steel")
@@ -137,7 +137,7 @@ def exit_frame():
     for s in (-1, 1): box((s * .8, 0, 1.1), (.1, .26, 2.2), "steel")
     box((0, 0, 2.2), (1.7, .26, .12), "steel"); box((0, -.14, 2.42), (.5, .04, .18), "greenglow", .01)
 
-def window():    # tavole inchiodate su finestra
+def window():    # planks nailed over a window
     box((0, .03, 1.45), (1.5, .02, 1.3), "screen", 0)
     for z, r in ((1.05, 6), (1.4, -5), (1.8, 4)): box((0, -.05, z), (1.62, .04, .2), "oak", .008, (0, r, 0))
 
@@ -145,12 +145,12 @@ def window_frame():
     for s in (-1, 1): box((s * .8, 0, 1.45), (.1, .26, 1.5), "white")
     box((0, 0, .78), (1.7, .3, .08), "white"); box((0, 0, 2.2), (1.7, .26, .1), "white"); box((0, 0, .37), (1.6, .2, .74), "white")
 
-# ---------- armi ----------
-def doorway():   # telaio dei varchi interni, largo 1,5 m, spesso come il muro
+# ---------- weapons ----------
+def doorway():   # frame of the inner gaps, 1.5 m wide, as thick as the wall
     for s in (-1, 1): box((s * .78, 0, 1.12), (.07, .56, 2.24), "wood2")
     box((0, 0, 2.24), (1.63, .56, .08), "wood2")
 
-# (sotto: armi)
+# (below: weapons)
 def revolver():
     box((0, -.012, -.035), (.028, .046, .115), "wood2", .011, (-16, 0, 0)); box((0, .055, .045), (.026, .12, .06), "steel", .006)
     cyl((0, .055, .045), .024, .052, "gun", "Y", 6, bev=.003); cyl((0, .185, .058), .0105, .17, "steel", "Y"); box((0, .18, .038), (.012, .15, .018), "steel", .003)
@@ -168,19 +168,19 @@ def rifle():
     box((0, .13, -.06), (.026, .06, .18), "black", .006, (12, 0, 0)); box((0, -.2, .035), (.036, .22, .10), "black", .012); box((0, -.09, .055), (.03, .1, .03), "gun")
     cyl((0, .1, .125), .02, .12, "black", "Y"); box((0, .1, .1), (.02, .06, .03), "gun"); cyl((0, .161, .125), .015, .004, "redglow", "Y", bev=0)
 
-# ---------- trappole ----------
+# ---------- traps ----------
 def electric():  # 2x2
     box((0, 0, .02), (.94, .94, .035), "grey", .008)
     for i in range(5):
         box((-.36 + i * .18, 0, .045), (.035, .82, .015), "glow" if i % 2 == 0 else "steel", .003)
     box((.38, .42, .07), (.14, .08, .09), "yellow"); box((.38, .37, .08), (.05, .01, .03), "redglow", 0)
 
-def mine():      # 1x1: spillatrice esplosiva
+def mine():      # 1x1: exploding stapler
     box((0, 0, .02), (.09, .34, .03), "black", .008); box((0, .02, .09), (.075, .3, .04), "red", .012, (10, 0, 0))
     cyl((-.075, .02, .05), .03, .22, "yellow", "Y"); cyl((.075, .02, .05), .03, .22, "yellow", "Y")
     box((0, .05, .05), (.2, .03, .07), "black", .004); box((0, -.02, .125), (.03, .03, .015), "redglow", 0, (10, 0, 0))
 
-def turret():    # torretta portatile, davanti -Y
+def turret():    # portable turret, front -Y
     for i in range(3):
         a = i * math.tau / 3 + .52
         cyl((math.cos(a) * .16, math.sin(a) * .16, .2), .018, .5, "black", rot=(-math.sin(a) * 38, math.cos(a) * 38, 0), n=8)
@@ -188,7 +188,7 @@ def turret():    # torretta portatile, davanti -Y
     for x in (-.045, .045): cyl((x, -.26, .64), .018, .32, "gun", "Y", 10)
     box((0, -.135, .73), (.06, .02, .03), "redglow", 0)
 
-# ---------- armi, seconda serie ----------
+# ---------- weapons, second series ----------
 def smg():
     box((0, -.01, -.035), (.028, .042, .11), "black", .008, (-14, 0, 0)); box((0, .07, .045), (.04, .26, .065), "gun", .008)
     cyl((0, .25, .05), .012, .12, "gun", "Y"); box((0, .1, -.06), (.024, .035, .17), "black", .005); box((0, -.13, .045), (.012, .16, .03), "steel", .003); box((0, -.21, .02), (.03, .015, .09), "black", .004)
@@ -235,15 +235,15 @@ def extinguisher():
     cyl((0, .06, -.12), .07, .36, "red", bev=.02); cyl((0, .06, .08), .03, .05, "black"); box((0, .0, .11), (.025, .16, .02), "steel", .004); cyl((0, .16, .06), .012, .14, "black", "Y"); cyl((0, .27, .06), .016, .1, "black", rot=(-90, 0, 0), r2=.034)
     box((0, .132, -.12), (.07, .004, .12), "paper", 0)
 
-def bat():       # impugnata: l'asta va in avanti
+def bat():       # held: the shaft goes forward
     cyl((0, .33, .0), .034, .5, "oak", rot=(90, 0, 0), r2=.02); cyl((0, .0, 0), .016, .24, "oak", "Y"); cyl((0, -.125, 0), .023, .02, "black", "Y")
     for i in range(5): cyl((0, .4 + i * .035, 0), .004, .1, "steel", rot=(0, 90, i * 0) if i % 2 else (0, 0, 0), n=5, bev=0)
 
 def axe():
     cyl((0, .25, 0), .017, .78, "red", "Y", 10); box((0, .58, .065), (.02, .09, .13), "steel", .004); box((0, .58, .14), (.006, .13, .03), "steel", 0); box((0, .58, -.05), (.018, .035, .08), "steel", .004)
 
-# ---------- trappole, seconda serie ----------
-def water():     # 3x3, piatta
+# ---------- traps, second series ----------
+def water():     # 3x3, flat
     for x, y, r in ((0, 0, .55), (.35, .25, .33), (-.35, .2, .3), (.1, -.42, .28), (-.3, -.3, .3)): cyl((x, y, .008 + r * .004), r, .008, "puddle", n=28, bev=0)
     cyl((.55, -.5, .16), .13, .3, "blue", r2=.16); cyl((.55, -.5, .32), .165, .02, "steel")
 
@@ -259,12 +259,12 @@ def tripwire():  # 3x1
     for x in (-.68, .68): cyl((x, 0, .16), .03, .32, "steel"); box((x, 0, .02), (.14, .14, .04), "black")
     cyl((0, 0, .22), .005, 1.36, "redglow", "X", 6, bev=0)
 
-def copybomb():  # 2x2: fotocopiatrice esplosiva
+def copybomb():  # 2x2: exploding copier
     box((0, 0, .32), (.7, .64, .6), "white", .02); box((0, 0, .68), (.76, .68, .14), "grey", .02)
     for x in (-.2, 0, .2): cyl((x, 0, .84), .055, .4, "red", "Y")
     box((0, 0, .9), (.5, .05, .02), "black"); box((0, -.21, .85), (.16, .02, .08), "redglow", 0)
 
-def vending():   # 2x2, cade in avanti
+def vending():   # 2x2, falls forward
     box((0, 0, .9), (.92, .8, 1.78), "red", .02); box((-.1, -.405, 1.1), (.6, .02, 1.1), "screen", 0); box((.34, -.405, 1.1), (.14, .02, .4), "black"); box((-.1, -.41, .32), (.6, .03, .18), "black")
     random.seed(1)
     for z in range(5):
@@ -275,18 +275,18 @@ def fan():       # 2x2
     for i in range(4):
         a = i * math.tau / 4; box((math.cos(a) * .25, math.sin(a) * .25, .56), (.42, .08, .015), "steel", .003, (22, 0, math.degrees(a)))
 
-def sentry():    # 2x2: torretta fissa
+def sentry():    # 2x2: fixed turret
     turret()
     box((0, 0, .03), (.7, .7, .05), "yellow", .01)
 
-def decoy():     # 1x1: sveglia/interfono
+def decoy():     # 1x1: alarm clock/intercom
     box((0, 0, .14), (.26, .18, .26), "white", .03); cyl((0, -.095, .16), .08, .02, "black", "Y"); cyl((.08, 0, .34), .006, .2, "steel"); cyl((.08, 0, .45), .02, .03, "redglow")
 
-def laser():     # 1x1, spara lungo -Y
+def laser():     # 1x1, fires along -Y
     box((0, 0, .06), (.3, .3, .1), "black", .02); box((0, 0, .3), (.16, .2, .4), "grey", .02); cyl((0, -.13, .42), .04, .08, "redglow", "Y")
 
-# ---------- arredi, seconda serie ----------
-def rack():       # 2x2, armadio server
+# ---------- furniture, second series ----------
+def rack():       # 2x2, server cabinet
     box((0, 0, .95), (.86, .84, 1.88), "black", .02); box((0, -.43, .97), (.72, .02, 1.7), "gun", .004)
     random.seed(9)
     for i in range(11):
@@ -294,18 +294,18 @@ def rack():       # 2x2, armadio server
         for k in range(5): box((-.28 + k * .055, -.458, z), (.022, .008, .022), random.choice(["glow", "glow", "redglow", "black"]), 0)
     for x in (-.39, .39): box((x, -.44, .97), (.03, .03, 1.74), "steel", .004)
 
-def counter():    # 4x1, bancone della mensa
+def counter():    # 4x1, canteen counter
     box((0, .01, .43), (1.94, .44, .84), "white", .012); box((0, 0, .875), (1.98, .49, .05), "wood2", .01)
     for x in (-.72, -.24, .24, .72): box((x, -.22, .45), (.45, .02, .7), "grey", .008); box((x, -.236, .74), (.16, .015, .02), "steel", .003)
     box((-.55, 0, .9), (.5, .34, .012), "steel", .004); cyl((-.55, .17, 1.0), .014, .2, "steel"); cyl((-.55, .1, 1.09), .012, .15, "steel", "Y")
     box((.45, .02, 1.02), (.26, .3, .24), "black", .02); box((.45, -.135, 1.05), (.16, .01, .08), "redglow", 0); cyl((.72, -.05, .95), .04, .1, "red"); cyl((.82, .06, .95), .04, .1, "yellow")
 
-def fridge():     # 2x2, si rovescia
+def fridge():     # 2x2, topples over
     box((0, 0, .95), (.82, .76, 1.86), "white", .03); box((0, -.385, 1.36), (.78, .03, .98), "white", .015); box((0, -.385, .44), (.78, .03, .78), "white", .015)
     for z, h in ((1.2, .4), (.66, .24)): box((-.31, -.42, z), (.03, .035, h), "steel", .008)
     for x, z, c in ((.1, 1.55, "yellow"), (.2, 1.42, "red"), (-.02, 1.4, "paper")): box((x, -.403, z), (.09, .006, .09), c, 0, (0, x * 60, 0))
 
-def table():      # 5x2, tavolo riunioni
+def table():      # 5x2, meeting table
     box((0, 0, .73), (2.42, .94, .055), "wood2", .02)
     for x in (-.8, .8): box((x, 0, .36), (.1, .56, .7), "steel", .012); box((x, 0, .025), (.18, .8, .05), "black", .01)
     cyl((0, 0, .775), .1, .035, "black"); cyl((0, 0, .8), .02, .02, "redglow")

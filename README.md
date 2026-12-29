@@ -31,6 +31,8 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengo
     tests/play.sh ; tests/four.sh        # partite di bot in rete: coppie, e quattro giocatori
     tests/balance.sh 60                  # difficoltà: bot che resistono 60 s
     $GODOT --path . -s res://tests/gallery.gd -- foto.png             # foto di armi e trappole
+    $GODOT --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=P03 foglio.png              # armi in mano a un personaggio
+    $GODOT --path . -- solo hero=P02                                  # parte con quel personaggio
     $GODOT --path . --disable-vsync -- solo bot bench=100 quit=26     # misura degli fps
 
 | comando | tasto |
@@ -44,6 +46,21 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengo
 | abilità attiva / carta premio | Spazio / 1-3 |
 | aiuto, pausa | H, Esc |
 
+## Personaggi giocabili
+| codice | nome | file (`assets/characters/`) | altezza |
+|---|---|---|---|
+| P01 | Marine | `marine` | 1,80 m |
+| P02 | Curling | `p02_curling` | 1,72 m |
+| P03 | Recovery | `p03_recovery` | 1,88 m |
+| P04 | Runner | `p04_runner` | 1,80 m |
+
+Si scelgono dal menu (*Personaggio*, `picker.gd`); la scelta resta salvata e si vede in rete. Due giocatori possono prendere lo stesso: li
+distingue l'anello a terra. **Per ora sono uguali**: le particolarità, quando decise, vanno in `DB.HEROES`.
+
+Un personaggio nuovo: si costruisce in AssetPipeline (`work/<nome>`), poi `tools/anims/import_hero.sh <nome>` porta modello e animazioni,
+comprime le texture 4096 e adatta le animazioni alle sue gambe (`ground.gd`: i piedi toccano terra). Mani, armi e mobili si adattano
+da soli alle sue misure; lo controllano `stance_sheet.gd` (palmo sull'arma), `hold_sheet.gd` (mobili) e `feet_sheet.gd` (piedi).
+
 ## Codice (`src/`)
 - `db.gd` dati di armi, trappole, zombie, mobili e bottino: **i contenuti si aggiungono qui**.
 - `room.gd` stanza come dati puri (griglia 0,5 m, generazione da seme, percorsi); `horde.gd` simulazione sul server.
@@ -52,8 +69,8 @@ Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengo
 - `horde_view.gd` + `horde.gdshader` orda: un MultiMesh per corpo, con animazioni cotte in una texture (`horde_body.gd`).
 - `staff.gd` effetti delle azioni speciali: pozze, mobili lanciati, presa, licenziamento, spari della guardia.
 - `grip_modifier.gd` mani sulla presa del mobile (e schiena piegata se serve); `fx.gd` + `debris.gd` effetti e rottami.
-- `stance_modifier.gd` impugnatura di ogni arma (`STANCES`); `shift.gd` circolari, obiettivi e serie; `sfx.gd` suoni.
-- `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
+- `stance_modifier.gd` impugnatura di ogni arma (`STANCES`): il punto per la mano sinistra si cerca sulla forma dell'arma; `shift.gd` circolari, obiettivi e serie; `sfx.gd` suoni.
+- `picker.gd` scelta del personaggio; `player.gd`, `aim_modifier.gd`, `room_view.gd`, `hud.gd`, `bot.gd`, `main.gd`.
 
 Gli arredi si rigenerano con `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [nome ...]`.
 

@@ -7,10 +7,12 @@ const SPEED := 3.3
 const SPRINT := 4.8
 const BORE := {"pistol": 0.079, "nailgun": 0.03, "flamer": 0.02, "bat": 0.0, "axe": 0.0}      # altezza della canna sopra l'impugnatura
 const R := Room.BODY
-const COLORS: Array[Color] = [Color(1, 1, 1), Color(0.65, 0.8, 1.25), Color(1.3, 0.75, 0.65), Color(1.2, 1.15, 0.6)]
+const RINGS: Array[Color] = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)]      # chi è chi, anche con lo stesso personaggio
 
 var world: World
 var peer := 1
+var slot := 0                 # posto in squadra: dà il colore dell'anello
+var hero := 0                 # indice in DB.HEROES
 var local := false
 var bot: Bot
 var pos := Vector2.ZERO
@@ -61,6 +63,7 @@ var _gun_id := -1
 var _fingers: Node                  # dita chiuse sull'arma
 var _hands: GripModifier
 var _stance: StanceModifier
+var _left: SkeletonModifier3D
 var _hold := {}                     # presa: {id, n (normale della faccia), rel (dal centro del mobile), t}
 var _moving := 0.0                  # il mobile si è mosso da poco
 var _push_dir := 1.0                # 1 spinge, -1 tira
@@ -92,15 +95,17 @@ var _clip_speed := {}
 
 func _ready() -> void:
 	refill()
-	_model = load("res://assets/characters/marine.glb").instantiate()
+	slot = maxi(0, world.players.size() - 1) % RINGS.size()
+	var body: String = "res://assets/characters/" + DB.HEROES[hero].id
+	_model = load(body + ".glb").instantiate()
 	add_child(_model)
 	var ap: AnimationPlayer = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	for l in ap.get_animation_library_list():
 		ap.remove_animation_library(l)
-	var lib: AnimationLibrary = load("res://assets/characters/marine_animations.tres").duplicate()
+	var lib: AnimationLibrary = load(body + "_animations.tres").duplicate()
 	lib.add_animation("aim", _freeze(lib.get_animation("pistol_shoot"), 1.6))
 	ap.add_animation_library("", lib)
-	var extra: AnimationLibrary = load("res://assets/characters/marine_extra.res").duplicate()
+	var extra: AnimationLibrary = load(body + "_extra.res").duplicate()
 	extra.add_animation("aim2", _freeze(extra.get_animation("rifle_aim"), 1.0))
 	ap.add_animation_library("x", extra)
 	_measure(ap)
@@ -114,11 +119,9 @@ func _ready() -> void:
 	sk.add_child(_stance)
 	_hands = GripModifier.new()
 	sk.add_child(_hands)
-	var idx := maxi(0, world.players.size() - 1) % COLORS.size()
-	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		var m: StandardMaterial3D = mi.get_active_material(0).duplicate()
-		m.albedo_color = COLORS[idx]
-		mi.material_override = m
+	_left = Props.Grip.new()                               # dita della sinistra, che regge le armi lunghe
+	_left.side = "Left"
+	sk.add_child(_left)
 	var ring := MeshInstance3D.new()           # visibile anche attraverso la calca
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.40
@@ -132,7 +135,7 @@ func _ready() -> void:
 	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rm.no_depth_test = true
-	var rc: Color = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)][idx]
+	var rc := RINGS[slot]
 	rm.albedo_color = Color(rc, 0.75)
 	ring.material_override = rm
 	_ring = rm
@@ -575,13 +578,13 @@ func _family(d: Dictionary, toppled: bool) -> String:
 ## Quanto arretrare (o accostare) il corpo perché testa, busto e ginocchia sfiorino il mobile senza entrarci.
 func _stand_off(clip: String) -> Vector2:
 	var f: Dictionary = world.room.furn.get(grab, {})
-	if _hold.is_empty() or f.is_empty() or not _cache.has(clip):
+	if _hold.is_empty() or f.is_empty() or not _far().has(clip):
 		return Vector2.ZERO
 	var high: float = 0.5 if f.toppled else RoomView.box_of(f.type).size.y
 	var i := 0
 	while i < 3 and high > TIERS[i]:
 		i += 1
-	return _hold.n * (clampf(_cache[clip][i] + 0.03, 0.32, 0.85) - _hold.dist)
+	return _hold.n * (clampf(_far()[clip][i] + 0.03, 0.32, 0.85) - _hold.dist)
 
 
 func _follow(dt: float) -> void:
@@ -658,7 +661,7 @@ func _measure(ap: AnimationPlayer) -> void:
 		var an := lib.get_animation(full)
 		_clip_speed[full] = absf(an.get_meta("speed", 0.8))
 		_families[full.substr(5)] = true
-		if _cache.has(full):
+		if _far().has(full):
 			continue
 		ap.play("x/" + full)
 		var far: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -669,7 +672,7 @@ func _measure(ap: AnimationPlayer) -> void:
 				for i in 4:                                # conta solo ciò che sta sotto l'altezza del mobile
 					if q.y - BULK[b] < TIERS[i]:
 						far[i] = maxf(far[i], q.z + BULK[b])
-		_cache[full] = far
+		_far()[full] = far
 		ap.stop()
 
 
@@ -677,7 +680,11 @@ const TIERS := [0.62, 0.9, 1.2, 9.0]
 const BULK := {"Head": 0.14, "Neck1": 0.1, "Chest": 0.17, "Spine2": 0.17, "Hips": 0.15, "LeftShin": 0.09, "RightShin": 0.09, "LeftToeBase": 0.09, "RightToeBase": 0.09}
 
 
-static var _cache := {}
+static var _cache := {}            # per personaggio: clip -> ingombro in avanti
+
+
+func _far() -> Dictionary:
+	return _cache.get_or_add(hero, {})
 
 
 ## Spinta: passi di una cella chiesti al server. In diagonale alterna i due assi, così segue lo schermo.
@@ -876,6 +883,7 @@ func _animate(dt: float) -> void:
 	_stance.id = DB.WEAPONS[weapon].id
 	_stance.weight = _upper * (1.0 - _hands.weight)
 	_stance.yaw = _aim.yaw
+	_left.influence = _stance.left_curl()
 	if pose != _full:
 		_full = pose
 		_tree.set("parameters/full/transition_request", pose)
@@ -916,3 +924,4 @@ func _animate(dt: float) -> void:
 		_gun = RoomView.prop(DB.WEAPONS[weapon].id)
 		_slung = false
 		_fingers = Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})
+		_stance.gun = _gun

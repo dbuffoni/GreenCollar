@@ -6,6 +6,14 @@ enum H { LOW, HIGH }
 ## size: celle da 0,5 m (larghezza, profondità). push: secondi per spostarlo di una cella. tall: altezza in metri.
 ## light: si travolge, non sbarra. mat: materiale di schegge e rottami. Presa: d distanza del corpo dalla faccia del mobile,
 ## hand altezza delle mani, w mezza distanza fra le mani, anim famiglia di animazioni push_/pull_.
+## Personaggi giocabili: id = nome dei file in assets/characters. Per ora cambiano solo d'aspetto; le particolarità di ognuno andranno qui.
+const HEROES: Array[Dictionary] = [
+	{"code": "P01", "id": "marine", "name": "Marine"},
+	{"code": "P02", "id": "p02_curling", "name": "Curling"},
+	{"code": "P03", "id": "p03_recovery", "name": "Recovery"},
+	{"code": "P04", "id": "p04_runner", "name": "Runner"},
+]
+
 const FURN := {
 	"desk": {"size": Vector2i(3, 2), "h": H.LOW, "tall": 0.75, "push": 0.34, "hp": 420, "topple": false, "mat": "wood", "d": 0.42, "hand": 0.74, "w": 0.30, "anim": "desk"},
 	"chair": {"light": true, "size": Vector2i(1, 1), "h": H.LOW, "tall": 0.45, "push": 0.14, "hp": 45, "topple": false, "mat": "plastic", "d": 0.42, "hand": 0.98, "w": 0.17, "anim": "chair"},
@@ -161,3 +169,8 @@ static func tier_for(t: float) -> int:
 		if t >= TIERS[i].time:
 			r = i
 	return r
+
+
+## Indice di un personaggio dal suo id o codice; se non c'è, il primo.
+static func hero_of(who: String) -> int:
+	return maxi(0, HEROES.find_custom(func(h: Dictionary) -> bool: return who.to_lower() in [h.id, h.code.to_lower()]))

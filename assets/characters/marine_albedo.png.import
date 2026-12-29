@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drkn6ugonv120"
-path="res://.godot/imported/marine_albedo.png-635dcfe0ac47d408faba72f0d2b4a261.ctex"
+path.bptc="res://.godot/imported/marine_albedo.png-635dcfe0ac47d408faba72f0d2b4a261.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "860e87faba86dcc52e5f6a7dad85322f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/marine_albedo.png"
-dest_files=["res://.godot/imported/marine_albedo.png-635dcfe0ac47d408faba72f0d2b4a261.ctex"]
+dest_files=["res://.godot/imported/marine_albedo.png-635dcfe0ac47d408faba72f0d2b4a261.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

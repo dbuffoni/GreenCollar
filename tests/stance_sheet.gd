@@ -1,10 +1,10 @@
 extends SceneTree
-## Impugnature: ogni arma ha la sua posa e la mano sinistra tocca l'arma. Con un'immagine salva il foglio. -- [foglio.png]
+## Impugnature: ogni arma ha la sua posa e il palmo sinistro tocca l'arma (distanza misurata dalla sua superficie). Con un'immagine salva il foglio. -- [foglio.png]
 const W := 300
 const H := 300
 func _initialize() -> void:
 	root.unfocusable = true                   # non ruba i tasti a chi sta lavorando
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: con quel personaggio
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -45,9 +45,10 @@ func _initialize() -> void:
 			if k > 45: err = maxf(err, p._stance.error)
 		var hand := p._gun.global_position - p.global_position
 		poses[DB.WEAPONS[i].id] = hand.rotated(Vector3.UP, -p.aim_yaw)
-		var ok: bool = err < 0.06
+		var gap := _gap(p) if StanceModifier.STANCES[DB.WEAPONS[i].id].has("left") else 0.0
+		var ok: bool = err < 0.01 and gap < 0.025
 		if not ok: fails += 1
-		print("  %s %-13s mano destra alta %.2f avanti %.2f, sinistra-arma %.0f mm" % ["ok  " if ok else "FAIL", DB.WEAPONS[i].id, hand.y, poses[DB.WEAPONS[i].id].z, err * 1000])
+		print("  %s %-13s mano destra alta %.2f avanti %.2f, braccio corto di %.0f mm, palmo-arma %.0f mm" % ["ok  " if ok else "FAIL", DB.WEAPONS[i].id, hand.y, poses[DB.WEAPONS[i].id].z, err * 1000, gap * 1000])
 		if not args.is_empty():
 			await RenderingServer.frame_post_draw
 			var im := root.get_texture().get_image()
@@ -58,7 +59,9 @@ func _initialize() -> void:
 	var close := 0
 	for a: String in poses:
 		for c: String in poses:
-			if a < c and poses[a].distance_to(poses[c]) < 0.02: close += 1
+			if a < c and poses[a].distance_to(poses[c]) < 0.02:
+				close += 1
+				print("       uguali: ", a, " e ", c)
 	print("  %s armi con la stessa posa: %d" % ["ok  " if close <= 1 else "FAIL", close])
 	if close > 1: fails += 1
 	if not args.is_empty(): sheet.save_png(args[0])
@@ -66,3 +69,15 @@ func _initialize() -> void:
 	main.queue_free()
 	await process_frame
 	quit(fails)
+
+
+## Distanza vera fra il centro del palmo sinistro e la superficie dell'arma.
+func _gap(p: Player) -> float:
+	var palm: Vector3 = p._model.find_child("socket_hand_l", true, false).global_position
+	var best := INF
+	for mi: MeshInstance3D in p._gun.find_children("*", "MeshInstance3D", true, false):
+		var f := mi.global_transform * mi.mesh.get_faces()
+		for t in range(0, f.size(), 3):
+			for u in 9:
+				for v in 9 - u: best = minf(best, palm.distance_to(f[t] + (f[t + 1] - f[t]) * u / 8.0 + (f[t + 2] - f[t]) * v / 8.0))
+	return best

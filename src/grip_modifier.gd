@@ -34,8 +34,8 @@ func _process_modification_with_delta(_d: float) -> void:
 		var a: Dictionary = _arms[k]
 		var face := inv * points[k]
 		var side := (mid - face).normalized()                    # verso il centro: lì vanno i pollici
-		var f := (-n + Vector3(0, -0.25, 0)).normalized() if over else (Vector3.UP * 0.97 - side * 0.22).normalized()
-		var wrist := face + (n * 0.075 + Vector3(0, 0.045, 0) if over else n * 0.05 - f * 0.08)
+		var f := _palm(n, side)
+		var wrist := _wrist(face, n, f)
 		var from := sk.get_bone_global_pose(a.hand).origin
 		wrist = from.lerp(wrist, weight)
 		var p0 := sk.get_bone_global_pose(a.up).origin
@@ -59,18 +59,29 @@ func _process_modification_with_delta(_d: float) -> void:
 		error = maxf(error, sk.get_bone_global_pose(a.hand).origin.distance_to(wrist))
 
 
+## Verso delle dita, e dove sta il polso perché il palmo tocchi.
+func _palm(n: Vector3, side: Vector3) -> Vector3:
+	return (-n + Vector3(0, -0.25, 0)).normalized() if over else (Vector3.UP * 0.97 - side * 0.22).normalized()
+
+
+func _wrist(face: Vector3, n: Vector3, f: Vector3) -> Vector3:
+	return face + (n * 0.075 + Vector3(0, 0.045, 0) if over else n * 0.05 - f * 0.08)
+
+
 ## Se le braccia non arrivano alla presa si piega la schiena, quanto basta, e la testa resta su.
 func _bend(sk: Skeleton3D, inv: Transform3D, n: Vector3) -> void:
 	var bent := 0.0
 	var axis := Vector3.UP.cross(-n).normalized()
-	for step in 10:
+	var mid := (inv * points[0] + inv * points[1]) * 0.5
+	for step in 14:
 		var miss := 0.0
 		for k in 2:
 			var a: Dictionary = _arms[k]
 			var p0 := sk.get_bone_global_pose(a.up).origin
 			var p1 := sk.get_bone_global_pose(a.fore).origin
 			var p2 := sk.get_bone_global_pose(a.hand).origin
-			miss = maxf(miss, (inv * points[k] + n * 0.06 + Vector3(0, 0.02, 0)).distance_to(p0) - p0.distance_to(p1) - p1.distance_to(p2) + 0.03)
+			var face := inv * points[k]
+			miss = maxf(miss, _wrist(face, n, _palm(n, (mid - face).normalized())).distance_to(p0) - p0.distance_to(p1) - p1.distance_to(p2) + 0.012)
 		if miss <= 0.0 or bent >= 1.35:
 			break
 		var turn := minf(miss * 1.6 * weight, 1.35 - bent)

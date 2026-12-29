@@ -5,8 +5,7 @@ D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; pids=()
 for s in rooms1 rooms2 logic perks chaos; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- $s >"$D/$s" 2>&1 & pids+=($!)
 done
-for t in human run arsenal menu review gait gore boom contact sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
-timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd >"$D/stance" 2>&1 & pids+=($!)
+for t in hero human run arsenal menu review gait gore boom contact sfx shift fire; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_$t.gd >"$D/$t" 2>&1 & pids+=($!); done
 for g in "junior janitor manager director ceo" "guard developer accountant cleaner clerk"; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_staff.gd -- $g >"$D/staff_${g%% *}" 2>&1 & pids+=($!)
 done
@@ -14,7 +13,16 @@ for a in a b; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_sol
 for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table canister"; do
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- x $g >"$D/hold_${g// /_}" 2>&1 & pids+=($!)
 done
-rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done
+rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=()
+for h in P01 P02 P03 P04; do                                   # ogni personaggio: armi, mobili, piedi
+  timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=$h >"$D/stance_$h" 2>&1 & pids+=($!)
+done
+for c in marine p02_curling p03_recovery p04_runner; do timeout 60 "$GODOT" --headless --path . -s res://tests/feet_sheet.gd -- $c >"$D/feet_$c" 2>&1 & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=()
+for h in P02 P03 P04; do for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table canister"; do
+  timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- hero=$h x $g >"$D/hold_${h}_${g// /_}" 2>&1 & pids+=($!)
+done; done
+for p in "${pids[@]}"; do wait "$p" || rc=1; done
 timeout 60 "$GODOT" --headless --path . -s res://tests/test_sim.gd -- perf >"$D/perf" 2>&1 || rc=1      # da solo: misura i tempi
 cat "$D"/* | grep -v '^Godot Engine\|^$'
 if grep -q 'SCRIPT ERROR\|Parse Error\|must be finite\|colinear' "$D"/*; then echo 'FALLITO: errori di script'; rc=1; fi

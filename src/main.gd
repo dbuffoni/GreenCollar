@@ -1,5 +1,5 @@
 extends Node
-## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | prova[=ARMA] | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
+## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | prova[=ARMA] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
 var port := 27800
 var menu: Control
 var status: Label
@@ -17,6 +17,9 @@ var clock := 0.0
 var pause: Control
 var dev: Control
 var review: Review
+var picker: Picker
+var hero := ""                 # personaggio da riga di comando; vuoto = quello scelto nel menu
+var _who: Button
 var record: Label
 var nohud := false
 var _samples := PackedFloat32Array()
@@ -40,6 +43,7 @@ func _ready() -> void:
 		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("prova"): mode = a
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
+		elif a.begins_with("hero="): hero = a.substr(5)
 		elif a.begins_with("port="): port = int(a.substr(5))
 		elif a.begins_with("floor="): first = int(a.substr(6))
 		elif a.begins_with("bench="): bench = int(a.substr(6))
@@ -211,6 +215,8 @@ func _menu() -> void:
 	ip.add_theme_font_size_override("font_size", 20)
 	v.add_child(ip)
 	_button(v, "Entra nella partita", func() -> void: _join(ip.text.strip_edges()))
+	_who = _button(v, "", _pick)
+	_who_text()
 	_options(v)
 	_button(v, "Modalità sviluppatore", func() -> void: _dev(true))
 	_button(v, "Esci", get_tree().quit)
@@ -236,6 +242,40 @@ func _menu() -> void:
 	_button(p[1], "Riprendi", func() -> void: _pause(false))
 	_options(p[1])
 	_button(p[1], "Torna al menu", func() -> void: _back("In partita premi H per i comandi"))
+
+
+## Scelta del personaggio: resta salvata e vale da soli e in rete.
+func _pick() -> void:
+	if picker or world:
+		return
+	menu.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	picker = Picker.new()
+	cl.add_child(picker)
+	picker.chosen.connect(func(i: int) -> void:
+		Save.set_option("personaggio", DB.HEROES[i].id)
+		_unpick())
+	picker.buttons[my_hero()].grab_focus()
+
+
+func _unpick() -> void:
+	picker.get_parent().queue_free()
+	picker = null
+	_who_text()
+	menu.visible = true
+	_who.grab_focus()
+
+
+func _who_text() -> void:
+	_who.text = "Personaggio: %s" % DB.HEROES[my_hero()].name
+
+
+func my_hero() -> int:
+	if hero == "" and bot:
+		return randi() % DB.HEROES.size()          # i bot li provano tutti
+	return DB.hero_of(hero if hero != "" else str(Save.option("personaggio", "")))
 
 
 ## Modalità sviluppatore: gli strumenti si aggiungono come pulsanti in _menu().
@@ -315,6 +355,7 @@ func _start() -> void:
 	world = World.new()
 	world.name = "World"
 	world.bot_mode = bot
+	world.hero = my_hero()
 	world.bench = bench
 	world.first = first
 	world.god = bench > 0 or trial != ""
@@ -345,7 +386,10 @@ func _back(msg: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("pause") and dev.visible:
+	if picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		_unpick()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("pause") and dev.visible:
 		_dev(false)
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("pause") and world:

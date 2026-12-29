@@ -15,6 +15,7 @@ var exit_open := false
 var kills := 0
 var alive_z := 0
 var players := {}
+var hero := 0                               # personaggio scelto su questo computer (DB.HEROES)
 var traps := {}               # id -> {type,c,charges,cd}
 var items := {}               # id -> {kind,type,pos,ammo}
 var _item_id := 0
@@ -130,10 +131,10 @@ func _ready() -> void:
 		horde.kicked.connect(_kicked)
 		multiplayer.peer_connected.connect(_joined)
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
-		cl_spawn(1)
+		cl_spawn(1, hero)
 		new_room(first)
 	else:
-		rpc_id(1, "sv_ready")
+		rpc_id(1, "sv_ready", hero)
 
 
 func me() -> Player:
@@ -146,15 +147,15 @@ func _joined(_id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func sv_ready() -> void:
+func sv_ready(who: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	for q in players:
-		rpc_id(id, "cl_spawn", q)
+		rpc_id(id, "cl_spawn", q, players[q].hero)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	for z in horde.list:                               # chi arriva dopo vede i mutilati come sono
 		if z.cut:
 			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
-	rpc("cl_spawn", id)
+	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1))
 	_vit[id] = {"hp": 100.0, "down": false, "bleed": 0.0, "revive": 0.0}
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
@@ -170,12 +171,13 @@ func sv_ready() -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_spawn(id: int) -> void:
+func cl_spawn(id: int, who: int) -> void:
 	if players.has(id):
 		return
 	var p := Player.new()
 	p.world = self
 	p.peer = id
+	p.hero = who
 	p.name = str(id)
 	p.local = id == multiplayer.get_unique_id()
 	if p.local and bot_mode:

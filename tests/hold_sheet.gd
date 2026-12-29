@@ -59,7 +59,7 @@ func note(t: String, dt: float) -> void:
 
 func _initialize() -> void:
 	seed(3)
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: con quel personaggio
 	var types: Array = Array(args.slice(1)) if args.size() > 1 else DB.FURN.keys()
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)

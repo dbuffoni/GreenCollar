@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuoscyyl238pw"
-path="res://.godot/imported/marine_body_low_normal.png-93cbd20b1b1fd09f4262e6c8ad20625f.ctex"
+path.bptc="res://.godot/imported/marine_body_low_normal.png-93cbd20b1b1fd09f4262e6c8ad20625f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a101e672a53bee39c77f51f681dfe4bb"
@@ -14,18 +15,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/marine_body_low_normal.png"
-dest_files=["res://.godot/imported/marine_body_low_normal.png-93cbd20b1b1fd09f4262e6c8ad20625f.ctex"]
+dest_files=["res://.godot/imported/marine_body_low_normal.png-93cbd20b1b1fd09f4262e6c8ad20625f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

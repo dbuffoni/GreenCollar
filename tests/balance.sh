@@ -12,7 +12,7 @@ for ((i = 1; i <= N; i++)); do
     for ((k = 2; k <= P; k++)); do { sleep 1; timeout 57 "$GODOT" --headless --path . -- join=127.0.0.1 "port=$((27950 + i))" "${A[@]}" quit=324 >/dev/null 2>&1; } & done
   fi
 done; wait
-grep -h 'SCRIPT ERROR' "$D"/* | sort | uniq -c
+grep -hA1 'SCRIPT ERROR' "$D"/* | sort | uniq -c
 echo "players=$P floor=$F leave=$L tuning=${T:-none}"
 grep -h OUTCOME "$D"/* | awk '{split($3,f,"=");split($5,t,"=");split($6,s,"=");split($7,k,"=");n[f[2]]++;ks[f[2]]+=k[2];if($2=="cleared")c[f[2]]++;else{d[f[2]]=d[f[2]]" "t[2]}}
   END{for(i in n)printf "  floor %2d: cleared %d of %d, killed %d on average, fallen at:%s\n",i,c[i],n[i],ks[i]/n[i],d[i]}' | sort

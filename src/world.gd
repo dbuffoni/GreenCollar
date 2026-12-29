@@ -242,6 +242,8 @@ func new_room(lvl: int) -> void:
 	_waves.clear()
 	_wave_t = 0.0
 	_spawn = 0.0
+	_left = 0                                             # the next floor may have fewer entrances than the last _gate
+	_pack = 1.0
 	_exit_t = 0.0
 	_door_reset()
 	horde.sd = seed_value

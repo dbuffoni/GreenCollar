@@ -98,6 +98,12 @@ func t_spawner() -> void:
 
 func t_quiet() -> void:
 	print("quiet time")
+	w._gate = 99; w._left = 5; w._pack = 5.0
+	w.new_room(1); await wait(0.1)
+	w._spawn = 3.0
+	w.phase_t = 1.0
+	w._spawner(0.001)
+	ok(w._gate < w.room.entries.size(), "a group half arrived does not carry its entrance to the next floor")
 	w.new_room(1); await wait(0.1)
 	ok(w.horde.list.size() == 6 * w.room.entries.size(), "6 zombies wait outside each door")
 	for from: String in ["shift", "over1", "over2"]:

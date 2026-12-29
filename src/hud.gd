@@ -258,7 +258,7 @@ func _help() -> void:
 	s += "Traps: %d at most in total. Walk over weapons and traps to pick them up.\n" % DB.MAX_TRAPS
 	s += "Leave only while the square in front of the exit is lit: everyone standing in it for 3 seconds.\n"
 	s += "Copiers and servers explode when shot; an extinguisher takes one shot, and a pile of them hurts more.\n"
-	s += "Zombies walk around obstacles, climb low furniture, and break through when everything is blocked."
+	s += "Zombies walk around furniture, and break through when every way is blocked."
 	t.text = s
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.03, 0.04, 0.06, 0.93)

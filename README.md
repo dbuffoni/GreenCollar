@@ -1,7 +1,24 @@
 # Green Collar
 
-Rogue-lite cooperativo (1-4 giocatori) in un grattacielo di uffici: si spostano i mobili per creare kill zone e si resiste
-alle orde; più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, un Amministratore da battere ai piani 5 e 10.
+Rogue-lite cooperativo per 1-4 giocatori, in isometrica, in un grattacielo di uffici invaso da colleghi zombie. Si spostano i mobili per
+barricarsi, si piazzano trappole e si resiste alle orde: più si resta, migliore è il bottino. Dieci piani da 4-5 stanze, dieci personaggi,
+16 armi, smembramento, un Amministratore da battere ai piani 5 e 10.
+
+## Istruzioni per Claude
+- Rispondi in italiano, diretto; davanti a una scelta dai una raccomandazione motivata.
+- **Nel progetto Claude** si ragiona su idee, regole, bilanciamento e codice: niente si può avviare, quindi le proposte vanno dette da provare.
+  **Claude Code**, in locale, modifica il codice, lancia i test e produce gli asset. Una decisione pronta si chiude con un blocco da
+  passargli: obiettivo, comportamento, valori, file, asset necessari, verifica.
+- **AssetPipeline** (modelli, animazioni, suoni) esiste solo in locale: nel progetto Claude non è disponibile e non va sostituita con servizi
+  cloud. Se serve un asset, descrivilo: aspetto, movimento, durata, velocità.
+- Non inventare funzioni, valori o asset: si parte da `src/db.gd` e `CATALOGO.md` (generato, non si modifica a mano). Per personaggi e
+  animazioni usa i codici, per esempio `Z07.A40`. `assets/` non serve nel progetto: per l'aspetto chiedi una foto.
+- **Regole decise:** si parte col revolver; massimo 3 trappole; un tipo di zombie nuovo a piano; orde mai all'unisono; armi ben diverse e mazza
+  molto forte; la Guardia spara a caso; l'Amministratore perde pezzi solo morendo. Se una proposta le contraddice, dillo.
+- **Vincoli:** in rete decide il server; 100 zombie a schermo, con pose già cotte e senza scheletri singoli.
+- Il repo è pubblico: mai password, token o dati personali.
+
+## Avvio
 Godot 4.8 (GDScript) + Blender. Stato: contenuti e suoni completi. I suoni vengono da AssetPipeline (`work/sfx/osn_armi`, `osn_zombi`, `osn_mondo`, `osn_staff`): dopo `--only package` si copia `packages/sfx/<gruppo>/godot/<gruppo>` in `assets/sfx/`.
 
     source ~/Dev/AssetPipeline/env.sh

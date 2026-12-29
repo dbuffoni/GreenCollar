@@ -35,7 +35,7 @@ func _init() -> void:
 		for e in r.entries: e.open = true
 		var h := Horde.new(); h.rng.seed = f; h.setup(r, 3)
 		var me := [r.start]
-		h.hit_player.connect(func(_p, _d):
+		h.hit_player.connect(func(_p, _d, _z):
 			hits[0] += 1                                       # deve esserci almeno un morso con la via libera
 			if not h.list.any(func(z): return z.struck and z.state == Horde.S.ATTACK and z.timer > 0.4 and z.pos.distance_to(me[0]) < 1.3 and not crosses(r, z.pos, me[0])): hits[1] += 1)
 		h.hit_furn.connect(func(id, d):

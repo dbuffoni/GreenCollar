@@ -33,8 +33,10 @@ var perks := {}           # indice carta -> copie
 var active := -1          # abilità attiva (indice carta)
 var active_cd := 0.0
 var adren := 0.0
-var offer: Array[int] = []
-var offer_left := 0
+var offer: Array[int] = []      # reward cards on the table: card index, or -1 - category if face down
+var revealed := -1        # the card just taken
+var swap := false         # it is an ability and there is already one: keep or swap?
+var espresso := 0.0       # the Triple Espresso card; adren is the milder one from kill streaks
 var _dash := 0.0
 var _swing := 0.0           # fendente in corso: il busto spazza da destra a sinistra
 var _dash_dir := Vector2.ZERO
@@ -196,7 +198,7 @@ func _ability(c: Dictionary) -> void:
 		act("dodge")
 		_dash_dir = c.move.normalized() if c.move.length() > 0.2 else Vector2(sin(aim_yaw), cos(aim_yaw))
 	elif a.id == "adren":
-		adren = 6.0
+		espresso = 8.0
 	world.rpc_id(1, "sv_ability", Vector2(sin(aim_yaw), cos(aim_yaw)))
 
 
@@ -432,6 +434,7 @@ func _local(dt: float) -> void:
 	msg_t -= dt
 	active_cd -= dt
 	adren -= dt
+	espresso -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
@@ -439,8 +442,11 @@ func _local(dt: float) -> void:
 		using = false
 		ghost.visible = false
 		if bot and not offer.is_empty():
-			world.rpc_id(1, "sv_pick", offer.pick_random())
+			world.rpc_id(1, "sv_pick", randi() % offer.size())
 			offer = Perks.NONE
+		elif bot and swap:
+			world.rpc_id(1, "sv_swap", randf() < 0.5)
+			swap = false
 		return
 	aim_yaw = c.aim
 	using = c.use
@@ -489,7 +495,7 @@ func _local(dt: float) -> void:
 		act("topple")
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
-		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if adren > 0.0 else 1.0)
+		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if maxf(adren, espresso) > 0.0 else 1.0)
 		var go := _around_zombies(c.move * sp, dt)
 		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # sul bagnato si scivola
 		if held != 0:
@@ -734,7 +740,7 @@ func _shoot(c: Dictionary) -> void:
 	if w.has("spin"):
 		wait *= lerpf(w.spin, 1.0, _spin)
 		_spin = minf(1.0, _spin + 0.075)
-	cooldown = maxf(cooldown, -0.02) + wait / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)      # il resto del fotogramma non si perde
+	cooldown = maxf(cooldown, -0.02) + wait / (1.0 + stat("rate")) / (2.0 if espresso > 0.0 else 1.6 if adren > 0.0 else 1.0)      # il resto del fotogramma non si perde
 	stats.shots += 1
 	var dirs := PackedVector2Array()
 	fired(Vector2(sin(aim_yaw), cos(aim_yaw)))

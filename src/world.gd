@@ -20,7 +20,8 @@ var traps := {}               # id -> {type,c,charges,cd}
 var items := {}               # id -> {kind,type,pos,ammo}
 var _item_id := 0
 var turrets := {}             # id -> {pos,t,cd,owner}
-var offers := {}              # server: peer -> {cards, left}
+var offers := {}              # server: peer -> {cards, taken (card waiting for "keep or swap", else -1)}
+var decks := {}               # server: peer -> copies left in this run
 var boss := -1.0              # vita del boss 0..1, -1 = nessun boss
 var _boss_z: Horde.Z
 var _leech := {}
@@ -131,7 +132,7 @@ func _ready() -> void:
 		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
 		horde.acted.connect(staff.acted)
 		horde.gripped.connect(func(q: int, id: int) -> void: staff.rpc("cl_held", q, id))
-		horde.hit_player.connect(_hurt)
+		horde.hit_player.connect(_bitten)
 		horde.hit_furn.connect(_hurt_furn)
 		horde.kicked.connect(_kicked)
 		multiplayer.peer_connected.connect(_joined)
@@ -204,6 +205,8 @@ func cl_left(id: int) -> void:
 		players.erase(id)
 	_vit.erase(id)
 	ready_set.erase(id)
+	offers.erase(id)
+	decks.erase(id)
 
 
 func _start_pos(id: int) -> Vector2:
@@ -217,6 +220,7 @@ func new_room(lvl: int) -> void:
 		var v: Dictionary = _vit[q]
 		if lvl == 1:
 			rpc("cl_perks", q, {}, -1)
+			decks[q] = Perks.deck()
 		v.hp = 100.0 if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
@@ -410,9 +414,11 @@ func _server_phase(dt: float) -> void:
 				rpc("cl_phase", P.OVER, phase_t, false)
 		_:
 			_exit_t += dt
-			if phase == P.CLEAR and _exit_t < Balance.PICK_SECS and not offers.is_empty():
-				return
-			if _exit_t > (2.0 if phase == P.CLEAR else 7.0):
+			if phase == P.CLEAR and not offers.is_empty():
+				if players.size() == 1 or _exit_t < Balance.PICK_SECS:
+					return
+				_choose_for_the_late()
+			if _exit_t > (2.5 if phase == P.CLEAR else 7.0):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
 
@@ -501,10 +507,6 @@ func _hurt(q: int, dmg: float) -> void:
 		return
 	var v: Dictionary = _vit[q]
 	v.hp -= dmg
-	if players[q].stat("thorns") > 0.0:
-		var at: Vector2 = players[q].pos
-		for z in horde.in_radius(at, 0.95):
-			horde.damage.call_deferred(z, 25.0 * players[q].stat("thorns"), (z.pos - at).normalized(), 5.0, 0.4)
 	if v.hp <= 0.0:
 		v.hp = 0.0
 		v.down = true
@@ -517,6 +519,13 @@ func _hurt(q: int, dmg: float) -> void:
 			v["self"] = 2.2
 			rpc("cl_ability", q, "coffee")
 	_push_vitals()
+
+
+## Hit up close by a zombie: the Formal Complaint answers whoever did it.
+func _bitten(q: int, dmg: float, z: Horde.Z) -> void:
+	if players.has(q) and not _vit[q].down and players[q].stat("thorns") > 0.0:
+		horde.damage.call_deferred(z, players[q].stat("thorns"), (z.pos - players[q].pos).normalized(), 5.0, 0.4)
+	_hurt(q, dmg)
 
 
 func _second_coffee(q: int, dt: float) -> void:
@@ -624,8 +633,7 @@ func _streak() -> void:
 	combo += 1
 	combo_best = maxi(combo_best, combo)
 	combo_t = Shift.window(combo)
-	for p: Player in players.values():
-		combo_t += p.stat("combo")
+	combo_t += best_stat("combo")
 	if server and goal.id == "combo" and combo > goal_n:
 		_goal(combo - goal_n)
 	for i in Shift.STREAK.size():
@@ -634,7 +642,7 @@ func _streak() -> void:
 			Sfx.ui("card")
 			if i == 1:
 				me().active_cd = 0.0
-				me().adren = 5.0
+				me().adren = maxf(me().adren, 5.0)
 			if server:
 				_prize.call_deferred(i)
 
@@ -675,50 +683,103 @@ func _last_gift(type: int, p: Vector2) -> void:
 
 
 # ---------- carte premio e abilità ----------
-## Oro e platino danno due scelte.
+## The team left: one card each. Later exits show more cards face up, nothing else changes.
 func _deal() -> void:
 	offers.clear()
-	var tier: int = Balance.STAGES[stage].up
-	for q in players:
-		_offer(q, tier, 1)
+	for q: int in players:
+		if not decks.has(q):
+			decks[q] = Perks.deck()
+		var cards := Perks.draw(horde.rng, decks[q], players[q].active)
+		if cards.is_empty():
+			continue
+		offers[q] = {"cards": cards, "taken": -1}
+		rpc_id(q, "cl_offer", Perks.masked(cards, Balance.STAGES[stage].up))
 
 
-func _offer(q: int, tier: int, left: int) -> void:
-	var cards := Perks.offer(horde.rng, tier, players[q].perks, players[q].active)
-	offers[q] = {"cards": cards, "left": left, "tier": tier}
-	rpc_id(q, "cl_offer", cards, left)
+## cards: LIST index if face up, -1 - category if face down.
+@rpc("authority", "call_local", "reliable")
+func cl_offer(cards: Array[int]) -> void:
+	if me():
+		me().offer = cards
+		me().revealed = -1
+		me().swap = false
+
+
+## Which of the three cards on the table, not which card: a client does not know what the face-down ones are.
+@rpc("any_peer", "call_local", "reliable")
+func sv_pick(slot: int) -> void:
+	_take_card(_caller(), slot)
+
+
+func _take_card(q: int, slot: int) -> void:
+	if phase != P.CLEAR or not offers.has(q) or not players.has(q) or offers[q].taken >= 0 or slot < 0 or slot >= offers[q].cards.size():
+		return
+	var card: int = offers[q].cards[slot]
+	offers[q].taken = card
+	var ask: bool = Perks.is_active(card) and players[q].active >= 0      # only one ability can be carried: keep or swap?
+	rpc_id(q, "cl_revealed", card, ask)
+	if not ask:
+		_get_card(q, card)
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_offer(cards: Array[int], left: int) -> void:
+func cl_revealed(card: int, ask: bool) -> void:
 	if me():
-		me().offer = cards
-		me().offer_left = left
+		me().offer = Perks.NONE
+		me().revealed = card
+		me().swap = ask
+		Sfx.ui("card")
 
 
+## Answer to "keep or swap". The refused ability goes back to the deck.
 @rpc("any_peer", "call_local", "reliable")
-func sv_pick(card: int) -> void:
-	var q := _caller()
-	if phase != P.CLEAR or not offers.has(q) or not players.has(q) or not offers[q].cards.has(card):
+func sv_swap(yes: bool) -> void:
+	_swap_card(_caller(), yes)
+
+
+func _swap_card(q: int, yes: bool) -> void:
+	if not offers.has(q) or offers[q].taken < 0 or not players.has(q):
 		return
-	var o: Dictionary = offers[q]
+	if yes:
+		decks[q].append(players[q].active)
+		_get_card(q, offers[q].taken)
+	else:
+		_close_offer(q)
+
+
+func _get_card(q: int, card: int) -> void:
 	var p: Player = players[q]
 	var owned := p.perks.duplicate()
-	var act := p.active
-	if Perks.LIST[card].get("active", false):
-		act = card
+	decks[q].erase(card)
+	if Perks.is_active(card):
+		rpc("cl_perks", q, owned, card)
 	else:
 		owned[card] = owned.get(card, 0) + 1
-	rpc("cl_perks", q, owned, act)
-	if Perks.LIST[card].id == "hp":
-		_heal(q, 25.0)
+		rpc("cl_perks", q, owned, p.active)
+		if Perks.LIST[card].id == "hp":
+			_heal(q, 25.0)
+	_close_offer(q)
+
+
+func _close_offer(q: int) -> void:
 	offers.erase(q)
-	if o.left > 1:
-		_offer(q, o.tier, o.left - 1)
-	else:
-		rpc_id(q, "cl_offer", Perks.NONE, 0)
+	rpc_id(q, "cl_chosen")
 	if offers.is_empty():
 		_exit_t = 0.0
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_chosen() -> void:
+	if me():
+		me().swap = false
+
+
+## Time is up for whoever has not chosen: a card at random, and the ability in hand stays.
+func _choose_for_the_late() -> void:
+	for q: int in offers.keys():
+		_take_card(q, horde.rng.randi() % offers[q].cards.size())
+		if offers.has(q):
+			_swap_card(q, false)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -728,6 +789,8 @@ func cl_perks(q: int, owned: Dictionary, act: int) -> void:
 		players[q].active = act
 		if owned.is_empty() and act < 0:
 			players[q].offer = Perks.NONE
+			players[q].revealed = -1
+			players[q].swap = false
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -745,7 +808,7 @@ func sv_ability(dir: Vector2) -> void:
 		"heal":
 			for o in players:
 				if players[o].pos.distance_to(p) < 4.0:
-					_heal(o, 40.0)
+					_heal(o, 60.0)
 		"wall":
 			var had := room.furn.size()
 			var rot: int = 0 if absf(dir.y) > absf(dir.x) else 1
@@ -1012,13 +1075,18 @@ func _smoulder() -> void:
 				fx.puff("volts", at, Vector3.UP, 0.9)
 
 
+## For bonuses of the whole team: only the player with the best total counts.
+func best_stat(k: String) -> float:
+	var best := 0.0
+	for p: Player in players.values():
+		best = maxf(best, p.stat(k))
+	return best
+
+
 func _hurt_furn(id: int, dmg: float) -> void:
 	if not room.furn.has(id):
 		return
-	var tough := 0.0
-	for p: Player in players.values():
-		tough = maxf(tough, p.stat("tough"))
-	room.furn[id].hp -= dmg * (1.0 - tough)
+	room.furn[id].hp -= dmg * (1.0 - best_stat("tough"))
 	if room.furn[id].hp <= 0.0 and DB.FURN[room.furn[id].type].get("boom", {}).get("fuse", 0.0) > 0.0:      # anche gli zombie, a forza di picchiare, li fanno scoppiare
 		_hurt_prop(id, INF)
 	elif room.furn[id].hp <= 0.0:
@@ -1238,6 +1306,8 @@ func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: Pack
 		return
 	_furn_sound(room.furn[id], top, dur)
 	room.set_furn(id, c, rot, top)
+	if server and bot_mode:
+		_hist.append(_print_of())      # two moves in the same tick: a client may be checked in between
 	view.place_furn(room.furn[id], dur)
 	var m := me()
 	if m and movers.has(m.peer):

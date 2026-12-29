@@ -8,7 +8,7 @@ signal dropped(pos: Vector2)
 signal exploded(pos: Vector2, radius: float)
 signal acted(z: Z, what: String)              # azione speciale: "begin", "hit", "shot", "empty", "rage", "cancel"
 signal gripped(peer: int, id: int)            # id 0: libero
-signal hit_player(peer: int, dmg: float)
+signal hit_player(peer: int, dmg: float, by: Z)
 signal hit_furn(id: int, dmg: float)
 signal kicked(id: int, dir: Vector2)          # sedia o vaso travolto
 
@@ -380,7 +380,7 @@ func _acting(z: Z, dt: float) -> void:
 					z.yaw = atan2(players[z.held].x - z.pos.x, players[z.held].y - z.pos.y)
 					if z.timer <= 0.0:
 						z.timer = 0.5
-						hit_player.emit(z.held, DB.HOLD.dps * 0.5)
+						hit_player.emit(z.held, DB.HOLD.dps * 0.5, z)
 				if z.act <= 0.0 and z.held != 0:
 					gripped.emit(z.held, 0)
 					z.held = 0
@@ -469,7 +469,7 @@ func _think(z: Z) -> Vector2:
 		if not z.struck and z.timer < 0.55:
 			z.struck = true
 			if best == z.target and best != 0:
-				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut))
+				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut), z)
 		return Vector2.ZERO
 	if best != 0:
 		z.state = S.ATTACK

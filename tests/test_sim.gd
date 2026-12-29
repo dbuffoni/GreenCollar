@@ -79,7 +79,7 @@ func t_logic() -> void:
 	var h := Horde.new(); h.rng.seed = 1; h.setup(r, 1)
 	h.players = {1: Vector2(12.6, 1.6)}
 	var hits := [0]
-	h.hit_player.connect(func(_p, _d): hits[0] += 1)
+	h.hit_player.connect(func(_p, _d, _z): hits[0] += 1)
 	h.hit_furn.connect(func(id, d):
 		if r.furn.has(id):
 			r.furn[id].hp -= d
@@ -105,15 +105,6 @@ func t_logic() -> void:
 ## Disordine: camminatori in campo aperto. Prima delle modifiche marciavano allineati e a passo uguale.
 func t_perks() -> void:
 	print("carte premio")
-	var rng := RandomNumberGenerator.new(); rng.seed = 9
-	var rare := [0, 0]; var bad := 0
-	for k in 600:
-		for t in 2:
-			var o := Perks.offer(rng, [0, 3][t], {0: 5}, 12)
-			if o.size() != 3 or o.has(0) or o.has(12) or o[0] == o[1] or o[1] == o[2] or o[0] == o[2]: bad += 1
-			for i in o: rare[t] += int(Perks.LIST[i].rar > 0)
-	ok(bad == 0, "3 carte diverse, mai quelle al massimo o già attive")
-	ok(rare[1] > rare[0] * 2, "col platino più rare che col bronzo (%d contro %d)" % [rare[1], rare[0]])
 	var h := Horde.new(); h.rng.seed = 2
 	var name_of := func(i: int) -> String: return DB.ZOMBIES[i].id
 	var real := func(a: Array) -> Array: return a.filter(func(i: int) -> bool: return DB.ZOMBIES[i].id != "crawler")

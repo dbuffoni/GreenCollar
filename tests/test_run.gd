@@ -37,7 +37,7 @@ func _initialize() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
 	hud._pick(0); await wait(0.2)
-	ok(p.offer.is_empty() and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
+	ok(p.offer.is_empty() and not p.swap and p.revealed >= 0 and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
 	await wait(2.4)
 	ok(w.level == 2 and w.phase == World.P.PREP, "si passa al piano 2")
 	for i in Perks.LIST.size():                          # le abilità attive, una per una
@@ -61,7 +61,7 @@ func _initialize() -> void:
 			"dash": good = p.pos.distance_to(from) > 1.0 and w.room.kind_at(p.pos) < Room.HIGH
 			"shock": good = zs.all(func(z): return z.hp < 70.0 * w.horde.hp_scale - 20.0)
 			"heal": good = w._vit[1].hp >= 70.0
-			"adren": good = p.adren > 4.0
+			"adren": good = p.espresso > 6.0
 			"wall": good = w.room.furn.size() == furn + 1
 			"turret": good = w.turrets.size() == 1 and zs.any(func(z): return z.hp < 70.0 * w.horde.hp_scale - 10.0)
 		ok(good, "abilità: " + Perks.LIST[i].name)

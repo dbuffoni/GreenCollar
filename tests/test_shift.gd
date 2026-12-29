@@ -67,9 +67,12 @@ func _initialize() -> void:
 	var z := w.horde.spawn(0, 0)
 	z.entry = -1; z.pos = p.pos + Vector2(0.5, 0)
 	var hp := z.hp
+	var by := w.horde.spawn(0, 0); by.entry = -1; by.pos = p.pos + Vector2(-0.5, 0)
+	var calm := by.hp
 	w._hurt(1, 1.0)
+	w._bitten(1, 1.0, z)
 	await process_frame
-	ok(z.hp < hp, "reclamo formale ferisce chi morde")
+	ok(is_equal_approx(hp - z.hp, 50.0) and by.hp == calm, "Formal Complaint: 50 damage to whoever bit, not to a bystander nor after an explosion")
 	var id: int = w.room.furn.keys()[0]
 	hp = w.room.furn[id].hp
 	w._hurt_furn(id, 20.0)
@@ -82,6 +85,6 @@ func _initialize() -> void:
 	z.pos = en.pos - en.dir * 0.1; z.state = Horde.S.ENTER
 	w.horde._step(z, 0.05)
 	ok(z.state == Horde.S.ENTER, "uno spigolo di muro non è un mobile da sfondare")
-	ok(is_equal_approx(hp - w.room.furn[id].hp, 15.0), "ferramenta: mobili più resistenti")
+	ok(is_equal_approx(hp - w.room.furn[id].hp, 17.6), "Hardware Store: tougher furniture")
 	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
 	quit(fails)

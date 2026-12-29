@@ -14,7 +14,7 @@ var toast := Label.new()
 var help := PanelContainer.new()
 var cards := HBoxContainer.new()
 var boss := ProgressBar.new()
-var _shown: Array[int] = []
+var _shown: Array = []
 var task := Label.new()             # circolare e obiettivo
 var combo := Label.new()
 var _combo := 0
@@ -94,8 +94,12 @@ func _process(dt: float) -> void:
 		World.P.CLEAR:
 			top.text = "FLOOR %d CLEARED" % world.level
 			sub.text = "%d killed  -  best streak %d" % [world.kills, world.combo_best]
-			if m.offer.is_empty():
+			if m.offer.is_empty() and m.revealed < 0 and not m.swap:
 				big.text = "Waiting for your colleagues..." if world.players.size() > 1 else ""
+			elif not m.offer.is_empty():
+				sub.text += "\nA promotion from the parent company: choose one"
+			elif m.swap:
+				sub.text += "\nYou can carry only one ability"
 		World.P.WIN:
 			big.text = "ROOF REACHED"
 		World.P.OVER:
@@ -204,9 +208,9 @@ func _help() -> void:
 	var t := RichTextLabel.new()
 	t.bbcode_enabled = true
 	t.fit_content = true
-	t.custom_minimum_size = Vector2(760, 0)
-	t.add_theme_font_size_override("normal_font_size", 21)
-	t.add_theme_font_size_override("bold_font_size", 21)
+	t.custom_minimum_size = Vector2(1060, 0)
+	t.add_theme_font_size_override("normal_font_size", 19)
+	t.add_theme_font_size_override("bold_font_size", 19)
 	var rows := [["Move  /  run", "WASD  /  Shift", "left stick / press it"], ["Aim  /  shoot", "mouse  /  left button", "right stick / RT"],
 		["Grab furniture, revive, swap weapon", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
 		["Trap: hold, release to place it  /  change type", "G or right button  /  T", "LT / D-pad down"], ["Revolver  /  picked-up weapon", "1  /  2  (Tab swaps)", "B"],
@@ -224,7 +228,7 @@ func _help() -> void:
 	st.bg_color = Color(0.03, 0.04, 0.06, 0.93)
 	st.border_color = Color(1, 0.8, 0.35, 0.6)
 	st.set_border_width_all(2)
-	st.set_content_margin_all(26)
+	st.set_content_margin_all(20)
 	st.set_corner_radius_all(8)
 	help.add_theme_stylebox_override("panel", st)
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -260,44 +264,86 @@ func _cards() -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## Tre carte: si scelgono con un clic o con 1, 2, 3.
+## Three cards: click, or 1, 2, 3. Then the one taken is shown; if it is a second ability, 1 swaps and 2 keeps.
 func _show_cards(m: Player) -> void:
-	var now: Array[int] = []
+	var now: Array = []
 	if world.phase == World.P.CLEAR:
-		now = m.offer
+		now = [m.offer, m.revealed, m.swap, m.active] if m.revealed < 0 or m.swap else [m.offer, m.revealed, m.swap]
 	if now == _shown:
 		return
-	_shown = now.duplicate()
-	if not now.is_empty():
-		Sfx.ui("card")
+	_shown = now.duplicate(true)
 	for c in cards.get_children():
+		cards.remove_child(c)
 		c.queue_free()
-	for i in now.size():
-		var d: Dictionary = Perks.LIST[now[i]]
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 230)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.text = "%d\n\n%s\n\n%s" % [i + 1, d.name.to_upper(), d.desc]
-		b.add_theme_font_size_override("font_size", 21)
-		b.focus_mode = Control.FOCUS_NONE
-		var col: Color = Perks.RARITY[d.rar]
-		b.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.4))
-		for st in ["normal", "hover", "pressed"]:
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.05, 0.06, 0.09, 0.95) if st == "normal" else Color(0.12, 0.14, 0.2, 0.97)
-			sb.border_color = col
-			sb.set_border_width_all(3)
-			sb.set_corner_radius_all(10)
-			sb.set_content_margin_all(18)
-			b.add_theme_stylebox_override(st, sb)
-		b.pressed.connect(_pick.bind(i))
-		cards.add_child(b)
+	if now.is_empty():
+		return
+	if not m.offer.is_empty():
+		Sfx.ui("card")
+		for i in m.offer.size():
+			_card(m.offer[i], str(i + 1), _pick.bind(i))
+	elif m.swap:
+		_card(m.revealed, "1  SWAP: take the new one", _pick.bind(0))
+		_card(m.active, "2  KEEP the one you have", _pick.bind(1))
+	elif m.revealed >= 0:
+		_card(m.revealed, "YOUR PROMOTION", func() -> void: pass)
+
+
+func _card(id: int, top_line: String, f: Callable) -> void:
+	var down := id < 0
+	var d: Dictionary = {} if down else Perks.LIST[id]
+	var cat: Dictionary = Perks.CATS[-1 - id if down else d.cat]
+	var col: Color = cat.color if down else Perks.RARITY[d.rar]
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(310, 330)
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.06, 0.09, 0.95) if st == "normal" else Color(0.12, 0.14, 0.2, 0.97)
+		sb.border_color = col
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(10)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 10)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+	var line := func(t: String, size: int, c: Color, stretch := false) -> void:
+		var l := Label.new()
+		l.text = t
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", c)
+		if stretch:
+			l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(l)
+	line.call(top_line, 17, Color(1, 1, 1, 0.65))
+	if down:
+		line.call("?", 90, col, true)
+		line.call(cat.name.to_upper(), 26, col)
+		line.call(cat.desc, 18, Color(1, 1, 1, 0.8))
+	else:
+		line.call(d.name.to_upper(), 23, col.lerp(Color.WHITE, 0.35))
+		line.call("%s  -  %s" % [cat.name, Perks.RARITY_NAME[d.rar]], 15, Color(cat.color, 0.9))
+		line.call(("SPACE: " if d.get("active", false) else "") + d.desc, 19, Color.WHITE, true)
+		line.call("\u201c%s\u201d" % d.note, 15, Color(1.0, 0.92, 0.7, 0.8))
+	b.pressed.connect(f)
+	cards.add_child(b)
 
 
 func _pick(i: int) -> void:
-	if i < _shown.size():
-		Sfx.ui("click")
-		world.rpc_id(1, "sv_pick", _shown[i])
+	var m := world.me()
+	if world.phase != World.P.CLEAR or m == null:
+		return
+	if m.swap and i < 2:
+		world.rpc_id(1, "sv_swap", i == 0)
+	elif not m.swap and i < m.offer.size():
+		world.rpc_id(1, "sv_pick", i)
+	else:
+		return
+	Sfx.ui("click")
 
 
 func _unhandled_input(e: InputEvent) -> void:

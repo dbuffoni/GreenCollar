@@ -22,8 +22,9 @@ const PICK_SECS := 30.0          # in a team, a card is drawn at random for whoe
 const ENDING_SECS := 12.0        # how long the final screen stays before a new run
 
 # ---------- horde ----------
+## A gentle first floor, and 19 arrivals at the start of floor 10. Bots alone clear floor 1 about one time in three; people should do better.
 ## Arrivals every 10 s = (base + per_floor * floor + s * per_sec) * team;  alive together = min(alive * arrivals, MAX_ALIVE).
-const HORDE := {"base": 9.0, "per_floor": 1.0, "per_sec": 1.0 / 15.0, "team": 0.9, "alive": 3.0, "outside": 6.0, "hp": 0.12}
+const HORDE := {"base": 5.0, "per_floor": 1.4, "per_sec": 1.0 / 15.0, "team": 0.9, "alive": 3.0, "outside": 6.0, "hp": 0.12}
 static var TUNE: Dictionary:      # HORDE, plus what tune= changed (kept in the engine: see Save._state)
 	get:
 		if not Engine.has_meta("tune"):

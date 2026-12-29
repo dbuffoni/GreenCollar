@@ -53,7 +53,7 @@ func t_formula() -> void:
 	for t: float in [79.9, 80.0, 109.9, 110.0, 159.9, 160.0, 189.9, 190.0, 224.9, 225.0, 234.9, 235.0, 400.0]: q.append(Balance.quiet(t))
 	ok(q == [false, true, true, false, false, true, true, false, false, true, true, false, false], "quiet: last 10 s of each shift and both windows, never once the exit is open")
 	print("horde formula")
-	for c: Array in [[1, 1, 0.0, 10.0], [1, 1, 90.0, 16.0], [5, 1, 90.0, 20.0], [10, 1, 195.0, 32.0], [1, 4, 0.0, 37.0], [10, 4, 90.0, 92.5]]:
+	for c: Array in [[1, 1, 0.0, 6.4], [1, 1, 90.0, 12.4], [5, 1, 90.0, 18.0], [10, 1, 195.0, 32.0], [1, 4, 0.0, 23.68], [10, 4, 90.0, 92.5]]:
 		ok(is_equal_approx(Balance.arrivals(c[0], c[2], c[1]), c[3]), "floor %d, %d players, s=%d: %.1f arrivals every 10 s" % [c[0], c[1], c[2], c[3]])
 	ok([Balance.alive_limit(10.0), Balance.alive_limit(37.0), Balance.alive_limit(14.0), Balance.alive_limit(19.0), Balance.alive_limit(92.5)] == [30, 111, 42, 57, 220], "alive together: three times the arrivals, 220 at most")
 	ok(is_equal_approx(Balance.hp_scale(10), 2.08), "health grows 12% per floor")
@@ -61,7 +61,7 @@ func t_formula() -> void:
 ## The real spawner, the zombies removed at once: only arrivals are measured, not the alive limit.
 func t_spawner() -> void:
 	print("spawner")
-	var table := {1: [101, 88, 74, 150], 5: [133, 108, 88, 174], 10: [173, 133, 106, 204]}
+	var table := {1: [72, 70, 61, 128], 5: [117, 98, 81, 162], 10: [173, 133, 106, 204]}
 	var windows := [[0.0, 80.0], [110.0, 160.0], [190.0, 225.0], [235.0, 295.0]]
 	w.set_physics_process(false)
 	for lvl: int in table:
@@ -86,7 +86,7 @@ func t_spawner() -> void:
 				if absf(mean - want) > want * 0.05: good = false
 			ok(good, "floor %d, %d players: %s arrivals, expected %s" % [lvl, n, got, table[lvl].map(func(x: int) -> int: return roundi(x * Balance.team(n)))])
 			for k in range(2, n + 1): w.players.erase(k)
-	for c: Array in [[1, 1, 90.0, 48], [5, 1, 90.0, 60], [10, 1, 90.0, 75], [1, 4, 90.0, 178], [10, 4, 90.0, 220]]:      # nobody removed: the limit holds
+	for c: Array in [[1, 1, 90.0, 37], [5, 1, 90.0, 54], [10, 1, 90.0, 75], [1, 4, 90.0, 138], [10, 4, 90.0, 220]]:      # nobody removed: the limit holds
 		for k in range(2, c[1] + 1): w.players[k] = p
 		w.level = c[0]; w.phase_t = Balance.starts_at(2)
 		w.horde.list.clear(); w._spawn = 400.0

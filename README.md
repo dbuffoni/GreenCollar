@@ -71,7 +71,7 @@ The numbers behind phases, horde, exit, points, career and benefits are all in *
 In the last 10 s of a shift and while the exit is open for 20 s nobody new comes in and doors take no damage. To leave, the whole team stands in the lit
 square for 3 s; anyone down must be revived first. On floors 5 and 10 the exit stays closed while the CEO is alive.
 
-**The horde.** Arrivals every 10 s = `(9 + floor + s / 15) * team`, where `s` counts the seconds of shift on this floor (exits excluded) and
+**The horde.** Arrivals every 10 s = `(5 + 1.4 * floor + s / 15) * team`, where `s` counts the seconds of shift on this floor (exits excluded) and
 `team = 1 + 0.9 * (players - 1)`. At most `3 * arrivals` alive together, never more than 220. Six zombies wait outside each door. Health grows by 12% per floor.
 Arrivals come in waves and small groups whose average is the formula.
 

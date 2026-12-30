@@ -54,6 +54,14 @@ const MATS := {      # splinter colours by material
 }
 
 static var calm := false            # "Reduce flashes" in the settings: weaker lights, nothing that flickers, a steadier view
+## "Non-violent mode" in the settings: no blood, nothing comes off, whoever falls goes home in a puff of paper. Only what this
+## computer shows and says changes: the rules are the same, so colleagues online can choose differently.
+static var gentle := false:
+	set(on):
+		gentle = on
+		RenderingServer.global_shader_parameter_set("gentle", on)
+const MILD := [["\\bkill streak\\b", "streak"], ["\\bA kill\\b", "A zombie stopped"], ["\\bEvery kill\\b", "Every zombie stopped"], ["\\bkills\\b", "zombies stopped"],
+	["\\b(Kill|Crush)\\b", "Stop"], ["\\bkill\\b", "stop"]]
 var shake := 0.0
 var kick := Vector2.ZERO         # camera push in the direction of the recoil
 var debris := Debris.new()
@@ -209,8 +217,27 @@ func _make(kind: String, copies: int, n: int, life: float, mat: Material, size: 
 	_at[kind] = 0
 
 
+## The words of the non-violent mode.
+static func mild(text: String) -> String:
+	if gentle and text.containsn("kill") or gentle and text.begins_with("Crush"):
+		for m: Array in MILD:
+			text = RegEx.create_from_string(m[0]).sub(text, m[1], true)
+	return text
+
+
+## Sheets of paper in the air: what comes out of colleagues in the non-violent mode.
+func sheets(p: Vector3, n: int, force := 1.0) -> void:
+	for i in n:
+		debris.add(p + _rnd() * 0.15, (_rnd() + Vector3(0, 1.1, 0)) * force * randf_range(0.6, 1.8), Vector3(0.13, 0.004, 0.18), Color(0.9, 0.9, 0.86), 4.0, 2.2)
+
+
 ## A puff of particles in the given direction.
 func puff(kind: String, p: Vector3, dir := Vector3.UP, size := 1.0) -> void:
+	if gentle and kind == "drops":
+		return
+	if gentle and kind == "mist":
+		kind = "dust"
+		size *= 0.5
 	var a: Array = _pool[kind]
 	var e: GPUParticles3D = a[_at[kind]]
 	_at[kind] = (_at[kind] + 1) % a.size()
@@ -452,6 +479,10 @@ func chips(p: Vector3, dir: Vector2, mat: String, n: int) -> void:
 func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 	var d := Vector3(dir.x, 0, dir.y)
 	puff("mist", p, d, 0.6 + 0.4 * size)
+	if gentle:
+		if randf() < 0.35:
+			sheets(p, 1)
+		return
 	puff("drops", p, d + Vector3(0, 0.25, 0), 0.6 + 0.4 * size)
 	if randf() < 0.5:
 		stain(Vector2(p.x, p.z) + dir * randf_range(0.4, 1.4), randf_range(0.15, 0.4) * size)
@@ -497,6 +528,8 @@ func mark(p: Vector3, normal: Vector3, kind: int, s: float) -> void:
 
 
 func stain(p: Vector2, s: float) -> void:
+	if gentle:
+		return
 	var mm := _stains.multimesh
 	var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3(s, 1, s * randf_range(0.55, 1.0)))
 	mm.set_instance_transform(_si, Transform3D(b, Vector3(p.x, 0.003 + _si * 0.00002, p.y)))

@@ -8,6 +8,7 @@ uniform vec2 texel = vec2(0.001, 0.012);
 uniform vec3 low[8];
 uniform vec3 high[8];
 uniform int finish[8];                                                    // 0 paint, 1 wood panels, 2 tiles, 3 metal sheets
+global uniform bool gentle;
 varying vec3 wp;
 varying vec3 wn;
 
@@ -108,6 +109,7 @@ void fragment() {
 			float hole = smoothstep(0.42, 0.55, d.a + (fine - 0.5) * 0.12);
 			c = mix(c, vec3(0.007, 0.0065, 0.006), clamp(d.g * (0.75 + 0.5 * big), 0.0, 0.94));
 			float wet = smoothstep(0.34, 0.42, d.b + (big - 0.5) * 0.5 * step(0.01, d.b) + (fine - 0.5) * 0.2 * step(0.01, d.b));
+			wet = gentle ? 0.0 : wet;
 			c = mix(c, vec3(0.13, 0.005, 0.003), wet * 0.9);
 			ROUGHNESS = mix(ROUGHNESS, 0.25, wet);
 			c = mix(c, vec3(0.006), hole);

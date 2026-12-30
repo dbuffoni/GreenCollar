@@ -37,6 +37,7 @@ func _ready() -> void:
 	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
 	_inputs()
 	Fx.calm = Save.option("calm", false)
+	Fx.gentle = Save.option("gentle", false)
 	if Save.option("fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
 	get_viewport().size_changed.connect(_scale3d)
@@ -400,6 +401,8 @@ func _review(code := "") -> void:
 
 ## Alone the game really stops; online only the panel opens.
 func _pause(on: bool) -> void:
+	if on and world:
+		get_node("Hud").show_help(false)
 	var alone := multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	pause.visible = on
 	get_tree().paused = on and alone
@@ -408,6 +411,12 @@ func _pause(on: bool) -> void:
 		get_node("Hud").hush(on)
 	if on:
 		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "")
+
+
+## The controls are open (H): the same pause, without its menu.
+func _reading(on: bool) -> void:
+	get_tree().paused = on and world.alone()
+	world.hands_off(on)
 
 
 func _solo() -> void:
@@ -480,6 +489,7 @@ func _start() -> void:
 	h.name = "Hud"
 	h.visible = not nohud
 	h.leave.connect(_back.bind(""))
+	h.reading.connect(_reading)
 	add_child(h)
 
 

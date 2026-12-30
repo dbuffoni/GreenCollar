@@ -105,7 +105,7 @@ static func _make() -> Theme:
 # ---------- pieces ----------
 static func label(to: Node, text: String, px := 21, col := PAPER, heavy := false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = Fx.mild(text)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", col)

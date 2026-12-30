@@ -11,6 +11,12 @@ func esc() -> void:
 		Input.parse_input_event(e)
 	await create_timer(0.15).timeout
 
+func press(k: Key) -> void:
+	for d in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = d
+		Input.parse_input_event(e)
+	await create_timer(0.15).timeout
+
 func shot(n: String) -> void:
 	if OS.get_cmdline_user_args().is_empty(): return
 	await create_timer(0.6).timeout
@@ -44,6 +50,8 @@ func _initialize() -> void:
 	ok(m.page == null and m.menu.visible, "and B goes back")
 	m._go("settings"); m.page.calm.pressed.emit()
 	ok(Fx.calm and m.page.calm.text == "On", "flashes can be reduced"); m.page.calm.pressed.emit(); ok(not Fx.calm, "and brought back"); m._shut()
+	m._go("settings"); m.page.gentle.pressed.emit()
+	ok(Fx.gentle and m.page.gentle.text == "On", "the non-violent mode can be chosen"); m.page.gentle.pressed.emit(); ok(not Fx.gentle, "and left"); m._shut()
 	m._go("team"); m._join("127.0.0.1")
 	ok(m.page.busy and m.page.alone.disabled, "while it connects there is only Cancel")
 	m.page.enter.pressed.emit(); ok(not m.page.busy and m.page != null and m.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "cancelled: ready to try again")
@@ -69,6 +77,31 @@ func _initialize() -> void:
 	await esc()
 	await create_timer(0.3).timeout
 	ok(not paused and m.world.phase_t > t, "Esc resumes")
+	var hd: Hud = m.get_node("Hud")
+	await press(KEY_H)
+	var th: float = m.world.phase_t
+	await create_timer(0.3).timeout
+	ok(hd.help.visible and paused and m.world.phase_t == th and not m.pause.visible and m.world.hushed(), "H opens the controls and stops the game")
+	await shot("help")
+	await press(KEY_H); await create_timer(0.3).timeout
+	ok(not hd.help.visible and not paused and m.world.phase_t > th and not m.world.hushed(), "H again resumes")
+	await press(KEY_H); await esc(); await create_timer(0.1).timeout
+	ok(not hd.help.visible and not paused and not m.pause.visible, "Esc too closes the controls, without opening the menu")
+	await joy(JOY_BUTTON_BACK); ok(hd.help.visible and paused, "Back on the gamepad opens them")
+	await joy(JOY_BUTTON_B); await create_timer(0.1).timeout
+	ok(not hd.help.visible and not paused, "and B closes them")
+	await esc(); await press(KEY_H)
+	ok(m.pause.visible and not hd.help.visible and paused, "with the menu open H does nothing"); await esc()
+	await press(KEY_H); m.world.cl_phase(World.P.CLEAR, 100.0, true); await create_timer(0.2).timeout
+	ok(not hd.help.visible and not paused, "when the floor ends the controls close and the game goes on")
+	m.world.new_room(1); await create_timer(0.3).timeout
+	await press(KEY_H); m._back("x")
+	ok(not paused, "leaving with the controls open does not leave the game stopped"); await create_timer(0.2).timeout
+	m.port = 28417; m._host(); await create_timer(0.4).timeout
+	await press(KEY_H); var on: float = m.world.phase_t; await create_timer(0.3).timeout
+	ok(m.get_node("Hud").help.visible and not paused and m.world.phase_t > on and m.world.hushed(), "online the controls open, and the game goes on")
+	m._back("x"); await create_timer(0.2).timeout
+	m._solo(); await create_timer(0.3).timeout
 	await esc()
 	m._back("x")
 	ok(not paused and m.menu.visible and m.world == null, "goes back to the menu")

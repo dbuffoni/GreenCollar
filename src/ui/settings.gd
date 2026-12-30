@@ -8,6 +8,7 @@ const DETAIL := [[800, "Low"], [1200, "Normal"], [2160, "High"]]
 var volume := HSlider.new()
 var full: Button
 var calm: Button
+var gentle: Button
 var _detail := {}
 
 
@@ -45,6 +46,12 @@ func _ready() -> void:
 	var why := Ui.words(c, "Weaker lights, no flickering, a steadier view", 18, Ui.MUTED)
 	why.custom_minimum_size.x = 290
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var g := _line(v, "Non-violent mode")
+	gentle = Ui.button(g, "", _gentle)
+	gentle.custom_minimum_size.x = 140
+	var how := Ui.words(g, "No blood, and nobody comes apart. It changes only your screen", 18, Ui.MUTED)
+	how.custom_minimum_size.x = 290
+	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.gap(body)
 	var back := Ui.button(body, "Back", closed.emit)
 	back.custom_minimum_size.x = 260
@@ -71,7 +78,15 @@ func _calm() -> void:
 	_show()
 
 
+func _gentle() -> void:
+	Fx.gentle = not Fx.gentle
+	Save.set_option("gentle", Fx.gentle)
+	_show()
+
+
 func _show() -> void:
+	gentle.text = "On" if Fx.gentle else "Off"
+	gentle.theme_type_variation = "Primary" if Fx.gentle else ""
 	calm.text = "On" if Fx.calm else "Off"
 	calm.theme_type_variation = "Primary" if Fx.calm else ""
 	full.text = "On" if Save.option("fullscreen", false) else "Off"

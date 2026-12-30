@@ -7,7 +7,10 @@ var world: World
 var results := Results.new()
 var verdict: Verdict
 var fps := Label.new()
+signal reading(on: bool)           # the controls open or close: alone the game stops with them
 var help := CenterContainer.new()
+var _halt: Label
+var _rim: Gradient
 var mates := {}                    # peer -> {"box", "name", "bar", "hp"}
 var hushed := false                # the pause is open: no big words behind it
 var run := {"floors": 0, "points": 0, "kills": 0}      # what this player brought home since they joined
@@ -101,7 +104,7 @@ static func _paint(b: ProgressBar, col: Color) -> void:
 
 func _ready() -> void:
 	var g := Gradient.new()                                # only the edges turn red: the middle is where one aims
-	g.colors = PackedColorArray([Color(0.75, 0.02, 0.02, 0.0), Color(0.75, 0.02, 0.02, 1.0)])
+	_rim = g
 	g.offsets = PackedFloat32Array([0.45, 1.0])
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
@@ -266,6 +269,8 @@ func _process(dt: float) -> void:
 			show_help(false)
 	_play.visible = world.phase <= World.P.SIEGE
 	if m.hp < _hp - 0.01:
+		var c := Color(0.55, 0.72, 0.85) if Fx.gentle else Color(0.75, 0.02, 0.02)
+		_rim.colors = PackedColorArray([Color(c, 0.0), c])
 		_hurt.modulate.a = 0.3 if Fx.calm else 0.75
 	_hp = m.hp
 	_hurt.modulate.a = move_toward(_hurt.modulate.a, 0.45 if m.down else 0.0, dt * 1.4)
@@ -642,6 +647,7 @@ func _build_help() -> void:
 	add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v := Ui.panel(help, "Controls", true)
+	_halt = Ui.label(v, "", 19, Color("4b6472"), true)
 	Handbook.keys(v)
 	v.add_child(HSeparator.new())
 	for r: String in Handbook.RULES:
@@ -652,14 +658,19 @@ func _build_help() -> void:
 
 ## Only one's own health stays on screen next to it.
 func show_help(on: bool) -> void:
+	if help.visible == on:
+		return
 	help.visible = on
+	_halt.text = "The game is paused." if world.alone() else "Online, the game goes on: find somewhere safe."
+	reading.emit(on)
 	for c: Control in _play.get_children():
 		if c != _team.get_parent():
 			c.modulate.a = 0.0 if on else 1.0
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("help") and _play.visible:
+	if e.is_action_pressed("help") and _play.visible and not hushed or help.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		show_help(not help.visible)
+		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
 		fps.visible = not fps.visible

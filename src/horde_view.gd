@@ -104,6 +104,7 @@ class Bit:
 	var gun := false         # the hand still clutches the pistol
 
 const BITS := 40
+const GONE := 1.5                # non-violent mode: seconds on the ground before going home
 var bits: Array[Bit] = []
 var fx: Fx                       # blood and splinters; without, no splashes
 var scars := {}                  # id -> lost parts, even if the zombie has not been seen yet
@@ -411,7 +412,7 @@ func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vecto
 	var v: V = items.get(id)
 	if v == null or v.body.rest.is_empty():
 		return Vector2.INF
-	if how != "":
+	if how != "" and not Fx.gentle:
 		for p: int in Gore.list(part):
 			_sever(v, p, how, dir)
 	v.cut |= part
@@ -421,8 +422,10 @@ func hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vecto
 	v.turn = -1
 	_gait(id, v)
 	if clip.begins_with("death"):
-		v.fate = clip
+		v.fate = clip if not Fx.gentle else ""
 		v.push = {"pellet": 1.8, "blast": 2.4, "homer": 3.4, "bat": 1.7, "heavy": 2.0}.get(how, 1.0)
+		if Fx.gentle:
+			v.push = 1.0
 		v.push = 1.0 + (v.push - 1.0) * DB.ZOMBIES[v.type].get("kb", 1.0)      # colossi do not fly
 	elif clip != "":
 		v.prev = _frame(v)
@@ -452,8 +455,9 @@ func _sever(v: V, part: int, how: String, dir: Vector2) -> void:
 		fx.stain(Vector2(at.x, at.z) + dir * randf_range(0.5, 1.6), randf_range(0.8, 1.4))
 		for i in (22 if smash else 7):
 			var bone := i % 4 == 0
-			fx.debris.add(at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.05, 0.15), randf_range(-0.08, 0.08)), to * randf_range(0.5, 4.5) + Vector3(randf_range(-1.6, 1.6), randf_range(0.8, 3.6), randf_range(-1.6, 1.6)),
+			var piece := fx.debris.add(at + Vector3(randf_range(-0.08, 0.08), randf_range(-0.05, 0.15), randf_range(-0.08, 0.08)), to * randf_range(0.5, 4.5) + Vector3(randf_range(-1.6, 1.6), randf_range(0.8, 3.6), randf_range(-1.6, 1.6)),
 				Vector3(randf_range(0.012, 0.035), randf_range(0.012, 0.03), randf_range(0.02, 0.05)), Color(0.82, 0.74, 0.60) if bone else Color(0.36, 0.015, 0.015).lerp(Color(0.20, 0.0, 0.01), randf()), 9.0)
+			piece.flesh = true
 	Sfx.at("melee_hit" if how in ["bat", "homer", "axe"] else "hit_flesh", at, 2.0, 0.8)
 	Sfx.at("burst" if smash else "body_fall", at, -5.0 if smash else -8.0, 1.5)
 	if smash:
@@ -682,10 +686,18 @@ func _process(dt: float) -> void:
 		v.vel = v.vel.move_toward(Vector2.ZERO, dt * 5.0)
 		v.y = move_toward(v.y, -0.5 if v.dead > 9.0 else 0.0, dt * (0.25 if v.dead > 9.0 else 2.5))
 		v.blend = maxf(0.0, v.blend - dt * 6.0)
-		if v.dead > 11.0:
+		if Fx.gentle and v.dead > GONE:                      # they get up from the floor somewhere else
+			if fx and v.dead < GONE + 0.5:
+				var at := Vector3(v.pos.x, 0.35, v.pos.y)
+				fx.puff("dust", at, Vector3.UP, 1.1)
+				fx.sheets(at, 5, 1.6)
+			corpses.remove_at(i)
+		elif v.dead > 11.0:
 			corpses.remove_at(i)
 		else:
 			_write(v, DB.ZOMBIES[v.type].scale * v.size)
+	if Fx.gentle:
+		bits.clear()
 	for i in range(bits.size() - 1, -1, -1):
 		_fly(bits[i], dt)
 		if bits[i].t > 12.0:

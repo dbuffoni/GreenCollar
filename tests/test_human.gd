@@ -88,8 +88,10 @@ func _initialize() -> void:
 	ok(hud.help.visible, "H opens the help")
 	await hold(KEY_H, 0.05)
 	ok(not hud.help.visible, "H closes it again")
+	var fired: int = p.stats.shots
+	await create_timer(0.25).timeout                          # for a moment after a menu closes the game listens to nothing
 	click(MOUSE_BUTTON_LEFT, true); await create_timer(0.4).timeout; click(MOUSE_BUTTON_LEFT, false)
-	ok(p.stats.shots >= 2, "the mouse shoots")
+	ok(p.stats.shots > fired, "the mouse shoots")
 	await hold(KEY_R, 0.05)
 	ok(p.reloading > 0.0, "R reloads")
 	var y := w.cam_target

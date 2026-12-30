@@ -13,6 +13,7 @@ class Bit:
 	var t := 10.0
 	var air := 0.0            # air resistance: paper flutters
 	var rest := false
+	var flesh := false        # not in the non-violent mode
 
 var room: Room
 var bits: Array[Bit] = []
@@ -66,7 +67,7 @@ func _process(dt: float) -> void:
 	for i in range(bits.size() - 1, -1, -1):
 		var b := bits[i]
 		b.t -= dt
-		if b.t <= 0.0:
+		if b.t <= 0.0 or b.flesh and Fx.gentle:
 			bits.remove_at(i)
 			continue
 		if not b.rest:

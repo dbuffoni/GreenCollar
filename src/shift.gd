@@ -60,7 +60,7 @@ static func goal(s: int, lvl: int) -> Dictionary:
 
 
 static func goal_text(g: Dictionary) -> String:
-	return g.desc % g.n if "%d" in g.desc else g.desc
+	return Fx.mild(g.desc % g.n if "%d" in g.desc else g.desc)
 
 
 ## Seconds allowed until the next kill: the longer the streak, the faster you have to be.

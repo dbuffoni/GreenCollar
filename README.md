@@ -49,12 +49,12 @@ Check sheets, saved as pictures:
 | move / run / aim and shoot | WASD / Shift / mouse | sticks and right trigger |
 | grab furniture, revive, swap weapon | E | see H in the game |
 | rotate furniture held, or reload | R | |
-| topple a cabinet or a bookshelf | F | |
+| topple a cabinet, bookshelf, fridge or server | F | |
 | bomb, trap or melee weapon of the backpack: hold to aim, release to use it / change item | G or right button / T | left trigger / D-pad down |
 | main weapon / revolver, view, zoom | 1 / 2 (Tab toggles), Q and C, wheel | B |
 | active ability / choose a card | Space / 1-3 | |
 | done barricading | Enter | D-pad left |
-| help, pause | H, Esc | Back, Start |
+| help, pause: alone, both stop the game | H, Esc | Back, Start |
 
 ## Rules
 The numbers behind phases, horde, exit, points, career and benefits are all in **`src/balance.gd`**.
@@ -161,6 +161,10 @@ carries the arms in its own way (`RUN`). After a change: raise `VERSION`, run `t
 seed, its number and its mood turn: every 5-14 seconds it may slow down, change gait, sprint or tire. Server and clients work it out separately and get the
 same result. Clips are chosen by speed, so feet do not slide. To add one: `selection.json` in `AssetPipeline/work/gc_gaits`, `HordeBaker.CLIPS`, `Gait.SPEED`,
 `Catalog.COMMON`, then `bake_staff.sh`. Test: `tests/test_gait.gd`.
+
+**Non-violent mode** (Settings, `Fx.gentle`): no blood, wounds or lost parts, milder sounds and words, and whoever falls disappears in a puff of paper. It only changes
+what this computer shows: rules and network stay the same, so players in one game can choose differently. New blood or gore must respect it: shaders read the global
+`gentle`, texts pass through `Fx.mild`, sounds through `Sfx.MILD`. Test: `tests/test_gentle.gd`.
 
 **Impacts and dismemberment** (`gore.gd`): the server decides in `Gore.strike` what comes off and which reaction plays, by weapon, distance, side and some
 chance (`Gore.CUT`); `cl_hurt` tells everyone. The shader squashes the lost part onto the joint; the flying piece is the same mesh with only that part visible.

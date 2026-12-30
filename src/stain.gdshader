@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_never, shadows_disabled;
+global uniform bool gentle;
 varying flat float seed;
 void vertex() { seed = float(INSTANCE_ID) * 7.31; }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -10,5 +11,5 @@ void fragment() {
 	float d = length(p) + (n(p * 3.0 + seed) - 0.5) * 0.9 + (n(p * 9.0 + seed) - 0.5) * 0.35;
 	ALBEDO = vec3(0.055, 0.003, 0.002);
 	ROUGHNESS = 0.3;
-	ALPHA = (1.0 - smoothstep(0.5, 0.62, d)) * 0.88;
+	ALPHA = (1.0 - smoothstep(0.5, 0.62, d)) * (gentle ? 0.0 : 0.88);
 }

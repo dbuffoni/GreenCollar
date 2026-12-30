@@ -3,6 +3,7 @@ shader_type spatial;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+global uniform bool gentle;      // non-violent mode (Fx.gentle): nobody loses anything, no wounds
 varying flat vec3 tint;
 varying flat float flash;
 // Cuts (Gore): COLOR.a holds the mask of lost parts; negative = only that part is visible (the flying piece).
@@ -48,7 +49,7 @@ void vertex() {
 	gore = 0.0;
 	blood = 0.0;
 	int mask = int(round(abs(COLOR.a)));
-	if (mask > 0) {
+	if (mask > 0 && !(gentle && COLOR.a > 0.0)) {
 		bool only = COLOR.a < 0.0;
 		for (int p = 0; p < 9; p++) {
 			if ((mask & (1 << p)) == 0) { continue; }
@@ -73,13 +74,18 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = texture(albedo_tex, UV).rgb * tint;
+	if (gentle) {      // the painted wounds: only what is far redder than skin
+		vec3 raw = texture(albedo_tex, UV).rgb;
+		float other = max(raw.g, raw.b);
+		ALBEDO = mix(ALBEDO, vec3(1.35, 1.15, 1.0) * other * tint, smoothstep(2.1, 2.9, raw.r / max(other, 0.002)));
+	}
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	ROUGHNESS = 0.85;
 	if (open > 0.02 && skin_at.z > 0.0) {      // inside the mouth: darkness, gums, two rows of broken teeth
 		vec2 q = vec2((skin_at.x - mouth.x) / mouth.z, (mouth.y - skin_at.y) / mouth.w);
 		if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {
 			float d = q.y * 0.5 + 0.5;
-			vec3 c = mix(vec3(0.05, 0.002, 0.003), vec3(0.16, 0.012, 0.014), smoothstep(0.55, 0.9, d));
+			vec3 c = gentle ? vec3(0.03, 0.022, 0.022) : mix(vec3(0.05, 0.002, 0.003), vec3(0.16, 0.012, 0.014), smoothstep(0.55, 0.9, d));
 			float cell = floor(skin_at.x * 170.0);
 			float gap = smoothstep(0.03, 0.14, abs(fract(skin_at.x * 170.0) - 0.0)) * smoothstep(0.03, 0.14, 1.0 - fract(skin_at.x * 170.0));
 			float len = 0.20 + 0.09 * fract(sin(cell * 12.9) * 437.5);
@@ -102,5 +108,5 @@ void fragment() {
 			ROUGHNESS = 0.22;
 		}
 	}
-	EMISSION = vec3(1.0, 0.25, 0.15) * flash;
+	EMISSION = (gentle ? vec3(0.45, 0.5, 0.55) : vec3(1.0, 0.25, 0.15)) * flash;
 }

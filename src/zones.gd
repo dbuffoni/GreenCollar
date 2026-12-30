@@ -11,10 +11,10 @@ const KIND := {
 	"blaze": {"r": 2.0, "t": 2.0, "burn": 2.0, "hurts": true, "hot": true, "tint": Color(0.05, 0.03, 0.02, 0.8), "flame": true},
 	"embers": {"r": 0.8, "t": 2.0, "burn": 0.6, "hurts": true, "hot": true, "tint": Color(0.05, 0.03, 0.02, 0.8), "flame": true},
 	"puddle": {"r": 0.7, "t": 3.0, "dps": 10.0, "every": 0.5, "hurts": true, "hot": true, "tint": Color(0.14, 0.06, 0.02, 0.9), "flame": true},
-	"mine": {"r": 0.35, "t": 15.0, "tint": Color(0.75, 0.05, 0.04, 0.9)},
+	"mine": {"r": 0.35, "bell": true, "t": 15.0, "tint": Color(0.75, 0.05, 0.04, 0.9)},
 	"skewer": {"r": 0.9, "t": 3.0, "slow": 0.6, "tint": Color(0.30, 0.02, 0.015, 0.7)},
 	"tape": {"r": 0.3, "t": 8.0, "once": 60.0, "how": "tape", "hurts": true, "strip": Color(0.95, 0.06, 0.08), "tint": Color(0.5, 0.02, 0.03, 0.35)},
-	"pins": {"r": 0.6, "t": 9999.0, "dps": 20.0, "every": 0.45, "slow": 0.9, "charges": 10, "hurts": true, "tint": Color(0.55, 0.57, 0.62, 0.55)},
+	"pins": {"r": 0.6, "t": 9999.0, "dps": 20.0, "every": 0.45, "slow": 0.9, "charges": 10, "hurts": true, "pins": true, "tint": Color(0.55, 0.57, 0.62, 0.55)},
 	"beam": {"r": 0.35, "t": 3.0, "dps": 80.0, "every": 0.2, "hurts": true, "hot": true, "strip": Color(1.0, 0.1, 0.12), "glow": 5.0, "tint": Color(0.3, 0.02, 0.02, 0.3)},
 	"orb": {"r": 1.2, "t": 3.0, "dps": 30.0, "every": 0.5, "hurts": true, "own": true, "ball": true, "tint": Color(0.10, 0.25, 0.5, 0.35)},
 }
@@ -149,10 +149,16 @@ func cl_zone(id: int, kind: String, p: Vector2, b: Vector2, r: float, t: float) 
 		n.scale = Vector3(0.7, 1, (p.distance_to(b) + 0.4) / (r * 2.3))
 		n.rotation.y = atan2(b.x - p.x, b.y - p.y)
 	add_child(n)
+	if kind == "beam":
+		Sfx.at2("beam", (p + b) * 0.5)
 	if KIND[kind].has("strip"):
 		_strip(n, p, b, KIND[kind])
 	elif KIND[kind].has("ball"):
 		_ball(n)
+	elif KIND[kind].has("bell"):
+		_bell(n)
+	elif KIND[kind].has("pins"):
+		_pins(n, r, id)
 	live[id] = {"kind": kind, "pos": p, "b": b, "r": r, "t": t, "long": t, "node": n, "puff": 0.0, "cd": 0.0, "done": []}
 
 
@@ -172,6 +178,57 @@ func _strip(n: Node3D, p: Vector2, b: Vector2, k: Dictionary) -> void:
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(s)
 	s.global_transform = Transform3D(Basis(Vector3.UP, atan2(b.x - p.x, b.y - p.y)).scaled_local(Vector3(1, 1, p.distance_to(b))), Vector3((p.x + b.x) * 0.5, 0.75 if not k.has("glow") else 1.1, (p.y + b.y) * 0.5))
+
+
+## Nails standing on their heads.
+func _pins(n: Node3D, r: float, id: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id
+	var m := CylinderMesh.new()
+	m.top_radius = 0.0
+	m.bottom_radius = 0.014
+	m.height = 0.09
+	m.radial_segments = 5
+	m.rings = 0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.88, 0.95)
+	mat.metallic = 0.6
+	mat.roughness = 0.3
+	mat.emission_enabled = true
+	mat.emission = Color(0.25, 0.27, 0.32)
+	m.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	mm.instance_count = 34
+	for i in mm.instance_count:
+		var at := Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf())
+		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))), Vector3(at.x, 0.04, at.y)))
+	var i := MultiMeshInstance3D.new()
+	i.multimesh = mm
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(i)
+
+
+## Out of Office: a reception bell with a red light.
+func _bell(n: Node3D) -> void:
+	for d: Array in [[0.15, 0.17, 0.04, 0.02, Color(0.1, 0.1, 0.12), 0.0], [0.05, 0.13, 0.09, 0.085, Color(0.85, 0.7, 0.3), 0.15], [0.025, 0.025, 0.05, 0.15, Color(1.0, 0.1, 0.08), 5.0]]:
+		var m := CylinderMesh.new()
+		m.top_radius = d[0]
+		m.bottom_radius = d[1]
+		m.height = d[2]
+		m.radial_segments = 14
+		m.rings = 0
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = d[4]
+		mat.emission_enabled = d[5] > 0.0
+		mat.emission = d[4]
+		mat.emission_energy_multiplier = d[5]
+		m.material = mat
+		var i := MeshInstance3D.new()
+		i.mesh = m
+		i.position.y = d[3]
+		n.add_child(i)
 
 
 func _ball(n: Node3D) -> void:

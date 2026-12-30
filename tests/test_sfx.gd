@@ -16,7 +16,7 @@ func _initialize() -> void:
 		if w.get("mode", "") != "melee": names[w.id] = true
 	for s: String in World.TRAP_SOUND.values(): names[s] = true
 	var re := RegEx.create_from_string('Sfx\\.(?:at|at2|ui)\\("(\\w+)"|Sfx\\.(?:later|hold)\\([^,]+, "(\\w+)"|"(reload_\\w+|beat_\\w+|break_\\w+|drag_\\w+|hit_\\w+)"')
-	for f in ["world", "player", "hud", "main", "horde_view", "room_view"]:
+	for f in ["world", "player", "hud", "main", "horde_view", "room_view", "bombs", "zones", "gadgets", "gadget_fx", "shop", "locker"]:
 		for r in re.search_all(FileAccess.get_file_as_string("res://src/%s.gd" % f)):
 			for i in [1, 2, 3]:
 				if r.get_string(i) != "": names[r.get_string(i)] = true

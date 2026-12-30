@@ -103,7 +103,8 @@ func cl_burst(what: String, p: Vector2) -> void:
 		"soda":
 			for i in 8:
 				w.fx.puff("fizz", at, Vector3.UP + Vector3(cos(i * 0.785), 0, sin(i * 0.785)), 1.6)
-			Sfx.at2("splash", p, 8.0, 1.3)
+			Sfx.at2("soda", p, 4.0)
+			Sfx.at2("splash", p, 6.0, 1.3)
 		"coffee":
 			for i in 5:
 				w.fx.puff("fizz", at, Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)), 1.2)

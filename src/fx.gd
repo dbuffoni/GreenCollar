@@ -626,17 +626,20 @@ func _rnd() -> Vector3:
 
 # ---------- continuous jets ----------
 ## Flamethrower (hot) or extinguisher: one jet per player, alive while shots keep coming. reach: free space ahead.
-func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float) -> void:
-	var k := key * 2 + int(hot)
+func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float, green := false) -> void:
+	var k := key * 3 + int(hot) + int(green)
 	if not _streams.has(k):
 		var p: GPUParticles3D
 		if hot:
-			p = _emitter(240, 0.55, _fire_mat, 0.75, [0.16, 1.8], 6.0, [7.5, 9.5], Vector3(0, 2.2, 0), 1.5, [Color(0.55, 0.6, 1.0, 0.8), Color(1.0, 0.42, 0.09, 1.0), Color(0.8, 0.17, 0.02, 0.9), Color(0.09, 0.07, 0.07, 0.0)])
+			var tones := [Color(0.55, 0.6, 1.0, 0.8), Color(1.0, 0.42, 0.09, 1.0), Color(0.8, 0.17, 0.02, 0.9), Color(0.09, 0.07, 0.07, 0.0)]
+			if green:                                  # modified coffee
+				tones = [Color(0.7, 1.0, 0.8, 0.8), Color(0.12, 1.0, 0.22, 1.0), Color(0.03, 0.6, 0.12, 0.9), Color(0.05, 0.08, 0.05, 0.0)]
+			p = _emitter(240, 0.55, _fire_mat, 0.75, [0.16, 1.8], 6.0, [7.5, 9.5], Vector3(0, 2.2, 0), 1.5, tones)
 		else:
 			p = _emitter(260, 0.95, _pool.smoke[0].draw_pass_1.material, 0.8, [0.2, 2.0], 9.0, [6.0, 8.0], Vector3(0, -0.4, 0), 6.0, [Color(0.72, 0.75, 0.78, 0.9), Color(0.62, 0.65, 0.68, 0.6), Color(0.85, 0.88, 0.92, 0.0)])
 		add_child(p)
 		var l := OmniLight3D.new()
-		l.light_color = Color(1, 0.5, 0.15)
+		l.light_color = Color(0.2, 1.0, 0.3) if green else Color(1, 0.5, 0.15)
 		l.omni_range = 7.0
 		l.visible = false
 		add_child(l)

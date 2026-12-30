@@ -180,6 +180,11 @@ static func of(weapon: int) -> Array:
 	return LIST.get(DB.WEAPONS[weapon].id, [])
 
 
+## Where the icon of a gadget is in assets/gadgets.png (tools/make_icons.py): one row per weapon, in the order of LIST.
+static func icon(weapon: int, i: int) -> Rect2:
+	return Rect2(i * 96, LIST.keys().find(DB.WEAPONS[weapon].id) * 96, 96, 96)
+
+
 static func final(weapon: int) -> Dictionary:
 	return of(weapon)[3]
 
@@ -228,6 +233,15 @@ func begin(q: int, cleared := 0) -> void:
 	owned[q] = {}
 	vouchers[q] = cleared
 	kits.erase(q)
+	if w.bot_mode:                                 # a bot that starts higher up has already been shopping
+		var what := for_bot(q)
+		while what != "" and what != "refill":
+			vouchers[q] -= price(q, what)
+			owned[q][what] = level(q, what) + 1
+			what = for_bot(q)
+		if not owned[q].is_empty():
+			_mount(q)
+			w.arsenal.mounted(q)
 	tell(q)
 
 

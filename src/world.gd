@@ -270,7 +270,7 @@ func new_room(lvl: int) -> void:
 		if lvl == 1 or not arsenal.kit.has(q):
 			arsenal.begin(q)
 			backpack.begin(q)
-			gadgets.begin(q)
+			gadgets.begin(q, lvl - 1)                  # more than none only when a test starts higher up (floor=)
 		v.hp = _max_hp(q) if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
@@ -1622,7 +1622,7 @@ func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: Packe
 			"cone":
 				var hot: bool = w.has("burn")
 				var clear := room.ray(o, dirs[i], w.range)
-				fx.stream(q, from, dirs[i], hot, clear)
+				fx.stream(q, from, dirs[i], hot, clear, hot and gadgets.level(q, "evergreen") > 0)
 				Sfx.hold("jet%d" % q, w.id, from, 0.0, w.rate + 0.12)
 				if hot:
 					for v: HordeView.V in hview.items.values():

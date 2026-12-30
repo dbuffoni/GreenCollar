@@ -102,6 +102,18 @@ func _fill(i: int, m: Player) -> void:
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 	var cost := w.gadgets.price(m.peer, _what[i])
 	_line(v, "%d   %s" % [i + 1, "1 voucher" if cost == 1 else "%d vouchers" % cost], 15, Color(1, 0.85, 0.4))
+	if i < 4:
+		var a := AtlasTexture.new()
+		a.atlas = preload("res://assets/gadgets.png")
+		a.region = Gadgets.icon(m.main, i)
+		var t := TextureRect.new()
+		t.texture = a
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(0, 64)
+		t.modulate = Color(col, 0.45 if why != "" and w.gadgets.level(m.peer, _what[i]) == 0 else 1.0)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(t)
 	if i == 4:
 		_line(v, "REFILL", 20, col)
 		_line(v, "Ammo to the maximum and a random item for the backpack", 16, Color.WHITE, true)

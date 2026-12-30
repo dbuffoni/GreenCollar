@@ -67,6 +67,7 @@ var _tree: AnimationTree
 var _aim: AimModifier
 var _model: Node3D
 var _gun: Node3D
+var _form := false        # the weapon in hand shows its final form
 var _gun_id := -1
 var _fingers: Node                  # fingers closed on the weapon
 var _hands: GripModifier
@@ -910,7 +911,9 @@ func in_the_way() -> Array[int]:
 	var w: Dictionary = DB.WEAPONS[weapon]
 	var d := Vector2(sin(aim_yaw), cos(aim_yaw))
 	if w.has("arc"):
-		return [] if w.get("mode", "") == "cone" and not w.has("burn") else Friendly.ahead(world, peer, pos, d, w.range, w.arc)
+		if w.get("mode", "") == "cone" and not w.has("burn"):      # foam hurts nobody. Not a one-line "[] if": that loses the type
+			return []
+		return Friendly.ahead(world, peer, pos, d, w.range, w.arc)
 	var wide := Friendly.HALF + tan(deg_to_rad(float(w.spread))) * 2.0
 	var out: Array[int] = []
 	for q in Friendly.between(world, peer, pos, pos + d * world.room.ray(pos, d, w.range), wide):
@@ -1100,8 +1103,10 @@ func _animate(dt: float) -> void:
 		_stance.pitch = _raise + recoil * 0.22 + _tilt()
 		_gun.position = hand.inverse() * (level.z * recoil * 0.07)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
-	if _gun_id != weapon:
+	var form := weapon == main and Gadgets.final(main).size() > 0 and world.gadgets.level(peer, Gadgets.final(main).id) > 0
+	if _gun_id != weapon or form != _form:
 		_gun_id = weapon
+		_form = form
 		for n: String in ["aim", "reload"]:
 			_tree.set("parameters/%s/transition_request" % n, "two" if _two_handed() else "one")
 		if _gun:
@@ -1109,4 +1114,6 @@ func _animate(dt: float) -> void:
 		_gun = RoomView.prop(DB.WEAPONS[weapon].id)
 		_slung = false
 		_fingers = Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})
+		if form:
+			_gun.add_child(FinalForm.build(DB.WEAPONS[weapon].id))
 		_stance.gun = _gun

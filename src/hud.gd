@@ -139,7 +139,7 @@ func _process(dt: float) -> void:
 		count = "%d[/b]" % a[0]
 	if m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)):
 		count = "[color=#ff5544]%s[/color]" % count.replace("[/b]", "[/color][/b][color=#ff5544]")
-	right.text = _active(m) + "[right][b]%s  %s\n1 %s   2 Revolver\n%s[/right]" % [w.name, count,
+	right.text = _active(m) + _gadgets(m) + "[right][b]%s  %s\n1 %s   2 Revolver\n%s[/right]" % [w.name, count,
 		DB.WEAPONS[m.main].name if m.left_in(m.main) > 0 else "[color=#ff5544]%s: no ammo[/color]" % DB.WEAPONS[m.main].name, _bag(m)]
 	toast.text = m.msg if m.msg_t > 0.0 else ""
 	toast.modulate.a = clampf(m.msg_t, 0.0, 1.0)
@@ -412,6 +412,22 @@ func _bag(m: Player) -> String:
 		var t: String = Backpack.data(e).name + (" (%d)" % e[2] if e[0] == "weapon" else "")
 		s.append("[color=#66ddff]> G  %s[/color]" % t if i == m.sel else t)
 	return "\n".join(s)
+
+
+## Gadgets mounted, with their level, and vouchers put aside.
+func _gadgets(m: Player) -> String:
+	var g := world.gadgets
+	var s := ""
+	for i in Gadgets.of(m.main).size():
+		var l := g.level(m.peer, Gadgets.of(m.main)[i].id)
+		if l == 0:
+			continue
+		var r := Gadgets.icon(m.main, i)
+		s += "[img width=34 height=34 region=%d,%d,96,96 color=%s]res://assets/gadgets.png[/img][color=#aabbcc]%s[/color]  " % [r.position.x, r.position.y, "#ffcc4c" if i == 3 else "#66ccff", "" if i == 3 else "I".repeat(l)]
+	var n: int = g.vouchers.get(m.peer, 0)
+	if n > 0:
+		s += "[color=#ffdd77]%d %s[/color]" % [n, "voucher" if n == 1 else "vouchers"]
+	return "" if s == "" else "[right]%s[/right]\n" % s
 
 
 func _hint(m: Player) -> String:

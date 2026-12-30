@@ -32,6 +32,7 @@ func show_it(kind: String, q: int, pts: PackedVector2Array, v: float) -> void:
 			w.fx.flash(up(p), Color(0.5, 1.0, 0.7), 2.5, 0.15)
 		"note":
 			_bits(up(p, 1.2), 1, PAPER, 0.8)
+			Sfx.at2("sticky", p)
 		"paper":
 			_bits(up(p, 1.0), 6 + int(v) * 2, PAPER, 3.5)
 		"confetti":
@@ -62,7 +63,7 @@ func show_it(kind: String, q: int, pts: PackedVector2Array, v: float) -> void:
 		"stamp":
 			w.fx.flash(up(p, 1.6), Color(1.0, 0.2, 0.2), 6.0, 0.35)
 			_bits(up(p, 1.4), 12, [PAPER[0]], 3.0)
-			Sfx.at2("place", p, 6.0, 0.7)
+			Sfx.at2("stamp", p)
 		"wired":
 			for i in 4:
 				var a := Vector2(randf_range(p.x, pts[1].x), randf_range(p.y, pts[1].y))
@@ -87,10 +88,10 @@ func show_it(kind: String, q: int, pts: PackedVector2Array, v: float) -> void:
 				var out := Vector2.from_angle(TAU * i / 10.0)
 				w.fx.puff("smoke", up(p + out * v * 0.8, 0.5), Vector3(-out.x, 0.0, -out.y), 1.6)
 			w.fx.flash(up(p, 0.8), Color(0.6, 0.5, 1.0), 6.0, 0.5)
-			Sfx.at2("powerdown", p, 4.0, 1.6)
+			Sfx.at2("suck", p)
 		"rise":
 			w.fx.flash(up(p, 0.8), Color(0.3, 1.0, 0.35), 6.0, 0.6)
-			Sfx.at2("scream", p, -6.0, 1.3)
+			Sfx.at2("rise", p)
 		"wilt":
 			w.hview.kill(int(v), Vector2.ZERO)
 			w.fx.flash(up(p, 0.6), Color(0.3, 1.0, 0.35), 2.0, 0.4)

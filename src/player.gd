@@ -28,7 +28,8 @@ var down := false
 var revive := 0.0
 var weapon := 0
 var ammo := {}            # weapon index -> [magazine, reserve]
-var special := -1         # picked up weapon (one only); -1 = just the revolver
+var main := 1             # weapon chosen for the whole run (Arsenal)
+var special := -1         # temporary weapon found in the rooms, -1 = none
 var benefits: Array = []  # levels taken in each branch (Balance.BENEFITS)
 var perks := {}           # card index -> copies
 var active := -1          # active ability (card index)
@@ -168,9 +169,9 @@ func _ready() -> void:
 
 
 func refill() -> void:
-	ammo = {0: [DB.WEAPONS[0].mag, -1]}
+	ammo = {0: [mag_of(0), -1], main: Arsenal.full(main, mag_of(main))}
 	special = -1
-	weapon = 0
+	weapon = main
 	reloading = 0.0
 	stock.clear()
 	for t in DB.TRAPS:
@@ -183,6 +184,10 @@ func stat(k: String) -> float:
 	for i in perks:
 		s += Perks.LIST[i].get("mod", {}).get(k, 0.0) * perks[i]
 	return s
+
+
+func left_in(w: int) -> int:
+	return ammo[w][0] + ammo[w][1] if ammo.has(w) else 0
 
 
 func mag_of(w: int) -> int:
@@ -219,6 +224,24 @@ func got(k: String, type: int, am: Array) -> void:
 		trap_sel = type
 		say("+1 " + DB.TRAPS[type].name)
 		return
+	if k == "ammo":
+		var dry := left_in(main) <= 0
+		ammo[main][1] += type
+		say("%s: ammo +%d" % [DB.WEAPONS[main].name, type])
+		if dry and weapon == 0:
+			weapon = main
+			reloading = 0.0
+		return
+	if Arsenal.is_main(type):                              # only in the hit test
+		ammo.erase(main)
+		main = type
+		ammo[type] = Arsenal.full(type, mag_of(type))
+		weapon = type
+		reloading = 0.0
+		if world.server:
+			world.arsenal.begin(peer)
+		say(DB.WEAPONS[type].name)
+		return
 	if type == special:
 		ammo[type][1] += am[0] + am[1]
 		say("Ammo +%d" % (am[0] + am[1]))
@@ -232,7 +255,7 @@ func got(k: String, type: int, am: Array) -> void:
 	say(DB.WEAPONS[type].name)
 
 
-## Traps, ammo and the first weapon are picked up by walking over them; swapping weapons needs E. True if E was used for this.
+## Everything is picked up by walking over it if there is room; swapping temporary weapons needs E. True if E was used for this.
 func _pickup(use: bool) -> bool:
 	var i := world.item_near(pos)
 	if i < 0 or _ask_t > 0.0:
@@ -241,10 +264,16 @@ func _pickup(use: bool) -> bool:
 	if it.kind == "trap":
 		if trap_count() >= DB.MAX_TRAPS:
 			return false
+	elif it.kind == "ammo":
+		if left_in(main) >= Arsenal.most(main):
+			return false
+	elif Arsenal.is_main(it.type):
+		if it.type == main or not use:
+			return false
 	elif special > 0 and it.type != special and not use:
 		return false
 	_ask_t = 0.4
-	var swap: bool = it.kind == "weapon" and special > 0 and it.type != special
+	var swap: bool = it.kind == "weapon" and special > 0 and it.type != special and not Arsenal.is_main(it.type)
 	world.rpc_id(1, "sv_take", i, special if swap else -1, ammo[special] if swap else [])
 	return swap
 
@@ -417,11 +446,13 @@ func _human() -> Dictionary:
 		if d.length() > 0.2:
 			c.aim = atan2(d.x, d.y)
 	if Input.is_action_just_pressed("weapon1"):
-		c["weapon"] = 0
+		c["weapon"] = main
 	if Input.is_action_just_pressed("weapon2"):
+		c["weapon"] = 0
+	if Input.is_action_just_pressed("weapon3"):
 		c["weapon"] = special
 	if Input.is_action_just_pressed("next_weapon"):
-		c["weapon"] = special if weapon == 0 else 0
+		c["weapon"] = 0 if weapon != 0 else (main if left_in(main) > 0 else special)
 	if Input.is_action_just_pressed("ready") and world.phase == World.P.PREP:
 		world.rpc_id(1, "sv_barricaded", not world.ready_set.has(peer))
 	if Input.is_action_just_pressed("next_trap"):
@@ -451,7 +482,10 @@ func _local(dt: float) -> void:
 		return
 	aim_yaw = c.aim
 	using = c.use
-	if c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
+	if c.has("weapon") and c.weapon == main and left_in(main) <= 0:
+		if weapon != main:
+			say("%s: out of ammo, find a box" % DB.WEAPONS[main].name)
+	elif c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
 		weapon = c.weapon
 		reloading = 0.0
 		_burst = 0
@@ -465,11 +499,17 @@ func _local(dt: float) -> void:
 				need = mini(need, a[1])
 				a[1] -= need
 			a[0] += need
-	if weapon > 0 and reloading <= 0.0 and ammo[weapon][0] + ammo[weapon][1] <= 0:      # empty: thrown away
-		say(DB.WEAPONS[weapon].name + " is empty: back to the revolver")
-		ammo.erase(weapon)
-		special = -1
-		weapon = 0
+			if weapon == main:
+				world.arsenal.rpc_id(1, "sv_reloaded", need)
+	if weapon > 0 and reloading <= 0.0 and left_in(weapon) <= 0:      # empty: the main weapon waits for a box, the others are thrown away
+		if weapon == main:
+			say(DB.WEAPONS[main].name + " is empty: back to the revolver")
+			weapon = 0
+		else:
+			say(DB.WEAPONS[weapon].name + (" is empty" if DB.WEAPONS[weapon].get("mode", "") == "cone" else " broke"))
+			ammo.erase(weapon)
+			special = -1
+			weapon = main if left_in(main) > 0 else 0
 		cooldown = 0.25
 	if grab < 0 and _pickup(c.use_just):
 		c.use_just = false
@@ -499,6 +539,8 @@ func _local(dt: float) -> void:
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
 		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if maxf(adren, espresso) > 0.0 else 1.0)
+		if cooldown > -0.1:                                   # still shooting
+			sp *= DB.WEAPONS[weapon].get("walk", 1.0)
 		var go := _around_zombies(c.move * sp, dt)
 		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # wet floor is slippery
 		if held != 0:

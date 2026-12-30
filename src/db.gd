@@ -48,43 +48,56 @@ const DOOR_HELD := 0.28      # a door propped by furniture gives way at this spe
 const TOPPLED_HEIGHT := 0.5
 const TOPPLED_LEN := 4      # cells taken by tall furniture once it is on the ground
 
-## The first is the starting weapon: infinite reserve (-1). The others are picked up, one at a time, and run out.
+## The first is always there: infinite reserve (-1). rank: main weapon, chosen before the run and unlocked by the career (Arsenal); box: rounds in an ammo box.
+## melee: temporary weapon found in the rooms, it breaks after mag uses. reserve does not include the magazine. walk: speed while shooting.
 ## lvl: from floor. mode: absent = bullet; cone = jet; melee = arc in front; blast = explosion; chain = chain lightning.
 ## Rhythm: burst + gap = a volley of n shots gap apart, then a pause of rate; spin = how many times slower it starts, before spinning up.
 ## homer: every n consecutive hits one counts double and sends everyone flying. burn / slow / stun: seconds of effect. Melee and extinguisher do not reload: the number is how long they last.
 const WEAPONS: Array[Dictionary] = [
 	{"id": "revolver", "name": "Revolver", "dmg": 52.0, "rate": 0.44, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
 		"pellets": 1, "spread": 1.0, "range": 16.0, "pierce": 0, "kb": 3.2, "muzzle": 0.28, "lvl": 1},
-	{"id": "pistol", "name": "Pistol", "dmg": 23.0, "rate": 0.13, "auto": false, "mag": 17, "reload": 1.0, "reserve": 85,
-		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 0.9, "muzzle": 0.2, "lvl": 1},
-	{"id": "shotgun", "name": "Pump Shotgun", "dmg": 18.0, "rate": 0.9, "auto": false, "mag": 6, "reload": 2.2, "reserve": 24,
-		"pellets": 9, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 4.0, "muzzle": 0.75, "lvl": 1},
-	{"id": "rifle", "name": "Assault Rifle", "dmg": 30.0, "rate": 0.36, "auto": true, "mag": 30, "reload": 1.8, "reserve": 120,
-		"pellets": 1, "spread": 1.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2, "burst": 3, "gap": 0.065},
-	{"id": "smg", "name": "Submachine Gun", "dmg": 10.0, "rate": 0.05, "auto": true, "mag": 45, "reload": 1.4, "reserve": 225,
-		"pellets": 1, "spread": 6.5, "range": 11.0, "pierce": 0, "kb": 0.35, "muzzle": 0.32, "lvl": 1},
-	{"id": "dbarrel", "name": "Double-Barrel Shotgun", "dmg": 19.0, "rate": 0.12, "auto": false, "mag": 2, "reload": 1.5, "reserve": 28,
-		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 6.5, "muzzle": 0.56, "lvl": 1},
-	{"id": "sniper", "name": "Sniper Rifle", "dmg": 230.0, "rate": 1.3, "auto": false, "mag": 5, "reload": 2.4, "reserve": 20,
-		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 8, "kb": 6.0, "muzzle": 0.86, "lvl": 2},
-	{"id": "lmg", "name": "Machine Gun", "dmg": 25.0, "rate": 0.075, "auto": true, "mag": 100, "reload": 4.0, "reserve": 200,
-		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.8, "muzzle": 0.7, "lvl": 3, "spin": 2.8},
-	{"id": "crossbow", "name": "Crossbow", "dmg": 120.0, "rate": 0.9, "auto": false, "mag": 1, "reload": 1.0, "reserve": 24,
-		"pellets": 1, "spread": 0.4, "range": 20.0, "pierce": 8, "kb": 2.0, "muzzle": 0.48, "lvl": 1},
-	{"id": "nailgun", "name": "Nail Gun", "dmg": 15.0, "rate": 0.105, "auto": true, "mag": 40, "reload": 1.6, "reserve": 160,
-		"pellets": 1, "spread": 3.0, "range": 10.0, "pierce": 0, "kb": 0.2, "muzzle": 0.18, "lvl": 1, "slow": 1.6},
-	{"id": "flamer", "name": "Flamethrower", "dmg": 3.0, "rate": 0.06, "auto": true, "mag": 120, "reload": 2.8, "reserve": 120,
-		"pellets": 1, "spread": 1.0, "range": 4.8, "pierce": 0, "kb": 0.0, "muzzle": 0.52, "lvl": 3, "mode": "cone", "arc": 15.0, "burn": 3.5},
-	{"id": "launcher", "name": "Grenade Launcher", "dmg": 150.0, "rate": 0.8, "auto": false, "mag": 6, "reload": 3.0, "reserve": 12,
-		"pellets": 1, "spread": 0.8, "range": 14.0, "pierce": 0, "kb": 8.0, "muzzle": 0.47, "lvl": 4, "mode": "blast", "radius": 2.6},
-	{"id": "tesla", "name": "Shock Gun", "dmg": 30.0, "rate": 0.45, "auto": false, "mag": 12, "reload": 2.0, "reserve": 48,
-		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7},
+	{"id": "pistol", "name": "Pistol", "dmg": 23.0, "rate": 0.13, "auto": false, "mag": 17, "reload": 1.0, "reserve": 221,
+		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 0.9, "muzzle": 0.2, "lvl": 1, "box": 50, "rank": 0,
+		"note": "Precise and fast. Never the wrong choice"},
+	{"id": "shotgun", "name": "Pump Shotgun", "dmg": 18.0, "rate": 0.9, "auto": false, "mag": 6, "reload": 2.2, "reserve": 30,
+		"pellets": 9, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 4.0, "muzzle": 0.75, "lvl": 1, "box": 8, "rank": 0,
+		"note": "Keeps the crowd away"},
+	{"id": "rifle", "name": "Assault Rifle", "dmg": 35.0, "rate": 0.36, "auto": true, "mag": 30, "reload": 2.2, "reserve": 120,
+		"pellets": 1, "spread": 1.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2, "burst": 3, "gap": 0.065, "box": 35, "rank": 2,
+		"note": "Bursts of three, and a small reserve"},
+	{"id": "smg", "name": "Submachine Gun", "dmg": 10.0, "rate": 0.05, "auto": true, "mag": 45, "reload": 1.4, "reserve": 495,
+		"pellets": 1, "spread": 6.5, "range": 11.0, "pierce": 0, "kb": 0.35, "muzzle": 0.32, "lvl": 1, "box": 120, "rank": 0,
+		"note": "Many light rounds, best at short range"},
+	{"id": "dbarrel", "name": "Double-Barrel Shotgun", "dmg": 17.0, "rate": 0.12, "auto": false, "mag": 2, "reload": 1.6, "reserve": 34,
+		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 6.5, "muzzle": 0.56, "lvl": 1, "box": 8, "rank": 2,
+		"note": "Two shots, close up only, where pellets find colleagues too"},
+	{"id": "sniper", "name": "Sniper Rifle", "dmg": 280.0, "rate": 1.3, "auto": false, "mag": 5, "reload": 3.0, "reserve": 15,
+		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 8, "kb": 6.0, "muzzle": 0.86, "lvl": 2, "box": 4, "rank": 3,
+		"note": "Goes through the whole line, colleagues included. Slow reload"},
+	{"id": "lmg", "name": "Machine Gun", "dmg": 23.0, "rate": 0.075, "auto": true, "mag": 100, "reload": 5.0, "reserve": 200,
+		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.8, "muzzle": 0.7, "lvl": 3, "spin": 2.8, "box": 55, "rank": 4, "walk": 0.7,
+		"note": "Slow start, five seconds to reload, and you walk 30% slower while shooting"},
+	{"id": "crossbow", "name": "Crossbow", "dmg": 175.0, "rate": 0.9, "auto": false, "mag": 1, "reload": 1.1, "reserve": 20,
+		"pellets": 1, "spread": 0.4, "range": 20.0, "pierce": 8, "kb": 2.0, "muzzle": 0.48, "lvl": 1, "box": 5, "rank": 1,
+		"note": "One bolt at a time: miss, and you are exposed"},
+	{"id": "nailgun", "name": "Nail Gun", "dmg": 17.0, "rate": 0.105, "auto": true, "mag": 40, "reload": 1.8, "reserve": 240,
+		"pellets": 1, "spread": 3.0, "range": 10.0, "pierce": 0, "kb": 0.2, "muzzle": 0.18, "lvl": 1, "slow": 1.6, "box": 60, "rank": 1,
+		"note": "Short range, and a slightly slower reload"},
+	{"id": "flamer", "name": "Flamethrower", "dmg": 4.0, "rate": 0.06, "auto": true, "mag": 120, "reload": 3.4, "reserve": 240,
+		"pellets": 1, "spread": 1.0, "range": 4.8, "pierce": 0, "kb": 0.0, "muzzle": 0.52, "lvl": 3, "mode": "cone", "arc": 15.0, "burn": 3.5, "box": 75, "rank": 5,
+		"note": "You have to get close, and fire burns the team too"},
+	{"id": "launcher", "name": "Grenade Launcher", "dmg": 150.0, "rate": 0.8, "auto": false, "mag": 6, "reload": 4.0, "reserve": 12,
+		"pellets": 1, "spread": 0.8, "range": 14.0, "pierce": 0, "kb": 8.0, "muzzle": 0.47, "lvl": 4, "mode": "blast", "radius": 2.6, "box": 4, "rank": 6,
+		"note": "Eighteen grenades in all, and the blast hurts you too"},
+	{"id": "tesla", "name": "Shock Gun", "dmg": 37.0, "rate": 0.45, "auto": false, "mag": 12, "reload": 2.6, "reserve": 36,
+		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7, "box": 12, "rank": 3,
+		"note": "Discharges hurt whoever stands in between. Few shots"},
 	{"id": "extinguisher", "name": "Fire Extinguisher", "dmg": 2.0, "rate": 0.07, "auto": true, "mag": 160, "reload": 1.0, "reserve": 0,
-		"pellets": 1, "spread": 1.0, "range": 4.5, "pierce": 0, "kb": 1.6, "muzzle": 0.3, "lvl": 2, "mode": "cone", "arc": 20.0, "slow": 2.5},
-	{"id": "bat", "name": "Spiked Bat", "dmg": 150.0, "rate": 0.42, "auto": false, "mag": 60, "reload": 0.5, "reserve": 0,
-		"pellets": 1, "spread": 1.0, "range": 2.15, "pierce": 0, "kb": 11.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 85.0, "stun": 0.9, "homer": 3},
-	{"id": "axe", "name": "Fire Axe", "dmg": 260.0, "rate": 0.8, "auto": false, "mag": 40, "reload": 0.5, "reserve": 0,
-		"pellets": 1, "spread": 1.0, "range": 1.95, "pierce": 0, "kb": 4.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0},
+		"pellets": 1, "spread": 1.0, "range": 4.5, "pierce": 0, "kb": 1.6, "muzzle": 0.3, "lvl": 2, "mode": "cone", "arc": 20.0, "slow": 2.5, "melee": true},
+	{"id": "bat", "name": "Spiked Bat", "dmg": 150.0, "rate": 0.42, "auto": false, "mag": 20, "reload": 0.5, "reserve": 0,
+		"pellets": 1, "spread": 1.0, "range": 2.15, "pierce": 0, "kb": 11.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 85.0, "stun": 0.9, "homer": 3, "melee": true},
+	{"id": "axe", "name": "Fire Axe", "dmg": 260.0, "rate": 0.8, "auto": false, "mag": 15, "reload": 0.5, "reserve": 0,
+		"pellets": 1, "spread": 1.0, "range": 1.95, "pierce": 0, "kb": 4.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0, "melee": true},
 ]
 
 const MAX_TRAPS := 3        # traps that can be carried in all
@@ -105,16 +118,28 @@ const TRAPS: Array[Dictionary] = [
 ]
 
 
-## Draws a weapon (never the revolver) or a trap suited to the floor.
-static func random_of(list: Array[Dictionary], rng: RandomNumberGenerator, level: int, from := 0) -> int:
+static func weapon(id: String) -> int:
+	return WEAPONS.find_custom(func(d: Dictionary) -> bool: return d.id == id)
+
+
+## Something useful to find on this floor: [kind, type].
+static func secondary(rng: RandomNumberGenerator, level: int) -> Array:
+	if rng.randf() < MELEE_SHARE:
+		return ["weapon", random_of(WEAPONS, rng, level, "melee")]
+	return ["trap", random_of(TRAPS, rng, level)]
+
+
+## Draws an entry suited to the floor; key: only the ones that have it.
+static func random_of(list: Array[Dictionary], rng: RandomNumberGenerator, level: int, key := "id") -> int:
 	var pool: Array[int] = []
-	for i in range(from, list.size()):
-		if level >= list[i].lvl:
+	for i in list.size():
+		if level >= list[i].lvl and list[i].has(key):
 			pool.append(i)
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
-const DROP_CHANCE := 0.03   # chance of a zombie dropping something
+const DROP_CHANCE := 0.04   # chance of a zombie dropping something: half ammo, half secondary items
+const MELEE_SHARE := 0.10   # of the secondary items
 
 ## w: spawn weight; lvl: debut floor, one new type per floor (Shift.roster decides who is really in tonight); ramp: extra weight per minute of siege. brk: damage to furniture. kb: how far it is pushed back.
 ## body: model in assets/characters/staff. act: [length, wait between two actions, moment the action takes effect] (see Horde._special).

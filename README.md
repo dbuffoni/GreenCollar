@@ -16,7 +16,7 @@ Ten floors of 4-5 rooms, ten zombie characters, 16 weapons, dismemberment, and a
   cloud services. If an asset is needed, describe it: look, movement, length, speed.
 - Do not invent functions, values or assets: start from `src/balance.gd`, `src/db.gd` and `CATALOG.md` (generated, never edited by hand). Use codes for
   characters and animations, for example `Z07.A40`. `assets/` is not needed in the Claude project: ask for a picture instead.
-- **Decided:** start with the revolver; at most 3 traps; one new zombie type per floor; hordes never in unison; weapons that feel very different and a very
+- **Decided:** one main weapon per run, chosen before it, plus the revolver; at most 3 traps; one new zombie type per floor; hordes never in unison; weapons that feel very different and a very
   strong bat; the Security Guard shoots at random; the CEO loses pieces only when he dies. If a proposal contradicts this, say so.
 - **Limits:** the server decides everything online; up to 220 zombies alive, with baked poses and no individual skeletons.
 - The repository is public: never commit passwords, tokens or personal data.
@@ -49,7 +49,7 @@ Check sheets, saved as pictures:
 | rotate furniture held, or reload | R | |
 | topple a cabinet or a bookshelf | F | |
 | trap: hold to see where it goes, release to place it / change type | G or right button / T | |
-| revolver / picked up weapon, view, zoom | 1 / 2, Q and C, wheel | |
+| main weapon / revolver / found weapon, view, zoom | 1 / 2 / 3, Q and C, wheel | |
 | active ability / choose a card | Space / 1-3 | |
 | done barricading | Enter | D-pad left |
 | help, pause | H, Esc | Back, Start |
@@ -94,7 +94,9 @@ Diagonals are real steps, a piece pushed against a wall next to a doorway slips 
 **Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times
 longer. They walk around furniture while there is another way, otherwise they break it; chairs and plants get trampled, with a stumble.
 
-**Weapons and traps.** The revolver has infinite ammo; one other weapon can be carried, swapped with E and thrown away when empty. Every weapon has its
+**Weapons and traps.** The main weapon is chosen before the run among those the career has unlocked, and stays for the whole run;
+the revolver has infinite ammo and takes over when the other is empty, until an ammo box is found (two per floor, one kind for every weapon). The host counts the rounds
+(`arsenal.gd`), players predict them. Bats, axes and extinguishers are found in the rooms and break. The rest of the plan is in `docs/weapons-plan.md`. Every weapon has its
 own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
 third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
 
@@ -166,6 +168,7 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
+- `arsenal.gd` main weapons and ammo; `locker.gd` their choice in the menu.
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 

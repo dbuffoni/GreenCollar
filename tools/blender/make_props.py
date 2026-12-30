@@ -316,7 +316,12 @@ def table():      # 5x2, meeting table
     for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.8, -.24, 4)): box((x, y, .762), (.21, .29, .008), "paper", 0, (0, 0, r))
     cyl((-.4, .22, .81), .036, .1, "white"); box((-.75, .22, .77), (.33, .23, .018), "black", .004); box((-.75, .345, .87), (.33, .02, .21), "black", .004, (-14, 0, 0))
 
-ALL = [rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
+def ammo():      # a box of stationery that rattles: rounds for every main weapon
+    box((0, 0, .11), (.34, .22, .20), "oak", .012); box((0, 0, .215), (.36, .24, .03), "green", .008)
+    box((0, -.112, .11), (.20, .006, .10), "paper", 0); box((0, -.117, .11), (.12, .004, .02), "red", 0)
+    for x in (-.10, -.05, 0, .05, .10): cyl((x, .02, .25), .016, .07, "yellow", r2=.010)
+
+ALL = [ammo, rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
        water, oil, tacks, tripwire, copybomb, vending, fan, sentry, decoy, laser, turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:

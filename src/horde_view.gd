@@ -14,7 +14,7 @@ const FACES := ["kick", "bang_claw"]        # sofas, counters and toppled furnit
 const QUEUE := 0.85        # beyond this distance from the door there is no reaching it: wait for a turn
 const DOOR_HALF := 0.13     # outer face of the door leaves, from the middle of the entrance (RoomView draws them 0.1 back)
 const JAMB := 0.10           # the steel frame sticks out this much further than the leaves
-const HALF := {"idle": 0.46, "bang_shoulder": 0.44, "ram": 0.44}      # half width of whatever touches first; fists: 0.30
+const HALF := {"idle": 0.46, "bang_shoulder": 0.44, "ram": 0.44}      # half width of whatever touches first; fists: 0.38
 const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # how far the mesh sits inside its cells
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
@@ -270,7 +270,7 @@ func _lean(v: V, c: String) -> float:
 		return 0.0
 	var reach: float = r[5 if v.state == Horde.S.BREAK_LOW else 4] * DB.ZOMBIES[v.type].scale * v.size
 	if v.state == Horde.S.BANG:                    # too far to one side: it meets the frame before the leaves
-		var edge: float = 0.75 - HALF.get(c, 0.30) * DB.ZOMBIES[v.type].scale * v.size
+		var edge: float = 0.75 - HALF.get(c, 0.38) * DB.ZOMBIES[v.type].scale * v.size
 		reach += JAMB * smoothstep(edge - 0.06, edge + 0.02, v.aside)
 	return clampf(reach - v.gap, 0.0 if c == "idle" else -0.6, 0.9)
 

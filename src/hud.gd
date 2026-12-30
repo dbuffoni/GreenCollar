@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 	match world.phase:
 		World.P.PREP:
 			top.text = "FLOOR %d  -  BARRICADE  %d" % [world.level, ceili(maxf(0.0, Balance.BARRICADE - t))]
-			sub.text = "Find weapons, block doors and gaps: they come in through the red entrances\n" + _ready_text(m)
+			sub.text = "Find ammo and traps, block doors and gaps: they come in through the red entrances\n" + _ready_text(m)
 		World.P.SIEGE:
 			_siege(t)
 		World.P.CLEAR:
@@ -131,8 +131,11 @@ func _process(dt: float) -> void:
 	_show_cards(m)
 	boss.visible = world.boss > 0.0 and world.phase == World.P.SIEGE
 	boss.value = world.boss * 100.0
-	right.text = _active(m) + "[right][b]%s  %s[/b] / %s\n%s\n%s[/right]" % [w.name, "..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1]),
-		"1 Revolver   2 " + (DB.WEAPONS[m.special].name if m.special > 0 else "[color=#888888]empty[/color]"), _traps(m)]
+	var count := "%s[/b] / %s" % ["..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1])]
+	if m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)):
+		count = "[color=#ff5544]%s[/color]" % count.replace("[/b]", "[/color][/b][color=#ff5544]")
+	right.text = _active(m) + "[right][b]%s  %s\n1 %s   2 Revolver%s\n%s[/right]" % [w.name, count,
+		DB.WEAPONS[m.main].name if m.left_in(m.main) > 0 else "[color=#ff5544]%s: no ammo[/color]" % DB.WEAPONS[m.main].name, "   3 " + DB.WEAPONS[m.special].name if m.special > 0 else "", _traps(m)]
 	toast.text = m.msg if m.msg_t > 0.0 else ""
 	toast.modulate.a = clampf(m.msg_t, 0.0, 1.0)
 	hint.text = _hint(m)
@@ -181,6 +184,8 @@ func _payslip() -> String:
 	s += "\nYour share: %s points" % Balance.num(world.share) + (" (split between %d)" % n if n > 1 else "")
 	if world.promoted > 0:
 		s += "\nPROMOTED: %s. Choose a benefit from your profile in the main menu" % Balance.RANKS[world.promoted][1]
+		var fresh := Arsenal.mains().filter(func(i: int) -> bool: return DB.WEAPONS[i].rank == world.promoted).map(func(i: int) -> String: return DB.WEAPONS[i].name)
+		s += "\nNew weapons from the next run: " + ", ".join(fresh)
 	return s
 
 
@@ -249,12 +254,12 @@ func _help() -> void:
 	t.add_theme_font_size_override("bold_font_size", 19)
 	var rows := [["Move  /  run", "WASD  /  Shift", "left stick / press it"], ["Aim  /  shoot", "mouse  /  left button", "right stick / RT"],
 		["Grab furniture, revive, swap weapon", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
-		["Trap: hold, release to place it  /  change type", "G or right button  /  T", "LT / D-pad down"], ["Revolver  /  picked-up weapon", "1  /  2  (Tab swaps)", "B"],
+		["Trap: hold, release to place it  /  change type", "G or right button  /  T", "LT / D-pad down"], ["Main weapon  /  revolver  /  found weapon", "1  /  2  /  3  (Tab swaps)", "B"],
 		["Active ability (from reward cards)", "Space", "D-pad up"], ["Done barricading", "Enter", "D-pad left"], ["Turn the view  /  zoom", "Q and C  /  wheel", "LB and RB"], ["This help  /  menu", "H  /  Esc", "Back / Start"]]
 	var s := "[center][font_size=30]CONTROLS[/font_size][/center]\n\n[table=3]"
 	for r in rows:
 		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
-	s += "[/table]\n\nThe revolver never runs out. You carry [b]one[/b] other weapon: once it is empty, you throw it away.\n"
+	s += "[/table]\n\nYour main weapon lasts the whole run: out of ammo, you use the revolver until you find a [b]box[/b]. Bats, axes and extinguishers break.\n"
 	s += "Traps: %d at most in total. Walk over weapons and traps to pick them up.\n" % DB.MAX_TRAPS
 	s += "Leave only while the square in front of the exit is lit: everyone standing in it for 3 seconds.\n"
 	s += "Copiers and servers explode when shot; an extinguisher takes one shot, and a pile of them hurts more.\n"
@@ -413,6 +418,10 @@ func _hint(m: Player) -> String:
 		var it: Dictionary = world.items[i]
 		if it.kind == "trap" and m.trap_count() >= DB.MAX_TRAPS:
 			return "You already have %d traps" % DB.MAX_TRAPS
+		if it.kind == "ammo" and m.left_in(m.main) >= Arsenal.most(m.main):
+			return "You cannot carry more ammo"
+		if it.kind == "weapon" and Arsenal.is_main(it.type):
+			return "E take %s" % DB.WEAPONS[it.type].name if it.type != m.main else ""
 		if it.kind == "weapon" and m.special > 0 and it.type != m.special:
 			return "E take %s (leave %s)" % [DB.WEAPONS[it.type].name, DB.WEAPONS[m.special].name]
 	if m.hover >= 0 and world.room.furn.has(m.hover):

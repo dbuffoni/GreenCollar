@@ -18,6 +18,9 @@ var pause: Control
 var dev: Control
 var review: Review
 var picker: Picker
+var locker: Locker
+var arm := ""                  # main weapon from the command line, for tests; empty = the one chosen in the menu
+var _arm: Button
 var profile: Profile
 var tale: Control
 var _next := Callable()        # what the story was delaying
@@ -51,6 +54,7 @@ func _ready() -> void:
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
 		elif a.begins_with("hero="): hero = a.substr(5)
+		elif a.begins_with("weapon="): arm = a.substr(7)
 		elif a.begins_with("port="): port = int(a.substr(5))
 		elif a.begins_with("tune="): Balance.tune(a.substr(5))
 		elif a.begins_with("floor="): first = int(a.substr(6))
@@ -116,7 +120,7 @@ func _inputs() -> void:
 	_key("pause", [KEY_ESCAPE, str(JOY_BUTTON_START)])
 	_key("ready", [KEY_ENTER, KEY_KP_ENTER, str(JOY_BUTTON_DPAD_LEFT)])
 	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
-	for i in 2:
+	for i in 3:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
 	_key("cam_left", [KEY_Q, str(JOY_BUTTON_LEFT_SHOULDER)]); _key("cam_right", [KEY_C, str(JOY_BUTTON_RIGHT_SHOULDER)])
 	_key("zoom_in", [MOUSE_BUTTON_WHEEL_UP]); _key("zoom_out", [MOUSE_BUTTON_WHEEL_DOWN])
@@ -239,7 +243,8 @@ func _menu() -> void:
 	_button(v, "Join a game", func() -> void: _tell(func() -> void: _join(ip.text.strip_edges())))
 	var line := _row(v)
 	_who = _button(line, "", _pick)
-	_file = _button(line, "Profile and career", _open_profile)
+	_arm = _button(line, "", _open_locker)
+	_file = _button(v, "Profile and career", _open_profile)
 	line = _row(v)
 	_button(line, "The story", func() -> void: _tell(Callable(), true))
 	_button(line, "Developer mode", func() -> void: _dev(true))
@@ -307,6 +312,7 @@ func _play_button() -> Button:
 ## The menu again, with what may have changed.
 func _home() -> void:
 	record.text = Save.summary()
+	_who_text()
 	var n := Profile.spare()
 	_file.text = "Profile and career" + ("  (%d to choose)" % n if n > 0 else "")
 
@@ -355,8 +361,37 @@ func _unpick() -> void:
 	_who.grab_focus()
 
 
+## Main weapon choice: like the character, it is saved and applies alone and online.
+func _open_locker() -> void:
+	if locker or world:
+		return
+	menu.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	locker = Locker.new()
+	locker.now = my_weapon()
+	cl.add_child(locker)
+	locker.chosen.connect(func(i: int) -> void:
+		Save.set_option("weapon", DB.WEAPONS[i].id)
+		locker.get_parent().queue_free()
+		locker = null
+		_who_text()
+		menu.visible = true
+		_arm.grab_focus())
+
+
+func my_weapon() -> int:
+	if arm != "":
+		return maxi(1, DB.weapon(arm))
+	if bot:                                        # bots try all the ones they have unlocked
+		return Arsenal.mains().filter(func(i: int) -> bool: return Arsenal.allowed(i, Save.points())).pick_random()
+	return Arsenal.pick(str(Save.option("weapon", "")), Save.points())
+
+
 func _who_text() -> void:
 	_who.text = "Character: %s" % DB.HEROES[my_hero()].name
+	_arm.text = "Weapon: %s" % DB.WEAPONS[my_weapon()].name
 
 
 func my_hero() -> int:
@@ -443,6 +478,7 @@ func _start() -> void:
 	world.name = "World"
 	world.bot_mode = bot
 	world.hero = my_hero()
+	world.main_weapon = my_weapon()
 	world.total = Save.points()
 	world.benefits = Save.benefits()
 	world.bench = bench
@@ -483,6 +519,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_unpick()
+		get_viewport().set_input_as_handled()
+	elif locker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		locker.chosen.emit(locker.now)
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("pause") and dev.visible:
 		_dev(false)

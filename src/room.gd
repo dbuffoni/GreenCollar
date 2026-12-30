@@ -72,12 +72,13 @@ func _layout(rng: RandomNumberGenerator) -> void:
 		themes.append(th[i % th.size()])
 		id = _furnish(rng, id, rooms[i], DB.THEMES[themes[i]])
 	start = nearest_free(Vector2(rooms[order[1]].get_center()) * CELL)
-	# items: a weapon in almost every room, traps here and there
-	for i in rooms.size():
-		if i != order[1]:
-			_item(rng, rooms[i], "weapon", DB.random_of(DB.WEAPONS, rng, level, 1))
-		if rng.randf() < 0.7:
-			_item(rng, rooms[i], "trap", DB.random_of(DB.TRAPS, rng, level))
+	# items: something secondary in every room but the first, and ammo in two of them
+	var away := order.filter(func(i: int) -> bool: return i != order[1])
+	for i: int in away:
+		var s := DB.secondary(rng, level)
+		_item(rng, rooms[i], s[0], s[1])
+	for k in Arsenal.BOXES:
+		_item(rng, rooms[away[k % away.size()]], "ammo", 0)
 
 
 func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle would not use the floor seed

@@ -77,7 +77,7 @@ func think(dt: float) -> Dictionary:
 			c.fire_just = _click <= 0.0
 			if c.fire_just:
 				_click = 0.24
-	c["weapon"] = p.special if p.special > 0 else 0
+	c["weapon"] = p.special if p.special > 0 and near < 3.0 else (p.main if p.left_in(p.main) > 0 else 0)
 	var to := w.room.start
 	var loot := _want()
 	if loot >= 0 and near > 2.5:
@@ -109,13 +109,13 @@ func think(dt: float) -> Dictionary:
 	return c
 
 
-## Nearest useful item: a weapon if I only have the revolver, traps if I have room.
+## Nearest useful item: ammo below half, a temporary weapon if I have none, traps if I have room.
 func _want() -> int:
 	var best := -1
 	var bd := 14.0
 	for i in p.world.items:
 		var it: Dictionary = p.world.items[i]
-		if (it.kind == "weapon" and p.special < 0) or (it.kind == "trap" and p.trap_count() < DB.MAX_TRAPS):
+		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind == "weapon" and p.special < 0) or (it.kind == "trap" and p.trap_count() < DB.MAX_TRAPS):
 			var d: float = it.pos.distance_to(p.pos)
 			if d < bd:
 				bd = d

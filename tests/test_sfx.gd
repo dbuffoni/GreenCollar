@@ -60,7 +60,7 @@ func _initialize() -> void:
 	w.cl_furn_hit(id, 0.5)
 	w.cl_furn_broken(id)
 	await create_timer(0.6).timeout
-	for n in ["alarm", "door_break", "revolver", "place", "shock", "explosion", "hurt", "down", "revive"]:
+	for n in ["alarm", "door_break", "pistol", "place", "shock", "explosion", "hurt", "down", "revive"]:
 		ok(Sfx.count.get(n, 0) > 0, "starts: " + n)
 	ok(Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("beat_")) and Sfx.count.keys().any(func(n: String) -> bool: return n.begins_with("break_")), "furniture sounds when hit and when it breaks")
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)

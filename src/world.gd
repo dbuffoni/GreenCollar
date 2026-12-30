@@ -37,6 +37,8 @@ var _furn_id := 10000
 var view := RoomView.new()
 var hview := HordeView.new()
 var staff := Staff.new()
+var arsenal := Arsenal.new()
+var main_weapon := 1          # chosen on this computer (Arsenal.mains)
 var fx := Fx.new()
 var horde: Horde
 var cam := Camera3D.new()
@@ -98,7 +100,9 @@ func _ready() -> void:
 	server = multiplayer.is_server()
 	staff.name = "Staff"
 	staff.w = self
-	for n in [view, hview, fx, cam, staff]:
+	arsenal.name = "Arsenal"
+	arsenal.w = self
+	for n in [view, hview, fx, cam, staff, arsenal]:
 		add_child(n)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
@@ -148,10 +152,10 @@ func _ready() -> void:
 		horde.kicked.connect(_kicked)
 		multiplayer.peer_connected.connect(_joined)
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
-		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [])
+		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [], main_weapon)
 		new_room(first)
 	else:
-		rpc_id(1, "sv_ready", hero, total, benefits)
+		rpc_id(1, "sv_ready", hero, total, benefits, main_weapon)
 
 
 func me() -> Player:
@@ -164,15 +168,17 @@ func _joined(_id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func sv_ready(who: int, their_points: int, taken: Array) -> void:
+func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	for q in players:
-		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits)
+		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits, players[q].main)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	for z in horde.list:                               # late joiners see the maimed as they are
 		if z.cut:
 			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
-	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [])      # more than the rank allows: none
+	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [],      # more than the rank allows: none
+		arm if Arsenal.allowed(arm, their_points) else 1)
+	arsenal.begin(id)
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	for i in room.entries.size():
@@ -191,7 +197,7 @@ func sv_ready(who: int, their_points: int, taken: Array) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_spawn(id: int, who: int, taken: Array) -> void:
+func cl_spawn(id: int, who: int, taken: Array, arm := 1) -> void:
 	if players.has(id):
 		return
 	var p := Player.new()
@@ -199,6 +205,7 @@ func cl_spawn(id: int, who: int, taken: Array) -> void:
 	p.peer = id
 	p.hero = who
 	p.benefits = taken
+	p.main = arm
 	p.name = str(id)
 	p.local = id == multiplayer.get_unique_id()
 	if p.local and bot_mode:
@@ -217,6 +224,7 @@ func cl_left(id: int) -> void:
 		players[id].queue_free()
 		players.erase(id)
 	_vit.erase(id)
+	arsenal.kit.erase(id)
 	ready_set.erase(id)
 	offers.erase(id)
 	decks.erase(id)
@@ -234,6 +242,8 @@ func new_room(lvl: int) -> void:
 		if lvl == 1:
 			rpc("cl_perks", q, {}, -1)
 			decks[q] = Perks.deck()
+		if lvl == 1 or not arsenal.kit.has(q):
+			arsenal.begin(q)
 		v.hp = _max_hp(q) if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
@@ -707,7 +717,10 @@ func _prize(i: int) -> void:
 		2:
 			var up := players.values().filter(func(p: Player) -> bool: return not p.down)
 			if not up.is_empty():
-				_supply(room.nearest_free(up.pick_random().pos + Vector2.from_angle(randf() * TAU)))
+				var by: Vector2 = up.pick_random().pos
+				var way := Vector2.from_angle(randf() * TAU)
+				_new_item("ammo", 0, room.nearest_free(by + way), [])
+				_secondary(room.nearest_free(by - way))
 		3:
 			for q in players:
 				if not _vit[q].down:
@@ -719,9 +732,14 @@ func _prize(i: int) -> void:
 
 func _supply(p: Vector2) -> void:
 	if horde.rng.randf() < 0.5:
-		_new_item("weapon", DB.random_of(DB.WEAPONS, horde.rng, level, 1), p, [])
+		_new_item("ammo", 0, p, [])
 	else:
-		_new_item("trap", DB.random_of(DB.TRAPS, horde.rng, level), p, [])
+		_secondary(p)
+
+
+func _secondary(p: Vector2) -> void:
+	var s := DB.secondary(horde.rng, level)
+	_new_item(s[0], s[1], p, [])
 
 
 ## What the dead leave behind, according to the memo.
@@ -1415,7 +1433,7 @@ func _furn_sound(f: Dictionary, top: bool, dur: float) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	var q := _caller()
-	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q) or _vit[q].down:
+	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q) or _vit[q].down or not arsenal.spend(q, wpn):
 		return
 	var ends := PackedFloat32Array()
 	var hits := PackedByteArray()
@@ -1576,10 +1594,7 @@ func _new_item(k: String, type: int, p: Vector2, ammo: Array) -> void:
 ## Now and then a zombie drops something: holding out pays.
 func _loot(p: Vector2) -> void:
 	if horde.rng.randf() < DB.DROP_CHANCE and room.kind_at(p) == Room.FREE:
-		if horde.rng.randf() < 0.55:
-			_new_item("weapon", DB.random_of(DB.WEAPONS, horde.rng, level, 1), p, [])
-		else:
-			_new_item("trap", DB.random_of(DB.TRAPS, horde.rng, level), p, [])
+		_supply(p)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1598,9 +1613,15 @@ func sv_take(id: int, drop: int, drop_ammo: Array) -> void:
 	if not items.has(id) or not players.has(q) or _vit[q].down or players[q].pos.distance_to(items[id].pos) > 2.0:
 		return
 	var it: Dictionary = items[id]
+	if it.kind == "ammo":
+		var n := arsenal.box(q)
+		if n > 0:
+			rpc("cl_item_gone", id)
+			rpc_id(q, "cl_got", "ammo", n, [])
+		return
 	rpc("cl_item_gone", id)
 	rpc_id(q, "cl_got", it.kind, it.type, it.ammo)
-	if drop > 0 and drop < DB.WEAPONS.size() and it.kind == "weapon" and drop_ammo.size() == 2:
+	if drop > 0 and drop < DB.WEAPONS.size() and DB.WEAPONS[drop].has("melee") and it.kind == "weapon" and drop_ammo.size() == 2:
 		_new_item("weapon", drop, it.pos, drop_ammo)
 
 

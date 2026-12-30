@@ -69,7 +69,7 @@ func _process(_dt: float) -> void:
 	for p: Player in w.players.values():
 		if p != m:
 			var s := g.summary(p.peer)
-			mates.append("%s, %s: %s  (%d left)" % [DB.HEROES[p.hero].name, DB.WEAPONS[p.main].name, s if s != "" else "nothing mounted yet", g.vouchers.get(p.peer, 0)])
+			mates.append("%s, %s: %s  (%d left)" % [p.called(), DB.WEAPONS[p.main].name, s if s != "" else "nothing mounted yet", g.vouchers.get(p.peer, 0)])
 	_mates.text = "\n".join(mates)
 	var now := str([m.main, g.owned.get(m.peer), n, m.ammo.get(m.main)])
 	if now != _was:

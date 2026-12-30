@@ -79,7 +79,12 @@ func _more() -> void:
 		m._tell(Callable(), true); await wait(0.2); await shot("story"); m._told()
 	if wants("locker"):
 		m._open_locker(); await wait(0.3); await shot("locker"); m.locker.chosen.emit(m.locker.now); await wait(0.1)
+	if wants("register"):
+		m._open_register(false); await wait(0.2); await shot("register_new"); m.register.field.text = "Morgan"; m.register._sign()
+		for n in ["Sam from Payroll", "WWWWWWWWWWWWWWWW"]: Save.hire(n); Save.add_points(5200); Save.add("runs", 14); Save.best("best_floor", 6); Save.add("seconds", 40210)
+		m._open_register(false); await wait(0.2); await shot("register"); m.register.leave(); await wait(0.1); await shot("menu_named")
+		Save.choose(1)
 	if wants("profile"):
 		m._open_profile(); await wait(0.2); await shot("profile_new"); m._close_profile()
-		Save.add_points(13250); Save.set_benefits([1, 0, 1, 0]); m._home()
+		Save.add_points(13250); Save.add("runs", 21); Save.add("floors", 48); Save.best("best_floor", 7); Save.add("zombies", 9120); Save.best("best_streak", 63); Save.add("seconds", 52300); Save.serve("p02_curling"); Save.serve("smg"); Save.set_benefits([1, 0, 1, 0]); m._home()
 		m._open_profile(); await wait(0.2); await shot("profile"); m._close_profile()

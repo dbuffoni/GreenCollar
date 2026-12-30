@@ -84,6 +84,12 @@ gets one at random. Cards last for one run.
 **Points and career.** Kills are worth points for the whole team; the floor objective adds 20%. Points are divided among the players when the floor is
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
+**Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
+start asks for a name; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
+`Save.newcomer()` is true until somebody has finished a run or cleared a floor. What must be shown once (story, training, cutscenes) goes in `Save.ONCE`: ask
+with `Save.due(id)`, then `Save.mark(id)`, whether it was watched or skipped.
+
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
 faster but weaker zombies, wet floor...). Team kills close together build a streak: rewards at 10, 25, 50 and 90. None of them ever adds cards.
 

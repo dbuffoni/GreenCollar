@@ -72,6 +72,7 @@ var _gun_id := -1
 var _fingers: Node                  # fingers closed on the weapon
 var _hands: GripModifier
 var _feet: StepModifier
+var badge := ""                     # the name of whoever is playing; empty = the number of the intern
 var _pace := Vector2.ZERO           # speed of the body along with the furniture
 var _beat := 0                      # steps already heard while moving furniture
 var _stance: StanceModifier
@@ -1129,3 +1130,8 @@ func _animate(dt: float) -> void:
 		if form:
 			_gun.add_child(FinalForm.build(DB.WEAPONS[weapon].id))
 		_stance.gun = _gun
+
+
+## How colleagues call them.
+func called() -> String:
+	return badge if badge != "" else DB.HEROES[hero].name

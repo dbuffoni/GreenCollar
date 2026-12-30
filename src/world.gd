@@ -52,6 +52,7 @@ var mouse_active := true
 var bot_mode := false
 var god := false               # for measurements only
 var bench := 0
+var badge := ""                # name of whoever plays on this computer
 var trial := ""                # hit test (developer mode)
 var _refill_t := 0.0
 var _hot := {}                 # id of what is smoking -> about to blow up
@@ -168,10 +169,10 @@ func _ready() -> void:
 		horde.kicked.connect(_kicked)
 		multiplayer.peer_connected.connect(_joined)
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
-		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [], main_weapon)
+		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [], main_weapon, badge)
 		new_room(first)
 	else:
-		rpc_id(1, "sv_ready", hero, total, benefits, main_weapon)
+		rpc_id(1, "sv_ready", hero, total, benefits, main_weapon, badge)
 
 
 func me() -> Player:
@@ -184,16 +185,16 @@ func _joined(_id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
+func sv_ready(who: int, their_points: int, taken: Array, arm: int, called: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	for q in players:
-		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits, players[q].main)
+		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits, players[q].main, players[q].badge)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	for z in horde.list:                               # late joiners see the maimed as they are
 		if z.cut:
 			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
 	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [],      # more than the rank allows: none
-		arm if Arsenal.allowed(arm, their_points) else 1)
+		arm if Arsenal.allowed(arm, their_points) else 1, Save.clean(called))
 	arsenal.begin(id)
 	backpack.begin(id)
 	for q: int in gadgets.owned:
@@ -218,7 +219,7 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func cl_spawn(id: int, who: int, taken: Array, arm := 1) -> void:
+func cl_spawn(id: int, who: int, taken: Array, arm := 1, called := "") -> void:
 	if players.has(id):
 		return
 	var p := Player.new()
@@ -227,6 +228,7 @@ func cl_spawn(id: int, who: int, taken: Array, arm := 1) -> void:
 	p.hero = who
 	p.benefits = taken
 	p.main = arm
+	p.badge = Save.clean(called)
 	p.name = str(id)
 	p.local = id == multiplayer.get_unique_id()
 	if p.local and bot_mode:
@@ -457,6 +459,10 @@ func cl_paid(n: float, each: int) -> void:
 func _record(p: int) -> void:
 	Save.add("zombies", kills)
 	Save.best("best_floor", level)
+	Save.best("best_streak", combo_best)
+	if me():
+		Save.serve(DB.HEROES[me().hero].id)
+		Save.serve(DB.WEAPONS[me().main].id)
 	if p != P.OVER:
 		Save.add("floors", 1)
 	if p != P.CLEAR:

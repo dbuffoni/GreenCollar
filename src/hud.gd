@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 	for p: Player in world.players.values():
 		var c := "ff5544" if p.hp < 35 else "aaffaa"
 		var n := clampi(ceili(20.0 * p.hp / (100.0 + p.stat("hp"))), 0, 20)
-		s += "[color=#%s]%s%s[/color] [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % [Player.RINGS[p.slot].to_html(false), DB.HEROES[p.hero].name, " (you)" if p.local else "", c, "|".repeat(n), "|".repeat(20 - n),
+		s += "[color=#%s]%s%s[/color] [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % [Player.RINGS[p.slot].to_html(false), p.called(), " (you)" if p.local else "", c, "|".repeat(n), "|".repeat(20 - n),
 			("DOWN %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp)) + ("  [color=#ff5544]GRABBED[/color]" if p.held != 0 else "") + ("  [color=#ff5544]FIRED %d s[/color]" % ceili(p.sacked) if p.sacked > 0.0 else "")]
 	left.text = s
 	var w: Dictionary = DB.WEAPONS[m.weapon]

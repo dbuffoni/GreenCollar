@@ -123,9 +123,9 @@ func _initialize() -> void:
 	b[DB.weapon("nailgun")].pressed.emit()
 	await process_frame
 	ok(main.locker == null and main.menu.visible and main.my_weapon() == DB.weapon("nailgun") and "Nail Gun" in main._arm.text, "the choice is saved")
-	Save.reload()
+	Save.forget()
 	ok(main.my_weapon() == DB.weapon("nailgun"), "and found again")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_ammo.cfg"))
+	for f in ["user://test_ammo.cfg", "user://test_ammo.cfg.bak", "user://test_ammo_staff.cfg", "user://test_ammo_staff.cfg.bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	Save.use("user://none.cfg"); Save.off = true
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

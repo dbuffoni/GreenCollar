@@ -1,22 +1,22 @@
 class_name Horde
 extends RefCounted
-## Simulazione dell'orda, solo sul server. Dati puri: niente nodi, niente motore fisico.
+## Horde simulation, server only. Pure data: no nodes, no physics engine.
 
-signal hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2)      # reazione al colpo e parti perse (Gore)
+signal hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2)      # reaction to the hit and lost parts (Gore)
 signal died(id: int, dir: Vector2)
 signal dropped(pos: Vector2)
 signal exploded(pos: Vector2, radius: float)
-signal acted(z: Z, what: String)              # azione speciale: "begin", "hit", "shot", "empty", "rage", "cancel"
-signal gripped(peer: int, id: int)            # id 0: libero
-signal hit_player(peer: int, dmg: float)
+signal acted(z: Z, what: String)              # special action: "begin", "hit", "shot", "empty", "rage", "cancel"
+signal gripped(peer: int, id: int)            # id 0: free
+signal hit_player(peer: int, dmg: float, by: Z)
 signal hit_furn(id: int, dmg: float)
-signal kicked(id: int, dir: Vector2)          # sedia o vaso travolto
+signal kicked(id: int, dir: Vector2)          # chair or plant knocked over
 
-enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED e FALLEN: stordito, ma si vede diverso
+enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED and FALLEN: stunned, but it looks different
 	BREAK_LOW, TRIP, TRIP_FALL,
-	ACT, ACT2 }                                       # mobile basso; inciampa e si riprende; inciampa e cade; azione sua; seconda azione
+	ACT, ACT2 }                                       # low furniture; trips and recovers; trips and falls; own action; second action
 const RADIUS := Room.BODY
-const MAX := 220
+const MAX := Balance.MAX_ALIVE
 
 class Z:
 	var id: int
@@ -33,22 +33,22 @@ class Z:
 	var target := 0
 	var speed := 1.0
 	var struck := false
-	var age := 0.0                 # orologio personale: nessuno barcolla allo stesso ritmo
-	var sway := 1.0                # ampiezza del barcollamento
+	var age := 0.0                 # personal clock: no two stagger to the same rhythm
+	var sway := 1.0                # width of the stagger
 	var freq := 1.0
-	var pause := 0.0               # si ferma un attimo, poi riparte
+	var pause := 0.0               # stops for a moment, then moves on
 	var next_pause := 0.0
-	var mood := 1.0                # umore del momento: moltiplica il passo (Gait)
+	var mood := 1.0                # mood of the moment: multiplies the pace (Gait)
 	var turn := -1
-	var burst := 0.0               # scatto improvviso
-	var act := 0.0                 # secondi che mancano alla fine dell'azione speciale
+	var burst := 0.0               # sudden sprint
+	var act := 0.0                 # seconds left of the special action
 	var act_len := 1.0
 	var act_cd := 0.0
-	var hit := false               # l'azione ha già fatto effetto
+	var hit := false               # the action has already taken effect
 	var from := Vector2.ZERO
-	var at := Vector2.ZERO         # dove salta, vomita, lancia
-	var job := 0                   # trappola da staccare o mobile da lanciare
-	var held := 0                  # chi tiene stretto
+	var at := Vector2.ZERO         # where it jumps, vomits, throws
+	var job := 0                   # trap to unplug or furniture to throw
+	var held := 0                  # who it is holding
 	var grip := 0.0
 	var ammo := 0
 	var shots := 0
@@ -57,33 +57,34 @@ class Z:
 	var burn := 0.0
 	var stun_as := S.STUN
 	var slow := 0.0
-	var cut := 0                   # parti perse (Gore)
-	var react := 0.0               # pausa prima della prossima reazione leggera
-	var trip := 0.0                # secondi di inciampo ancora da smaltire
+	var cut := 0                   # lost parts (Gore)
+	var react := 0.0               # pause before the next light reaction
+	var trip := 0.0                # seconds of stumbling still to get through
 	var trip_cd := 0.0
-	var look := 0.0                # prossimo sguardo ai cadaveri per terra
-	var go := Vector2.ZERO         # slancio mentre inciampa
+	var look := 0.0                # next look at the bodies on the floor
+	var go := Vector2.ZERO         # momentum while tripping
 
 var room: Room
 var list: Array[Z] = []
-var bodies: Array[Vector2] = []      # cadaveri recenti: ci si inciampa
-var players := {}              # peer -> Vector2, solo chi è in piedi
+var bodies: Array[Vector2] = []      # recent bodies: they get tripped over
+var players := {}              # peer -> Vector2, only those standing
 var hp_scale := 1.0
 var floor_n := 1
-var sd := 0                     # seme del piano, per Gait
-var now := 0.0                 # orologio della fase, uguale su ogni computer (World.phase_t)
-var roster: Array[int] = [0]      # tipi in servizio (Shift.roster)
-var memo := {}                 # circolare del piano (Shift)
-var gear := {}                 # trappole posate: id -> centro (per la Developer)
-var slick: Array[Vector3] = [] # pavimenti bagnati: x, y, raggio
-var focus := 0                 # il giocatore "licenziato": l'orda segue solo lui
+var sd := 0                     # floor seed, for Gait
+var now := 0.0                 # phase clock, the same on every computer (World.phase_t)
+var hold := false              # quiet time: whoever is outside stays outside
+var roster: Array[int] = [0]      # types on duty (Shift.roster)
+var memo := {}                 # the floor's memo (Shift)
+var gear := {}                 # placed traps: id -> centre (for the Developer)
+var slick: Array[Vector3] = [] # wet floors: x, y, radius
+var focus := 0                 # the "fired" player: the horde follows only them
 var focus_t := 0.0
 var _next_id := 1
 var _hash := {}
 var _flow_t := 0.0
 var _dirty := true
 var rng := RandomNumberGenerator.new()
-var gore_rng := RandomNumberGenerator.new()      # a parte: i tagli non cambiano il resto della partita
+var gore_rng := RandomNumberGenerator.new()      # kept apart: cuts do not change the rest of the game
 
 
 func setup(r: Room, level: int) -> void:
@@ -94,7 +95,8 @@ func setup(r: Room, level: int) -> void:
 	gear.clear()
 	slick.clear()
 	focus_t = 0.0
-	hp_scale = 1.0 + 0.12 * (level - 1)
+	hold = false
+	hp_scale = Balance.hp_scale(level)
 	_dirty = true
 
 
@@ -137,7 +139,7 @@ func tick(dt: float) -> void:
 		var t := []
 		var only := focus_t > 0.0 and players.has(focus)
 		for p in players:
-			if not only or p == focus or p < 0:              # le esche distraggono comunque
+			if not only or p == focus or p < 0:              # decoys distract anyway
 				t.append(Room.cell_of(players[p]))
 		room.compute_flow(t)
 	_hash.clear()
@@ -147,7 +149,7 @@ func tick(dt: float) -> void:
 			_hash[k].append(z)
 		else:
 			_hash[k] = [z]
-	for z: Z in list.duplicate():                      # una guardia può uccidere mentre si scorre
+	for z: Z in list.duplicate():                      # a guard can kill while we iterate
 		if z.hp > 0.0:
 			_step(z, dt)
 	for z in list.filter(func(o: Z) -> bool: return o.burn > 0.0):
@@ -164,7 +166,11 @@ func _step(z: Z, dt: float) -> void:
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
 		var depth: float = (z.pos - e.pos).dot(e.dir)
-		if not e.open:
+		if hold and depth <= 0.0:                  # waits, and steps back from the doorway
+			z.state = S.CHASE
+			if depth > -0.6 and e.open:
+				want = -e.dir * 0.8
+		elif not e.open:
 			z.state = S.BANG
 			if depth < -0.55:
 				want = e.dir * minf(z.speed, 1.5)
@@ -178,7 +184,7 @@ func _step(z: Z, dt: float) -> void:
 				var fid := room.owner_id[room.idx(Room.cell_of(inner))]
 				if fid >= 0:
 					_break(z, fid)
-				else:                              # uno spigolo di muro, non un mobile: rientra verso il centro della porta
+				else:                              # a wall corner, not furniture: go back towards the middle of the door
 					want = (e.pos + e.dir * 0.8 - z.pos).normalized() * z.speed
 			else:
 				want = e.dir * z.speed
@@ -198,7 +204,7 @@ func _step(z: Z, dt: float) -> void:
 			_acting(z, dt)
 			return
 		want = _stagger(z, _think(z), dt)
-		if z.cut & Gore.LEGS:                       # senza una gamba si trascina
+		if z.cut & Gore.LEGS:                       # without a leg it drags itself
 			want = want.limit_length(0.65)
 		if z.slow > 0.0:
 			z.slow -= dt
@@ -208,7 +214,7 @@ func _step(z: Z, dt: float) -> void:
 	_move(z, want, dt)
 
 
-# ---------- azioni speciali ----------
+# ---------- special actions ----------
 func leaping(z: Z) -> bool:
 	return z.act > 0.0 and DB.ZOMBIES[z.type].id == "junior"
 
@@ -223,7 +229,7 @@ func _begin(z: Z, state := S.ACT, secs := 0.0) -> bool:
 	return true
 
 
-## Interrotto o morto: molla la presa, il mobile, il cavo.
+## Interrupted or dead: lets go of the grip, the furniture, the wire.
 func stop_act(z: Z) -> void:
 	if z.held != 0:
 		gripped.emit(z.held, 0)
@@ -235,7 +241,7 @@ func stop_act(z: Z) -> void:
 			acted.emit(z, "cancel")
 
 
-## Il giocatore in piedi più vicino che vede davvero (niente muri né mobili alti di mezzo). Le esche no.
+## The nearest standing player it can really see (no walls or tall furniture in between). Not decoys.
 func _seen(z: Z, near: float, far: float) -> int:
 	var best := 0
 	for p: int in players:
@@ -261,12 +267,12 @@ func _trap_near(z: Z) -> int:
 	return best
 
 
-## È il momento della sua azione? Se sì la comincia.
+## Is it time for its action? If so, starts it.
 func _special(z: Z) -> bool:
 	var d: Dictionary = DB.ZOMBIES[z.type]
 	if not d.has("act") or not Gore.able(d.id, z.cut) or z.state == S.ATTACK and z.timer > 0.0 and d.id != "accountant":
 		return false
-	z.act_cd = rng.randf_range(0.3, 0.45)              # se non è il momento, ci ripensa fra poco
+	z.act_cd = rng.randf_range(0.3, 0.45)              # if it is not the moment, it thinks again shortly
 	var who := 0
 	match d.id:
 		"junior":
@@ -315,7 +321,7 @@ func _special(z: Z) -> bool:
 			if who == 0:
 				return false
 			z.shots = mini(rng.randi_range(1, 3), z.ammo)
-			z.at = Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(2.0, 5.0))      # dove guarda e quanto oscilla: non mira
+			z.at = Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(2.0, 5.0))      # where it looks and how much it sways: it does not aim
 			z.yaw = atan2(players[who].x - z.pos.x, players[who].y - z.pos.y) + z.at.x
 			_begin(z)
 			acted.emit(z, "begin")
@@ -347,14 +353,14 @@ func _acting(z: Z, dt: float) -> void:
 			z.hit = true
 			z.pos = z.from.lerp(z.at, smoothstep(0.18, 0.82, u))
 			if z.act <= 0.0:
-				if not room.fits(z.pos, RADIUS - 0.02):          # nel frattempo ci hanno messo un mobile
+				if not room.fits(z.pos, RADIUS - 0.02):          # somebody put furniture there in the meantime
 					z.pos = room.settle(room.nearest_free(z.pos), RADIUS)
 				z.state = S.CHASE
 			return
 		"guard":
 			if z.state == S.ACT:
 				z.yaw += sin(u * TAU * z.at.y * 0.5 + z.id) * 2.2 * dt
-				var due := 0.72 - 0.2 * (z.shots - 1)                   # fino a tre colpi distanziati
+				var due := 0.72 - 0.2 * (z.shots - 1)                   # up to three spaced shots
 				if z.shots > 0 and u > due:
 					z.shots -= 1
 					z.ammo -= 1
@@ -374,7 +380,7 @@ func _acting(z: Z, dt: float) -> void:
 					z.yaw = atan2(players[z.held].x - z.pos.x, players[z.held].y - z.pos.y)
 					if z.timer <= 0.0:
 						z.timer = 0.5
-						hit_player.emit(z.held, DB.HOLD.dps * 0.5)
+						hit_player.emit(z.held, DB.HOLD.dps * 0.5, z)
 				if z.act <= 0.0 and z.held != 0:
 					gripped.emit(z.held, 0)
 					z.held = 0
@@ -401,7 +407,7 @@ func _acting(z: Z, dt: float) -> void:
 	_move(z, Vector2.ZERO, dt)
 
 
-## Un salto utile: verso il giocatore, sopra un mobile basso, fino a un punto libero e più vicino a lui.
+## A useful jump: towards the player, over low furniture, to a free point closer to them.
 func _landing(z: Z) -> Vector2:
 	var c := Room.cell_of(z.pos)
 	if not room.inside(c):
@@ -435,7 +441,7 @@ func _landing(z: Z) -> Vector2:
 	return Vector2.INF
 
 
-## Il mobile più vicino che può alzare da solo.
+## The nearest furniture it can lift on its own.
 func _liftable(z: Z) -> int:
 	var best := -1
 	var bd := 0.75
@@ -456,14 +462,14 @@ func _think(z: Z) -> Vector2:
 	var bd := 1.05
 	for p in players:
 		var d: float = z.pos.distance_to(players[p])
-		if d < bd and room.ray(z.pos, (players[p] - z.pos) / maxf(d, 0.01), d) >= d - 0.05 and not room.walled(z.pos, players[p]):      # non si morde attraverso i muri
+		if d < bd and room.ray(z.pos, (players[p] - z.pos) / maxf(d, 0.01), d) >= d - 0.05 and not room.walled(z.pos, players[p]):      # no biting through walls
 			bd = d
 			best = p
-	if z.state == S.ATTACK and z.timer > 0.0:          # colpo in corso: colpisce a metà, si può schivare
+	if z.state == S.ATTACK and z.timer > 0.0:          # attack under way: it lands halfway, it can be dodged
 		if not z.struck and z.timer < 0.55:
 			z.struck = true
 			if best == z.target and best != 0:
-				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut))
+				hit_player.emit(z.target, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut), z)
 		return Vector2.ZERO
 	if best != 0:
 		z.state = S.ATTACK
@@ -481,11 +487,11 @@ func _think(z: Z) -> Vector2:
 	if not room.inside(c):
 		return Vector2.ZERO
 	var i := room.idx(c)
-	if room.kind[i] != Room.FREE:                      # un mobile gli è stato spinto addosso
+	if room.kind[i] != Room.FREE:                      # furniture has been pushed onto it
 		z.pos = room.nearest_free(z.pos)
 		return Vector2.ZERO
 	var j := room.next[i]
-	if j < 0:                                          # stessa cella del giocatore, o nessuno in piedi
+	if j < 0:                                          # same cell as the player, or nobody standing
 		for p in players:
 			if Room.cell_of(players[p]) == c:
 				return (players[p] - z.pos).limit_length(1.0) * z.speed
@@ -495,7 +501,7 @@ func _think(z: Z) -> Vector2:
 		return z.go
 	if room.kind[j] != Room.FREE:
 		return _obstacle(z, j)
-	var j2 := room.next[j]                             # guarda due celle avanti: curve più morbide
+	var j2 := room.next[j]                             # looks two cells ahead: smoother curves
 	var goal := j
 	if j2 >= 0 and not (room.kind[i] | room.kind[j] | room.kind[j2]):
 		goal = _own_way(z, c, i, j)
@@ -503,7 +509,7 @@ func _think(z: Z) -> Vector2:
 	return v.normalized() * z.speed
 
 
-## Ognuno preferisce celle diverse a parità (quasi) di percorso: il gruppo si sparpaglia invece di marciare in fila.
+## Each one prefers different cells when paths are (almost) equal: the group spreads out instead of marching in line.
 func _own_way(z: Z, c: Vector2i, i: int, j: int) -> int:
 	var best := j
 	var bs := 1 << 30
@@ -522,7 +528,7 @@ func _own_way(z: Z, c: Vector2i, i: int, j: int) -> int:
 	return best
 
 
-## Barcollamento, pause e scatti individuali.
+## Individual staggering, pauses and sprints.
 func _stagger(z: Z, want: Vector2, dt: float) -> Vector2:
 	z.age += dt
 	if int(z.age * 4.0) != int((z.age - dt) * 4.0) or z.turn < 0:
@@ -559,7 +565,7 @@ func _break(z: Z, fid: int) -> void:
 		hit_furn.emit(fid, DB.ZOMBIES[z.type].dmg * Gore.power(z.cut) * DB.BREAK_DMG * DB.ZOMBIES[z.type].get("brk", 1.0))
 
 
-## Davanti a un mobile che chiude la strada: prima ci arriva addosso, poi lo prende a colpi. Sedie e vasi li travolge.
+## Facing furniture that closes the way: first it walks up to it, then it hits it. Chairs and plants get trampled.
 func _obstacle(z: Z, j: int) -> Vector2:
 	var fid := room.owner_id[j]
 	var f: Dictionary = room.furn[fid]
@@ -579,7 +585,7 @@ func _obstacle(z: Z, j: int) -> Vector2:
 	return Vector2.ZERO
 
 
-## Inciampa: se davanti c'è posto e andava forte può finire lungo disteso.
+## Trips: if there is room ahead and it was going fast it may end up flat on the floor.
 func trip(z: Z, dir: Vector2) -> void:
 	var fall := rng.randf() < (0.6 if z.speed > 2.0 or z.burst > 0.0 else 0.3) and room.gap(z.pos, dir, 1.7) > 1.5
 	z.state = S.TRIP_FALL if fall else S.TRIP
@@ -607,7 +613,7 @@ func _trip_on_bodies(z: Z) -> void:
 			return
 
 
-## Un mobile sta per occupare questo spazio: chi c'è viene spinto via. False se non c'è posto (resta tutto fermo).
+## Furniture is about to take this space: whoever is there gets pushed away. False if there is no room (nothing moves).
 func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool:
 	var f: Dictionary = room.furn[id]
 	var r := Rect2i(c, Room.footprint(f.type, rot, toppled))
@@ -619,7 +625,7 @@ func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool
 			moved.append(z)
 	if moved.is_empty():
 		return true
-	if moved.size() > 5:                                 # la calca regge la spinta
+	if moved.size() > 5:                                 # the crush resists the push
 		return false
 	room.set_furn(id, c, rot, toppled)
 	var to := []
@@ -649,7 +655,7 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 					continue
 				var d := z.pos - o.pos
 				var q := d.length_squared()
-				var gap := 0.74 if o.state == S.BREAK or o.state == S.BREAK_LOW else 0.55      # chi mena colpi si fa largo
+				var gap := 0.74 if o.state == S.BREAK or o.state == S.BREAK_LOW else 0.55      # attackers make room for themselves
 				if q < gap * gap:
 					if q < 0.0001:
 						d = Vector2(0.01 * (1 if z.id > o.id else -1), 0.005)
@@ -657,7 +663,7 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 					var m := sqrt(q)
 					sep += d / m * (gap - m)
 	var v := (want + sep * 7.0).limit_length(maxf(z.speed * 1.7 * maxf(z.mood, 1.0), 2.0)) + z.kb
-	for p in players:                                 # non sta dentro chi sta mordendo
+	for p in players:                                 # does not stand inside the one it is biting
 		var d: Vector2 = z.pos - players[p]
 		var m := d.length()
 		if m < 0.62 and m > 0.001 and p > 0:
@@ -669,8 +675,11 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		var lat := Vector2(-e.dir.y, e.dir.x)
 		var r: Vector2 = z.pos + step - e.pos
 		var depth: float = r.dot(e.dir)
+		var was: float = (z.pos - e.pos).dot(e.dir)
 		if not e.open:
 			depth = minf(depth, -0.5)
+		elif hold and was <= 0.0:
+			depth = minf(depth, maxf(was, -0.5))
 		elif z.state == S.BREAK or z.state == S.BREAK_LOW:
 			depth = minf(depth, -0.3)
 		z.pos = e.pos + e.dir * depth + lat * clampf(r.dot(lat), -0.5, 0.5)
@@ -689,7 +698,7 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) ->
 		z.grip -= dmg
 		if z.grip <= 0.0 and z.hp > 0.0:
 			z.stun = maxf(z.stun, 1.2)
-	if z.hp <= 0.0 and DB.ZOMBIES[z.type].has("boom"):      # chi esplode va in pezzi, comunque muoia
+	if z.hp <= 0.0 and DB.ZOMBIES[z.type].has("boom"):      # exploders go to pieces, however they die
 		by = {"how": "blast"}
 	if by.get("how", "") != "":
 		_gore(z, dir, by)
@@ -708,18 +717,18 @@ func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) ->
 	return false
 
 
-## Il colpo si vede: pezzi che si staccano, corpo che reagisce.
+## The hit shows: pieces come off, the body reacts.
 func _gore(z: Z, dir: Vector2, by: Dictionary) -> void:
 	var dead := z.hp <= 0.0
-	if not dead and (z.entry >= 0 or leaping(z)):      # sulla porta spinge e basta; in volo non cade
+	if not dead and (z.entry >= 0 or leaping(z)):      # on the door it only pushes; in mid-air it does not fall
 		return
 	var g := Gore.strike(z, dir, by, dead, gore_rng)
-	if z.act > 0.0 and not g.part and not by.how in ["bat", "homer"]:      # a metà di un'azione un colpo qualsiasi non lo distrae
+	if z.act > 0.0 and not g.part and not by.how in ["bat", "homer"]:      # halfway through an action an ordinary hit does not distract it
 		g.clip = ""
 	z.cut |= g.part
 	if not dead and g.clip != "":
 		z.react = g.secs + 0.5
-		if g.secs > 0.5 and (g.secs > 0.8 or z.state != S.ATTACK):      # un graffio non ferma né un passo né un morso
+		if g.secs > 0.5 and (g.secs > 0.8 or z.state != S.ATTACK):      # a scratch stops neither a step nor a bite
 			z.stun = maxf(z.stun, g.secs * (1.0 if g.part else 0.6 * minf(1.0, DB.ZOMBIES[z.type].get("kb", 1.0) + 0.1)))
 	if g.clip != "" or g.part:
 		hurt.emit(z.id, g.clip, g.part, by.how, g.secs, dir)
@@ -732,7 +741,7 @@ func effects(z: Z, src: Dictionary) -> void:
 		z.stun_as = src.as
 
 
-## Getto o fendente: tutti quelli nell'arco davanti, senza muri di mezzo.
+## Jet or swing: everyone in the arc ahead, with no walls in between.
 func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	var kills := 0
 	var hits := 0
@@ -750,7 +759,7 @@ func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	return {"end": minf(wpn.range, room.ray(o, d, wpn.range)), "hits": hits, "kills": kills, "pts": PackedVector2Array()}
 
 
-## Fulmine: prende il primo sulla linea di tiro (tolleranza ampia) e salta ai vicini.
+## Lightning: takes the first on the line of fire (wide tolerance) and jumps to its neighbours.
 func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	var reach := room.ray(o, d, wpn.range)
 	var cur: Z = null
@@ -780,7 +789,7 @@ func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	return {"end": bt if pts.size() > 0 else reach, "hits": 0, "kills": kills, "pts": pts}
 
 
-## Colpo istantaneo: restituisce {"end": distanza, "hits": n, "kills": n}.
+## Instant hit: returns {"end": distance, "hits": n, "kills": n}.
 func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionary:
 	var reach := room.ray(o, d, wpn.range)
 	var found: Array = []
@@ -812,7 +821,7 @@ func in_radius(p: Vector2, r: float) -> Array[Z]:
 	return out
 
 
-## Tipo da far comparire fra quelli in servizio, secondo piano e minuti di assedio. Salendo gli impiegati si diradano; chi debutta si fa vedere (non i colossi: sarebbe un picco).
+## Type to spawn among those on duty, by floor and minutes of siege. Higher up clerks thin out; a debut gets noticed (not the colossi: that would be a spike).
 func pick_type(level: int, t: float) -> int:
 	var ws := PackedFloat32Array()
 	var tot := 0.0
@@ -837,7 +846,7 @@ func in_rect(r: Rect2) -> Array[Z]:
 	return out
 
 
-## Istantanee per la rete: 9 byte per zombie, in pacchetti sotto l'MTU.
+## Network snapshots: 9 bytes per zombie, in packets below the MTU.
 func snapshots() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = []
 	var i := 0

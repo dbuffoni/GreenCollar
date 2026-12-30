@@ -1,10 +1,10 @@
 class_name HordeBody
 extends Resource
-## Un corpo dell'orda già pronto: mesh ridotte, pose cotte in texture, mani. Lo prepara tools/anims/bake_staff.gd.
-@export var key := ""                      # impronta delle tabelle con cui è stato cotto
+## A horde body ready to use: reduced meshes, poses baked into a texture, hands. Made by tools/anims/bake_staff.gd.
+@export var key := ""                      # fingerprint of the tables it was baked with
 @export var mesh: ArrayMesh
 @export var shadow: ArrayMesh
 @export var bones: ImageTexture
-@export var clips := {}                    # clip -> [prima riga, durata s, loop, velocità m/s, sporgenza, sporgenza bassa]
-@export var rest := PackedVector3Array()   # per osso: articolazione a riposo, nel modello (serve ai tagli)
-@export var hand := PackedFloat32Array()   # per riga: mano destra (12 numeri) nel modello
+@export var clips := {}                    # clip -> [first row, length s, loop, speed m/s, reach, low reach]
+@export var rest := PackedVector3Array()   # per bone: joint at rest, in the model (needed by the cuts)
+@export var hand := PackedFloat32Array()   # per row: right hand (12 numbers) in the model

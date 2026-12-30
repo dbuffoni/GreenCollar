@@ -1,5 +1,5 @@
 extends SceneTree
-## Menu e pausa: da soli il gioco si ferma, si riprende, si torna al menu e si ricomincia. Con un argomento salva due foto.
+## Menu and pause: alone the game stops, resumes, goes back to the menu and starts again. With an argument it saves two photos.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -26,26 +26,26 @@ func _initialize() -> void:
 	m._solo()
 	var first: World = m.world
 	m._solo()
-	ok(m.world == first and m.find_children("*", "World", true, false).size() <= 1, "due clic su Gioca: una partita sola")
+	ok(m.world == first and m.find_children("*", "World", true, false).size() <= 1, "two clicks on Play: one game only")
 	await create_timer(0.4).timeout
 	await esc()
 	var t: float = m.world.phase_t
 	await create_timer(0.3).timeout
-	ok(paused and m.pause.visible and m.world.phase_t == t, "Esc ferma il gioco da soli")
-	await shot("pausa")
+	ok(paused and m.pause.visible and m.world.phase_t == t, "Esc stops the game when alone")
+	await shot("pause")
 	await esc()
 	await create_timer(0.3).timeout
-	ok(not paused and m.world.phase_t > t, "Esc riprende")
+	ok(not paused and m.world.phase_t > t, "Esc resumes")
 	await esc()
 	m._back("x")
-	ok(not paused and m.menu.visible and m.world == null, "torna al menu")
+	ok(not paused and m.menu.visible and m.world == null, "goes back to the menu")
 	await create_timer(0.2).timeout
 	m._solo()
 	await create_timer(0.4).timeout
-	ok(m.world.phase_t > 0.1 and m.world.me() != null, "nuova partita dopo il menu")
-	var z: int = Save.num("zombie"); var r: int = Save.num("partite")
+	ok(m.world.phase_t > 0.1 and m.world.me() != null, "new game after the menu")
+	var z: int = Save.num("zombies"); var r: int = Save.num("runs")
 	m.world.kills = 7
 	m.world.cl_phase(World.P.OVER, 1.0, false); m.world.cl_phase(World.P.OVER, 1.1, false)
-	ok(Save.num("zombie") == z + 7 and Save.num("partite") == r + 1, "i primati contano una volta sola")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	ok(Save.num("zombies") == z + 7 and Save.num("runs") == r + 1, "records count only once")
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

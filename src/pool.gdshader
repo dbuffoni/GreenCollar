@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_never, shadows_disabled;
-// Chiazza sul pavimento: acqua (scura e lucida) o acido (verde, con bolle).
+// Patch on the floor: water (dark and shiny) or acid (green, with bubbles).
 uniform vec4 tint : source_color;
 uniform float acid = 0.0;
 uniform float seed = 0.0;

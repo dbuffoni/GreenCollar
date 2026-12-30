@@ -1,5 +1,5 @@
 extends SceneTree
-## Ritmo di fuoco: grilletto premuto 3 s per ogni arma (a ripetizione rapida per quelle a colpo singolo). E la forza della mischia.
+## Rate of fire: trigger held for 3 s for every weapon (rapid clicks for single-shot ones). And the strength of melee.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -22,7 +22,7 @@ func _initialize() -> void:
 		var d: Dictionary = DB.WEAPONS[i]
 		p.weapon = i; p.ammo[i] = [d.mag, 0]; p.reloading = 0.0; p.cooldown = 0.0; p._burst = 0; p._spin = 0.0
 		var times: Array[float] = []
-		for k in 360:                                      # 120 passi al secondo
+		for k in 360:                                      # 120 steps per second
 			p.cooldown -= 1.0 / 120.0
 			var before: int = p.ammo[i][0]
 			p._shoot({"fire": true, "fire_just": true, "reload": false})
@@ -30,12 +30,12 @@ func _initialize() -> void:
 		by[d.id] = times
 		var n := times.filter(func(t: float) -> bool: return t < 2.0).size()
 		dps[d.id] = n * d.dmg * d.pellets / 2.0
-		print("       %-13s %4.1f colpi/s   %4.0f danni/s se vanno tutti a segno" % [d.id, n / 2.0, dps[d.id]])
+		print("       %-13s %4.1f shots/s   %4.0f damage/s if they all hit" % [d.id, n / 2.0, dps[d.id]])
 	var gap := func(id: String, k: int) -> float: return by[id][k + 1] - by[id][k]
-	ok(gap.call("rifle", 0) < 0.1 and gap.call("rifle", 1) < 0.1 and gap.call("rifle", 2) > 0.3, "fucile d'assalto: raffiche da tre")
-	ok(gap.call("lmg", 0) > gap.call("lmg", 25) * 2.0, "mitragliatrice: parte lenta e prende giri")
-	ok(by.smg.size() == 45 and by.smg[-1] < 2.4, "mitraglietta: 20 colpi al secondo")
-	ok(gap.call("dbarrel", 0) < 0.15, "doppietta: due canne quasi insieme")
+	ok(gap.call("rifle", 0) < 0.1 and gap.call("rifle", 1) < 0.1 and gap.call("rifle", 2) > 0.3, "assault rifle: bursts of three")
+	ok(gap.call("lmg", 0) > gap.call("lmg", 25) * 2.0, "machine gun: starts slow and spins up")
+	ok(by.smg.size() == 45 and by.smg[-1] < 2.4, "submachine gun: 20 shots per second")
+	ok(gap.call("dbarrel", 0) < 0.15, "double-barrel: two barrels almost together")
 	for id in w.room.furn.keys(): w.cl_furn_gone(id)
 	var bat := DB.WEAPONS.find_custom(func(d: Dictionary) -> bool: return d.id == "bat")
 	p.pos = w.room.nearest_free(w.room.start)
@@ -50,7 +50,7 @@ func _initialize() -> void:
 		return out
 	ring.call(0)
 	w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]))
-	ok(w.horde.list.is_empty(), "mazza: un fendente stende cinque camminatori al piano 6")
+	ok(w.horde.list.is_empty(), "bat: one swing floors five walkers on floor 6")
 	w._homers.clear()
 	var brute: Horde.Z = ring.call(3)[2]
 	var hp: Array[float] = [brute.hp]
@@ -58,6 +58,6 @@ func _initialize() -> void:
 		brute.pos = p.pos + Vector2(0.9, 0)
 		w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]))
 		hp.append(brute.hp)
-	ok(is_equal_approx(hp[2] - hp[3], 2.0 * (hp[0] - hp[1])), "mazza: il terzo colpo di fila è un fuoricampo")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	ok(is_equal_approx(hp[2] - hp[3], 2.0 * (hp[0] - hp[1])), "bat: the third hit in a row is a home run")
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

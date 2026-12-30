@@ -1,18 +1,18 @@
 extends RefCounted
-## Accessori in Godot: caricamento di un glb a runtime e aggancio ai socket del personaggio.
-## I personaggi della pipeline hanno nodi "socket_<nome>" (hand_r, hand_l, head, face, back, hip_r, hip_l) sotto
-## BoneAttachment3D: l'accessorio si aggancia con trasformazione identità. Per le mani aggiunge la posa di presa.
-##   var P = preload("props.gd")   # (nel progetto: res://tools/props.gd; nei pacchetti: accanto alla .tscn)
-##   var grip = P.equip(personaggio, P.load_glb("pistola.glb"), "hand_r", {"trigger_finger": true})
+## Accessories in Godot: loading a glb at runtime and attaching it to the character's sockets.
+## Pipeline characters have "socket_<name>" nodes (hand_r, hand_l, head, face, back, hip_r, hip_l) under
+## BoneAttachment3D: the accessory attaches with an identity transform. For hands it adds the holding pose.
+##   var P = preload("props.gd")   # (in the project: res://tools/props.gd; in packages: next to the .tscn)
+##   var grip = P.equip(character, P.load_glb("pistol.glb"), "hand_r", {"trigger_finger": true})
 
-const Grip := preload("prop_grip.gd")     # percorso relativo: funziona anche copiato nei pacchetti
+const Grip := preload("prop_grip.gd")     # relative path: also works when copied into packages
 
 
 static func load_glb(path: String) -> Node3D:
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	if doc.append_from_file(path, st) != OK:
-		push_error("glb non leggibile: " + path)
+		push_error("unreadable glb: " + path)
 		return null
 	return doc.generate_scene(st)
 
@@ -20,11 +20,11 @@ static func load_glb(path: String) -> Node3D:
 static func find_socket(character: Node, socket: String) -> Node3D:
 	var s := character.find_child("socket_" + socket, true, false)
 	if s == null:
-		push_error("socket non trovato: socket_" + socket)
+		push_error("socket not found: socket_" + socket)
 	return s
 
 
-## Aggancia prop al socket; restituisce il modificatore della presa (o null se il socket non è una mano).
+## Attaches prop to the socket; returns the grip modifier (or null if the socket is not a hand).
 static func equip(character: Node, prop: Node3D, socket: String, grip := {}) -> Node:
 	var s := find_socket(character, socket)
 	if s == null:
@@ -37,7 +37,7 @@ static func equip(character: Node, prop: Node3D, socket: String, grip := {}) -> 
 		return null
 	var sk: Skeleton3D = character.find_children("*", "Skeleton3D", true, false)[0]
 	var side := "Right" if socket == "hand_r" else "Left"
-	for c in sk.get_children():          # una sola presa per mano
+	for c in sk.get_children():          # one grip per hand
 		if c.get_script() == Grip and c.side == side:
 			c.queue_free()
 	var g := Grip.new()

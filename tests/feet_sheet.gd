@@ -1,6 +1,6 @@
 extends SceneTree
-## Piedi a terra e postura di ogni giocatore, sulla mesh vera in posa. -- [marine p02_curling ...]   (headless)
-## Stampa per clip la quota del punto più basso (mm): vicino a 0 = appoggia; negativo = affonda.
+## Feet on the ground and posture of every player, on the real posed mesh. -- [marine p02_curling ...]   (headless)
+## Prints per clip the height of the lowest point (mm): close to 0 = grounded; negative = sinking.
 const CLIPS := ["idle", "walk", "run", "pistol_idle", "pistol_shoot", "x/rifle_run", "x/push_desk", "x/place_trap", "x/revive", "x/get_up", "death"]
 func _initialize() -> void:
 	await process_frame
@@ -37,7 +37,7 @@ func _initialize() -> void:
 			if absf(mean) > 0.04: fails += 1
 		ap.play("pistol_idle"); ap.seek(0.0, true)
 		var chest := sk.get_bone_global_pose(sk.find_bone("Chest")).origin; var foot := (sk.get_bone_global_pose(sk.find_bone("LeftFoot")).origin + sk.get_bone_global_pose(sk.find_bone("RightFoot")).origin) * 0.5
-		print("%s  minimo/medio mm: %s   petto avanti ai piedi %d mm" % [id, "  ".join(line), roundi((chest.z - foot.z) * 1000)])
+		print("%s  lowest/average mm: %s   chest ahead of the feet %d mm" % [id, "  ".join(line), roundi((chest.z - foot.z) * 1000)])
 		n.free()
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d clip con i piedi staccati o affondati" % fails)
+	print("RESULT: ", "all ok" if fails == 0 else "%d clips with floating or sinking feet" % fails)
 	quit(fails)

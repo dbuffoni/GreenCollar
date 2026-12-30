@@ -1,9 +1,9 @@
 class_name HordeBaker
 extends RefCounted
-## Prepara un corpo dell'orda: riduce la mesh e cuoce tutte le pose in una texture. Gira una volta sola, vedi tools/anims/bake_staff.gd.
+## Prepares a horde body: reduces the mesh and bakes every pose into a texture. Runs only once, see tools/anims/bake_staff.gd.
 
-## clip -> [animazione, inizio, fine, loop, fotogrammi di sutura]. Con sutura la coda sfuma nell'inizio.
-## Gli attacchi durano 1 s di gioco e colpiscono al 45%, come decide il server. Se una "" manca, la variante non si usa.
+## clip -> [animation, start, end, loop, seam frames]. With a seam the tail fades into the start.
+## Attacks last 1 s of game time and land at 45%, as the server decides. If a "" is missing, the variant is not used.
 const CLIPS := {
 	"idle": ["idle", 0.0, -1.0, true, 0], "walk": ["walk", 0.0, -1.0, true, 0], "sprint": ["sprint", 0.0, -1.0, true, 0],
 	"attack": ["attack", 0.7, 2.7, true, 0], "stun": ["reaction", 0.0, 1.6, true, 0], "death": ["death", 0.0, -1.0, false, 0],
@@ -19,7 +19,7 @@ const CLIPS := {
 	"shocked": ["electrocuted", 0.0, -1.0, true, 8], "fallen": ["knockdown", 0.15, -1.0, false, 0],
 	"death_back": ["death_back", 0.7, -1.0, false, 0], "death_crumple": ["death_crumple", 0.2, -1.0, false, 0],
 	"death_spin": ["death_spin", 0.6, -1.0, false, 0],
-	# andature comuni in più, dalla più lenta alla più veloce (velocità in Gait.SPEED)
+	# extra shared gaits, from slowest to fastest (speeds in Gait.SPEED)
 	"walk_drag": ["walk_drag", 0.0, -1.0, true, 0],
 	"walk_bent": ["walk_bent", 0.0, -1.0, true, 0],
 	"walk_stiff": ["walk_stiff", 0.0, -1.0, true, 0],
@@ -36,7 +36,7 @@ const CLIPS := {
 	"run_flail": ["run_flail", 0.0, -1.0, true, 0],
 	"run_fast": ["run_fast", 0.0, -1.0, true, 0],
 }
-## Reazioni ai colpi e morti di Gore. Tagliate intorno al colpo.
+## Reactions to hits and deaths from Gore. Trimmed around the hit.
 const HITS := {
 	"hit_left": ["hit_left", 1.0, 1.75, false, 0],
 	"hit_right": ["hit_right", 0.1, 1.0, false, 0],
@@ -61,7 +61,7 @@ const HITS := {
 	"death_bat_c": ["death_bat_c", 0.3, 2.98, false, 0],
 	"death_cut": ["death_cut", 1.0, 3.2, false, 0],
 }
-## Animazioni solo sue: walk = andatura, act e act2 = azioni speciali. Stesso formato di CLIPS.
+## Animations of its own: walk = gait, act and act2 = special actions. Same format as CLIPS.
 const OWN := {
 	"z01_ceo": {"walk_own": ["ceo_walk", 0.0, -1.0, true, 0], "act": ["ceo_point", 0.15, 2.2, false, 0], "act2": ["ceo_rage", 0.0, 2.0, false, 0]},
 	"z02_director": {"walk_own": ["director_walk", 0.0, -1.0, true, 0], "act": ["director_call", 0.2, 2.4, false, 0]},
@@ -74,15 +74,15 @@ const OWN := {
 	"z09_cleaner": {"walk_own": ["cleaner_walk", 0.0, -1.0, true, 0], "act": ["cleaner_splash", 0.7, 2.3, false, 0]},
 	"z10_guard": {"walk_own": ["guard_walk", 0.0, -1.0, true, 0], "act": ["guard_shoot", 0.8, 2.9, false, 0], "act2": ["guard_empty", 0.6, 2.8, false, 0]},
 }
-## Gradi di cui allargare le braccia, per i corpi robusti: le animazioni nascono su uno scheletro snello.
+## Degrees to spread the arms, for sturdy bodies: the animations are made on a slim skeleton.
 const ARMS := {"z03_manager": 10.0, "z06_accountant": 8.0, "z08_janitor": 6.0, "z09_cleaner": 8.0, "z01_ceo": 4.0}
 
-## Osso -> spessore del corpo davanti a quel punto, in metri.
+## Bone -> thickness of the body in front of that point, in metres.
 const REACH := {"Head": 0.13, "Chest": 0.15, "Spine2": 0.15, "LeftHandMiddle1": 0.09, "RightHandMiddle1": 0.09, "LeftForeArm": 0.06, "RightForeArm": 0.06,
 	"LeftShin": 0.08, "RightShin": 0.08, "LeftToeBase": 0.09, "RightToeBase": 0.09}
 
 
-## Mesh senza scheletro (ossa e pesi in CUSTOM0/1), ridotta al primo livello sotto max_tris.
+## Mesh without a skeleton (bones and weights in CUSTOM0/1), reduced to the first level below max_tris.
 static func static_mesh(m: Mesh, max_tris: int, mouth := Vector3.ZERO, fine := false, rest := PackedVector3Array()) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var im := ImporterMesh.new()
@@ -110,14 +110,14 @@ static func static_mesh(m: Mesh, max_tris: int, mouth := Vector3.ZERO, fine := f
 	if not rest.is_empty():
 		HordePose.strays(a, rest)
 	if mouth != Vector3.ZERO:
-		HordePose.mouth_mesh(a, mouth, 7, 9, fine)      # Head e Jaw nello scheletro comune
+		HordePose.mouth_mesh(a, mouth, 7, 9, fine)      # Head and Jaw in the shared skeleton
 	var out := ArrayMesh.new()
 	var f := Mesh.ARRAY_CUSTOM_RGBA_FLOAT
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (f << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (f << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 	return out
 
 
-## Solo meno triangoli, materiale compreso.
+## Fewer triangles only, material included.
 static func light(m: Mesh, max_tris: int) -> ArrayMesh:
 	var a := m.surface_get_arrays(0)
 	var im := ImporterMesh.new()
@@ -136,7 +136,7 @@ static func key(body: String) -> String:
 	return str(hash([CLIPS, HITS, OWN[body], ARMS.get(body, 0.0), REACH, HordeView.SMASH, HordePose.key()]))
 
 
-## scene: il modello, coi socket; sk e ap: scheletro e animazioni dello stesso rig. speeds: animazione -> m/s.
+## scene: the model, with its sockets; sk and ap: skeleton and animations of the same rig. speeds: animation -> m/s.
 static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlayer, mi: MeshInstance3D, speeds: Dictionary) -> HordeBody:
 	var out := HordeBody.new()
 	out.key = key(body)
@@ -159,7 +159,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 	var rest: Array = feet.map(func(i: int) -> float: return (rel * sk.get_bone_global_rest(i)).origin.y)
 	var trunk := HordePose.sample(out.shadow, false)
 	var whole := HordePose.sample(out.shadow, true)
-	var size := 1.0                                # statura in gioco: le altezze di porte e mobili sono in metri veri
+	var size := 1.0                                # height in the game: doors and furniture are in real metres
 	for z in DB.ZOMBIES:
 		if z.body == body:
 			size = z.scale
@@ -172,28 +172,28 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 	for c: String in all:
 		var d: Array = all[c]
 		if not ap.has_animation(d[0]):
-			push_error("%s: manca l'animazione %s" % [body, d[0]])
+			push_error("%s: animation %s is missing" % [body, d[0]])
 			continue
 		var an := ap.get_animation(d[0])
 		var end: float = d[2] if d[2] > 0.0 else an.length
 		var frames := int(round((end - d[1]) * 30.0))
 		var first := row * bn * 12
 		ap.play(d[0])
-		var far := 0.0                             # quanto si sporge in avanti, tutto il corpo e solo sotto il metro scarso
+		var far := 0.0                             # how far it leans forward, the whole body and only below about a metre
 		var far_low := 0.0
-		# il bacino delle animazioni sta all'altezza di uno scheletro alto 1,78: i più bassi galleggerebbero, i più alti affonderebbero
+		# the hips of the animations sit at the height of a 1.78 m skeleton: shorter ones would float, taller ones would sink
 		var lift := INF
 		for f in frames:
 			ap.seek(minf(d[1] + f / 30.0, an.length - 0.01), true)
 			for k in feet.size():
 				lift = minf(lift, (rel * sk.get_bone_global_pose(feet[k])).origin.y - rest[k])
 		lift = clampf(lift, -0.12, 0.12)
-		var still: bool = c in ["stun", "shocked", "act", "act2", "trip", "trip_fall"] or c.begins_with("attack") or c.begins_with("hit_") or c.begins_with("lose_") or c in HordeView.SMASH      # restano sul posto: la posizione la decide il server
+		var still: bool = c in ["stun", "shocked", "act", "act2", "trip", "trip_fall"] or c.begins_with("attack") or c.begins_with("hit_") or c.begins_with("lose_") or c in HordeView.SMASH      # they stay on the spot: the server decides the position
 		var blow: Dictionary = HordePose.STRIKE.get(c, {})
 		var nb := HordePose.beats(c, frames / 30.0) if not blow.is_empty() else 0
-		if blow.get("hands", "") == "LR":            # destra e sinistra: battute pari, così il giro si chiude
+		if blow.get("hands", "") == "LR":            # right and left: an even number of beats, so the cycle closes
 			nb += nb % 2
-		# posa del fotogramma ff, senza ancora le mani a segno; restituisce lo spostamento sul posto
+		# pose of frame ff, hands not on target yet; returns the shift on the spot
 		var pose := func(ff: int) -> Transform3D:
 			ap.seek(minf(d[1] + ff / 30.0, an.length - 0.01), true)
 			var u := float(ff) / frames
@@ -215,7 +215,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 			for i in bn:
 				m.append(fix * rel * sk.get_bone_global_pose(bone_of[i]) * skin.get_bind_pose(i))
 			return m
-		var face := 0.0                              # dove sta la faccia del mobile, per i colpi
+		var face := 0.0                              # where the face of the furniture is, for the hits
 		if nb > 0:
 			var body_far := -INF
 			var arm := 0.0
@@ -227,7 +227,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 					body_far = maxf(body_far, HordePose.front(trunk, mats.call(fix), 0.0, 0.80 / size if blow.get("top", false) else INF))
 					arm = maxf(arm, (fix * rel * sk.get_bone_global_pose(sk.find_bone("LeftArm"))).origin.z)
 			face = body_far if blow.hands == "" else maxf(body_far + 0.03, arm + (0.12 if blow.get("top", false) else 0.40))
-			if blow.hands != "":                       # chinandosi per colpire il corpo avanza ancora: la faccia sta dove il busto non la passa
+			if blow.hands != "":                       # when bending to hit the body still moves forward: the face sits where the torso does not pass it
 				for n in 4:
 					var past := -INF
 					for f in frames:
@@ -238,13 +238,13 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 					if past <= face - 0.01:
 						break
 					face = past + 0.015
-		for f in frames + 2:                       # due righe in più: interpolazione e chiusura del loop
+		for f in frames + 2:                       # two extra rows: interpolation and loop closing
 			var ff := f % frames if d[3] else mini(f, frames - 1)
 			var fix: Transform3D = pose.call(ff)
 			var mix := clampf((ff - (frames - 1 - d[4])) / float(d[4] + 1), 0.0, 1.0) if d[4] > 0 else 0.0
 			if nb > 0:
 				var beat := float(ff) / frames * nb
-				if blow.hands == "":                       # di peso: il corpo intero cade in avanti sui piedi finché tocca
+				if blow.hands == "":                       # with its weight: the whole body falls forward on its feet until it touches
 					var k := HordePose.hit(fposmod(beat, 1.0))
 					var ms: Array = mats.call(fix)
 					var a0 := deg_to_rad(-16.0)
@@ -288,7 +288,7 @@ static func bake(body: String, scene: Node3D, sk: Skeleton3D, ap: AnimationPlaye
 	return out
 
 
-## Allarga le braccia dal busto, solo quando pendono: alzate o tese in avanti restano come sono.
+## Spreads the arms from the torso, only when they hang: raised or stretched forward they stay as they are.
 static func _open_arms(sk: Skeleton3D, a: float) -> void:
 	if a <= 0.0:
 		return
@@ -302,11 +302,11 @@ static func _open_arms(sk: Skeleton3D, a: float) -> void:
 		sk.set_bone_pose_rotation(i, pb.inverse() * add * pb * sk.get_bone_pose_rotation(i))
 
 
-## Rabbia: busto e testa caricano indietro e si scagliano sull'ostacolo insieme alle mani. beat: colpi trascorsi, frazione compresa.
+## Rage: torso and head wind up backwards and hurl themselves at the obstacle with the hands. beat: hits so far, fraction included.
 static func _rage(sk: Skeleton3D, beat: float, low: bool, power := 1.0) -> void:
 	var u := fposmod(beat, 1.0)
 	var k := -0.75 * smoothstep(0.0, 0.5, u) if u < 0.5 else (lerpf(-0.75, 1.0, smoothstep(0.5, 0.66, u)) if u < 0.66 else 1.0 - smoothstep(0.66, 1.0, u))
-	var shake := sin(beat * TAU * 3.0) * 0.10                            # la testa si agita fra un colpo e l'altro
+	var shake := sin(beat * TAU * 3.0) * 0.10                            # the head tosses between one hit and the next
 	for b: Array in [["Spine1", 0.10], ["Spine2", 0.12], ["Chest", 0.10], ["Neck1", 0.20], ["Head", 0.24]]:
 		var i := sk.find_bone(b[0])
 		if i < 0:

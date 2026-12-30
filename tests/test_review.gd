@@ -1,6 +1,6 @@
 extends SceneTree
-## Catalogo e revisione dei personaggi. Senza argomenti: controlli senza grafica. Con finestra e -- cartella Z04.A32@0.4 …: foto vere.
-## foglio=Z04 mette in un'immagine sola tutte le animazioni di quel personaggio, a metà gesto.
+## Catalogue and character review. No arguments: checks without graphics. With a window and -- folder Z04.A32@0.4 …: real photos.
+## sheet=Z04 puts all the animations of that character in one image, halfway through.
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
@@ -40,16 +40,16 @@ func _initialize() -> void:
 			if not Catalog.clips(b).has(c): bad.append(b + "/" + c)
 	for z in DB.ZOMBIES:
 		if z.body != "" and not Catalog.PEOPLE.has(z.body): bad.append(z.body)
-	ok(bad.is_empty(), "%d codici univoci, ognuno con nome e descrizione, nessuna animazione fuori catalogo %s" % [seen.size(), bad])
-	ok(FileAccess.get_file_as_string("res://CATALOGO.md") == Catalog.markdown(), "CATALOGO.md è aggiornato (altrimenti: tools/catalogo.gd)")
+	ok(bad.is_empty(), "%d unique codes, each with a name and description, no animation outside the catalogue %s" % [seen.size(), bad])
+	ok(FileAccess.get_file_as_string("res://CATALOG.md") == Catalog.markdown(), "CATALOG.md is up to date (otherwise: tools/catalog.gd)")
 	bad = []
-	for b: String in Catalog.bodies():                   # chi inciampa è spostato dal server: la clip deve restare sul posto
+	for b: String in Catalog.bodies():                   # a tripping zombie is moved by the server: the clip must stay on the spot
 		var h: HordeBody = load("res://assets/characters/staff/%s.res" % b)
 		for c in ["trip", "trip_fall"]:
 			for f in int(h.clips[c][1] * 30.0):
 				var o: int = (int(h.clips[c][0]) + f) * 12
 				if Vector2(h.hand[o + 3], h.hand[o + 11]).length() > 1.1: bad.append(Catalog.code(b, c))
-	ok(bad.is_empty(), "l'inciampo resta sul posto %s" % [bad])
+	ok(bad.is_empty(), "the trip stays on the spot %s" % [bad])
 	bad = []
 	r.sound = true
 	for b: String in Catalog.bodies():
@@ -59,27 +59,27 @@ func _initialize() -> void:
 			var lap := (r.length() / r.rate() + 1.0)
 			for i in 12: r._process(lap / 10.0)
 			if not (r.t >= 0.0 and r.t <= r.length()) or r._v.clip != c: bad.append(Catalog.code(b, c))
-			if r._hv.bodies[b].n != 1: bad.append("non disegnato " + Catalog.code(b, c))
-	ok(bad.is_empty(), "tutte le animazioni scorrono con i loro oggetti %s" % [bad])
+			if r._hv.bodies[b].n != 1: bad.append("not drawn " + Catalog.code(b, c))
+	ok(bad.is_empty(), "every animation plays with its props %s" % [bad])
 	r.pick("z08_janitor", "act")
 	r.seek(1.0)
 	var a := r._set.get_child(-1).position as Vector3
 	r.seek(2.2)
 	r.seek(1.0)
-	ok(a == r._set.get_child(-1).position, "stesso istante, stessa scena, anche tornando indietro")
+	ok(a == r._set.get_child(-1).position, "same instant, same scene, even going back")
 	r.pick("z08_janitor", Catalog.clips("z08_janitor").back())
 	await key(KEY_DOWN)
-	ok(r.clip == "idle" and r.body == "z08_janitor", "giù: animazione successiva, dall'ultima si ricomincia")
+	ok(r.clip == "idle" and r.body == "z08_janitor", "down: next animation, from the last one it starts again")
 	await key(KEY_PAGEDOWN)
-	ok(r.body == "z09_cleaner", "pag giù: personaggio successivo")
+	ok(r.body == "z09_cleaner", "page down: next character")
 	await key(KEY_RIGHT)
-	ok(not r.playing, "frecce: un fotogramma alla volta, in pausa")
+	ok(not r.playing, "arrows: one frame at a time, paused")
 	await key(KEY_ESCAPE)
 	await process_frame
-	ok(m.review == null and m.dev.visible, "Esc torna alla modalità sviluppatore")
+	ok(m.review == null and m.dev.visible, "Esc goes back to developer mode")
 	await key(KEY_ESCAPE)
-	ok(m.menu.visible and not m.dev.visible, "Esc torna al menu")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	ok(m.menu.visible and not m.dev.visible, "Esc goes back to the menu")
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	Sfx.silence()
 	await create_timer(0.2).timeout
 	quit(fails)
@@ -87,9 +87,9 @@ func _initialize() -> void:
 func photos(r: Review, list: Array) -> void:
 	root.unfocusable = true
 	for a: String in list:
-		if a.begins_with("passi=") or a.begins_with("impatti="):      # tutte le andature comuni, o gli impatti: cinque istanti l'una
+		if a.begins_with("gaits=") or a.begins_with("hits="):      # all the shared gaits, or the impacts: five instants each
 			var b: String = Catalog.find(a.get_slice("=", 1) + ".A01")[0]
-			var gs: Array = Gait.SPEED.keys() if a.begins_with("passi=") else Catalog.HITS.keys()
+			var gs: Array = Gait.SPEED.keys() if a.begins_with("gaits=") else Catalog.HITS.keys()
 			var big := Image.create(10 * 240, ceili(gs.size() / 2.0) * 200, false, Image.FORMAT_RGB8)
 			r.view(2)
 			r._pitch = 0.2
@@ -107,8 +107,8 @@ func photos(r: Review, list: Array) -> void:
 			DirAccess.remove_absolute(Review.folder.path_join("_t.png"))
 			big.save_png(Review.folder.path_join(a.replace("=", "_") + ".png"))
 			continue
-		if a.begins_with("foglio="):
-			var at := Catalog.find(a.trim_prefix("foglio=") + ".A01")
+		if a.begins_with("sheet="):
+			var at := Catalog.find(a.trim_prefix("sheet=") + ".A01")
 			var cs := Catalog.clips(at[0])
 			var sheet := Image.create(5 * 480, ceili(cs.size() / 5.0) * 270, false, Image.FORMAT_RGB8)
 			for i in cs.size():
@@ -121,10 +121,10 @@ func photos(r: Review, list: Array) -> void:
 				im.resize(480, 270)
 				sheet.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(i % 5 * 480, i / 5 * 270))
 			DirAccess.remove_absolute(Review.folder.path_join("_t.png"))
-			sheet.save_png(Review.folder.path_join(a.trim_prefix("foglio=") + ".png"))
+			sheet.save_png(Review.folder.path_join(a.trim_prefix("sheet=") + ".png"))
 			continue
 		var at := Catalog.find(a.get_slice("@", 0))
 		r.pick(at[0], at[1])
 		r.playing = false
 		r.seek(float(a.get_slice("@", 1)))
-		print("FOTO ", await r.photo())
+		print("PHOTO ", await r.photo())

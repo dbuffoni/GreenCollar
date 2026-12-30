@@ -1,9 +1,9 @@
 class_name Picker
 extends Control
-## Scelta del personaggio: i quattro fianco a fianco in 3D, quello indicato fa un passo avanti sotto la luce.
+## Character choice: the four side by side in 3D, the selected one steps forward into the light.
 signal chosen(hero: int)
-const WIDE := 5.2                  # metri inquadrati in larghezza: una colonna ciascuno
-const BACK := Vector3(0, 1.45, 7.2)
+const WIDE := 5.2                  # metres framed in width: one column each
+const BACK := Vector3(0, 1.1, 7.2)
 
 var focus := 0
 var buttons: Array[Button] = []
@@ -18,7 +18,7 @@ func _ready() -> void:
 	bg.color = Color(0.012, 0.014, 0.02)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fit := AspectRatioContainer.new()              # le colonne restano sotto i personaggi su ogni schermo
+	var fit := AspectRatioContainer.new()              # the columns stay below the characters on any screen
 	fit.ratio = 16.0 / 9.0
 	add_child(fit)
 	fit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,7 +40,7 @@ func _ready() -> void:
 	for i in DB.HEROES.size():
 		row.add_child(_column(i))
 	var t := Label.new()
-	t.text = "CHI FA IL TURNO DI NOTTE?"
+	t.text = "WHO TAKES THE NIGHT SHIFT?"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_size_override("font_size", 40)
 	t.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
@@ -49,7 +49,16 @@ func _ready() -> void:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(t)
 	t.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	t.offset_top = 22
+	t.offset_top = 14
+	var none := Label.new()
+	none.text = "Head office has no information about Interns 01 and 02."
+	none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	none.add_theme_font_size_override("font_size", 16)
+	none.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+	none.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(none)
+	none.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	none.offset_top = -34
 
 
 func _stage() -> void:
@@ -62,7 +71,7 @@ func _stage() -> void:
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.2
-	env.fog_enabled = true                             # il pavimento sfuma nel buio
+	env.fog_enabled = true                             # the floor fades into the dark
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = env.background_color
 	env.fog_depth_begin = 7.8
@@ -73,7 +82,7 @@ func _stage() -> void:
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = rad_to_deg(2.0 * atan(WIDE * 0.5 / BACK.z))
 	_view.add_child(cam)
-	cam.look_at_from_position(BACK, Vector3(0, 0.95, 0))
+	cam.look_at_from_position(BACK, Vector3(0, 0.6, 0))
 	cam.current = true
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-35, 30, 0)
@@ -113,7 +122,7 @@ func _stage() -> void:
 			ap.remove_animation_library(l)
 		ap.add_animation_library("", load(path + "_animations.tres"))
 		ap.play("idle")
-		ap.speed_scale = 0.85 + 0.08 * i                   # ognuno respira per conto suo
+		ap.speed_scale = 0.85 + 0.08 * i                   # each one breathes on its own
 		ap.seek(0.9 * i, true)
 		bodies.append(b)
 	_lamp.position = Vector3(_x(0), 4.6, 2.4)
@@ -121,22 +130,35 @@ func _stage() -> void:
 
 func _column(i: int) -> Button:
 	var b := Button.new()
-	b.text = DB.HEROES[i].name.to_upper()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size", 28)
-	b.add_theme_color_override("font_outline_color", Color.BLACK)
-	b.add_theme_constant_override("outline_size", 10)
-	b.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
-	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.size_flags_stretch_ratio = 1.0
+	b.clip_contents = true
+	var h: Dictionary = DB.HEROES[i]
+	var v := VBoxContainer.new()                       # the words go at the bottom, below the feet
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.add_theme_constant_override("separation", 3)
+	b.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.anchor_top = 0.735
+	v.offset_left = 22
+	v.offset_right = -22
+	for l: Array in [[h.name.to_upper(), 27, Color.WHITE], [h.desc, 18, Color(0.75, 0.8, 0.9)], [h.perk, 18, Color(1.0, 0.8, 0.35)], ["\u201c%s\u201d" % h.bio, 15, Color(0.72, 0.75, 0.8)]]:
+		var t := Label.new()
+		t.text = l[0]
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.add_theme_font_size_override("font_size", l[1])
+		t.add_theme_color_override("font_color", l[2])
+		t.add_theme_color_override("font_outline_color", Color.BLACK)
+		t.add_theme_constant_override("outline_size", 6)
+		v.add_child(t)
 	for st: String in ["normal", "hover", "pressed", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(1, 1, 1, 0.0)
 		sb.border_color = Color(1.0, 0.45, 0.35) if st == "focus" else Color(0, 0, 0, 0)
 		sb.border_width_bottom = 5
 		b.add_theme_stylebox_override(st, sb)
-	# il testo va in basso, sotto i piedi
-	for st: String in ["normal", "hover", "pressed"]:
-		b.get_theme_stylebox(st).content_margin_top = 780.0
 	b.mouse_entered.connect(b.grab_focus)
 	b.focus_entered.connect(func() -> void: focus = i)
 	b.pressed.connect(func() -> void:

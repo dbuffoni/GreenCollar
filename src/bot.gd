@@ -1,15 +1,15 @@
 class_name Bot
 extends RefCounted
-## Giocatore automatico per test di rete, bilanciamento e regressioni. Usa solo i comandi di un giocatore vero.
+## Automatic player for network tests, balancing and regressions. It only uses the controls a real player has.
 var p: Player
-var leave_at := 60.0         # quando va all'uscita
+var leave_at := 60.0         # seconds of siege after which it takes the first lit exit
 var _t := 0.0
 var _plan_t := 0.0
 var _next := PackedInt32Array()
 var _goal := Vector2.ZERO
 var _click := 0.0
 var _did := 0
-var _shove := 0.0            # tempo rimasto a spingere un mobile di mezzo
+var _shove := 0.0            # time left pushing a piece of furniture out of the way
 var _dir := Vector2.ZERO
 var _still := 0.0
 var _was := Vector2.ZERO
@@ -55,7 +55,7 @@ func think(dt: float) -> Dictionary:
 		_prep(c)
 		return c
 	_shove -= dt
-	if p.grab >= 0:                       # sposta il mobile che gli sbarra la strada, poi lo lascia
+	if p.grab >= 0:                       # moves the furniture blocking its way, then lets go
 		c.move = _dir
 		c.use_just = _shove <= 0.0
 		return c
@@ -85,13 +85,13 @@ func think(dt: float) -> Dictionary:
 	if fallen and near > 1.5:
 		to = fallen.pos
 		c.use = p.pos.distance_to(to) < 1.3
-	elif w.phase_t > leave_at:
+	elif w.exit_open and w.phase_t > leave_at:            # never before the square is lit
 		to = w.room.exit.pos + w.room.exit.dir * 0.6
 	if _plan_t <= 0.0:
 		_plan_t = 0.4
 		_route(to)
 	var mv := _go() if p.pos.distance_to(to) > 0.4 else Vector2.ZERO
-	if c.use:
+	if c.use or w.exit_open and w.phase_t > leave_at and w.in_square(p.pos) and not fallen:
 		mv = Vector2.ZERO
 	elif near < 3.0:
 		mv = (mv * 0.5 + push.normalized()).normalized()
@@ -109,7 +109,7 @@ func think(dt: float) -> Dictionary:
 	return c
 
 
-## Oggetto utile più vicino: un'arma se ho solo il revolver, trappole se ho posto.
+## Nearest useful item: a weapon if I only have the revolver, traps if I have room.
 func _want() -> int:
 	var best := -1
 	var bd := 14.0
@@ -123,7 +123,7 @@ func _want() -> int:
 	return best
 
 
-## Preparazione: porta un mobile verso un ingresso, poi piazza trappole davanti.
+## Barricading: carries a piece of furniture to an entrance, then places traps in front.
 func _prep(c: Dictionary) -> void:
 	var w := p.world
 	var e: Dictionary = w.room.entries[(p.peer + _did) % w.room.entries.size()]

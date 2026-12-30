@@ -1,16 +1,19 @@
 class_name RoomView
 extends Node3D
-## Aspetto della stanza: pavimento, muri con spaccato verso la camera, mobili, ingressi, trappole.
+## Look of the room: floor, walls cut away towards the camera, furniture, entrances, traps.
 
 const WALL_H := 2.6
-const BASE_H := 1.05         # la parte bassa di un muro resta sempre piena: si vede che di lì non si passa
-const GHOST := 0.86          # trasparenza della parte alta quando il muro copre la vista
+const BASE_H := 1.05         # the lower part of a wall always stays solid: you can see there is no way through
+const GHOST := 0.86          # transparency of the upper part when the wall blocks the view
 
-## Misure vere di un modello, per appoggiarci le mani e tenere le distanze.
+## Real size of a model, to put hands on it and keep distances.
 class Hull:
-	var half: Vector2          # mezza larghezza e mezza profondità nel mondo
+	var half: Vector2          # half width and half depth in the world
 	func face(n: Vector2) -> float:
 		return absf(n.x) * half.x + absf(n.y) * half.y
+
+const PANE := [Vector2(0.34, 0.80), 0.37, 1.45]      # glass of a door leaf: size, distance from the middle, height
+const WEAR := [0.0, 0.22, 0.50, 0.68, 0.84, 1.0]      # what the glass looks like after each stage: cracks, more cracks, holes, splinters
 
 static var _boxes := {}
 
@@ -35,7 +38,7 @@ static func skin(f: Dictionary) -> Hull:
 	var s := Hull.new()
 	s.half = Vector2(b.size.x, b.size.y if f.toppled else b.size.z) * 0.5
 	if f.type == "plant":
-		s.half = Vector2(0.16, 0.16)                 # conta il vaso, non le foglie
+		s.half = Vector2(0.16, 0.16)                 # the pot counts, not the leaves
 	if f.rot % 2 == 1:
 		s.half = Vector2(s.half.y, s.half.x)
 	return s
@@ -50,17 +53,33 @@ var turrets := {}
 var traps := {}
 var floor_mat: ShaderMaterial
 var exit_light: OmniLight3D
+var exit_square: MeshInstance3D
 var _t := 0.0
 var _flicker: Array[OmniLight3D] = []
 
 static func prop(n: String) -> Node3D:
-	if n == "canister":                                  # lo stesso estintore che si impugna, in piedi e a grandezza di mobile
+	if n == "canister":                                  # the same extinguisher you wield, upright and furniture-sized
 		var o := Node3D.new()
 		var e: Node3D = load("res://assets/props/extinguisher.glb").instantiate()
 		e.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.55), Vector3(0, 0.465, 0.12))
 		o.add_child(e)
 		return o
 	return load("res://assets/props/%s.glb" % n).instantiate()
+
+
+func _square() -> MeshInstance3D:
+	exit_square = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Balance.SQUARE
+	exit_square.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.2, 1.0, 0.45, 0.42)
+	exit_square.material_override = m
+	exit_square.position = Vector3(0, 0.035, Balance.SQUARE.y * 0.5 + 0.1)
+	exit_square.visible = false
+	return exit_square
 
 
 func build(r: Room) -> void:
@@ -108,6 +127,7 @@ func build(r: Room) -> void:
 		node.add_child(prop("exit_frame" if is_exit else e.type + "_frame"))
 		var leaf := prop("door" if is_exit else e.type)
 		node.add_child(leaf)
+		var glass := panes(leaf) if e.type in ["door", "exit"] else []
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.2, 1, 0.4) if is_exit else Color(1, 0.15, 0.08)
 		l.light_energy = 1.4
@@ -116,14 +136,23 @@ func build(r: Room) -> void:
 		node.add_child(l)
 		if is_exit:
 			exit_light = l
-			exit_light.light_energy = 0.4
-		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "bang": 0.0, "open": false})
+			exit_light.light_energy = 0.1
+			node.add_child(_square())
+			var sign3d := Label3D.new()
+			sign3d.text = "EXIT"
+			sign3d.font_size = 96
+			sign3d.outline_size = 20
+			sign3d.pixel_size = 0.004
+			sign3d.modulate = Color(0.45, 1.0, 0.6)
+			sign3d.position = Vector3(0, 2.32, 0.16)
+			node.add_child(sign3d)
+		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "glass": glass, "wear": 0.0, "open": false})
 	for f in r.furn.values():
 		add_furn(f)
 	for i in r.rooms.size():
 		var c := Vector2(r.rooms[i].position) * Room.CELL
 		var s := Vector2(r.rooms[i].size) * Room.CELL
-		for k in 2:                              # due plafoniere lungo il lato maggiore
+		for k in 2:                              # two ceiling lights along the longer side
 			var l := OmniLight3D.new()
 			var t := 0.27 + 0.46 * k
 			l.position = Vector3(c.x + s.x * (t if s.x >= s.y else 0.5), 2.7, c.y + s.y * (0.5 if s.x >= s.y else t))
@@ -141,7 +170,7 @@ func build(r: Room) -> void:
 	floor_mat.set_shader_parameter("tint", ImageTexture.create_from_image(img))
 
 
-## Muri interni: un nodo per muro, alto o ribassato a seconda di dove si trova il giocatore.
+## Inner walls: one node per wall, tall or lowered depending on where the player is.
 func _inner_walls(m: Material) -> void:
 	for wl in room.walls:
 		var n := Node3D.new()
@@ -196,7 +225,7 @@ func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material)
 		side.add_child(mi)
 
 
-## I muri fra camera e stanza restano in piedi: solo la parte alta diventa trasparente, come vetro.
+## Walls between camera and room stay standing: only the upper part turns transparent, like glass.
 func cutaway(cam_dir: Vector2, p: Vector2, dt: float) -> void:
 	for i in inner:
 		var side: float = (i.pos - p.x) * cam_dir.x if i.vert else (i.pos - p.y) * cam_dir.y
@@ -220,7 +249,7 @@ func _ghost(n: Node3D, state: Dictionary, on: bool, dt: float) -> void:
 	state["g"] = g
 	state["set"] = true
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # stipiti e ante a metà strada
+		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # jambs and door leaves halfway
 		m.transparency = g * part
 
 
@@ -244,6 +273,8 @@ func place_furn(f: Dictionary, dur: float) -> void:
 	var pos := Vector3(mid.x, 0, mid.y)
 	var yaw: float = f.rot * PI / 2
 	var m: Node3D = n.get_node("M")
+	if n.has_meta("tw") and n.get_meta("tw").is_valid():      # the previous movement may still be ending: this one takes over
+		n.get_meta("tw").kill()
 	var mt := Transform3D.IDENTITY
 	if f.toppled:
 		var d: Dictionary = DB.FURN[f.type]
@@ -254,15 +285,16 @@ func place_furn(f: Dictionary, dur: float) -> void:
 		m.transform = mt
 		return
 	var tw := create_tween().set_parallel()
+	n.set_meta("tw", tw)
 	tw.tween_property(n, "position", pos, dur)
 	tw.tween_property(n, "rotation:y", n.rotation.y + angle_difference(n.rotation.y, yaw), dur)
 	tw.tween_property(m, "transform", mt, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-var _sway := {}           # id -> oscillazione: molla smorzata, a = inclinazione (radianti) nel verso del mondo
-var _bars := {}           # id -> barra di resistenza, visibile per un po' dopo ogni colpo
+var _sway := {}           # id -> swing: damped spring, a = tilt (radians) in world direction
+var _bars := {}           # id -> resistance bar, visible for a while after every hit
 
-## Colpo sul mobile: sobbalza, si inclina sempre di più man mano che cede e mostra quanto resta.
+## Hit on furniture: it jolts, leans more and more as it gives way and shows how much is left.
 func hurt_furn(id: int, left: float, dir := Vector2.ZERO) -> void:
 	if not furn.has(id):
 		return
@@ -270,7 +302,7 @@ func hurt_furn(id: int, left: float, dir := Vector2.ZERO) -> void:
 	if not f.toppled:
 		var s: Dictionary = _sway.get_or_add(id, {"a": Vector2.ZERO, "v": Vector2.ZERO, "rest": Vector2.ZERO})
 		var push := (dir if dir != Vector2.ZERO else Vector2.from_angle(randf() * TAU)).rotated(randf_range(-0.35, 0.35))
-		var tall: float = DB.FURN[f.type].tall                     # gli alti e leggeri oscillano di più
+		var tall: float = DB.FURN[f.type].tall                     # tall and light ones swing more
 		s.v += push * clampf(0.55 + tall * 0.75, 0.8, 1.9) * (0.75 + 0.6 * (1.0 - left))
 		s.rest = push * 0.05 * (1.0 - left)
 	if not _bars.has(id) or not is_instance_valid(_bars[id].node):
@@ -324,11 +356,51 @@ func highlight(id: int, on: bool) -> void:
 		mi.material_overlay = m
 
 
-## La porta cede: cade nella stanza se c'è posto, altrimenti va in pezzi contro il mobile che la puntellava.
+## Glass in the openings of a door model.
+static func panes(leaf: Node3D) -> Array:
+	var out := []
+	for s: float in [-1.0, 1.0]:
+		var q := QuadMesh.new()
+		q.size = PANE[0]
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://src/glass.gdshader")
+		m.set_shader_parameter("size", PANE[0])
+		m.set_shader_parameter("seed", randf() * 20.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(s * PANE[1], PANE[2], 0)
+		leaf.add_child(mi)
+		out.append({"mat": m, "node": mi, "stage": 0, "late": randf_range(0.0, 0.25)})
+	return out
+
+
+## Blows on a closed door wear its glass out: 0 whole, 1 gone. Every computer does it on its own, it is only for show.
+func batter(i: int, amount: float, fx: Fx = null) -> void:
+	var e := entry_nodes[i]
+	if e.open or e.wear >= 1.0:
+		return
+	e.wear = minf(1.0, e.wear + amount)
+	for g: Dictionary in e.glass:                      # one leaf lasts a little longer than the other
+		var k: float = 1.0 if e.wear >= 1.0 else maxf(0.0, e.wear - g.late * (1.0 - e.wear))
+		var stage := int(k * (WEAR.size() - 1) + 0.0001)
+		if stage <= g.stage:
+			continue
+		g.stage = stage
+		g.mat.set_shader_parameter("wear", WEAR[stage])
+		var p: Vector3 = g.node.global_position
+		Sfx.at("glass_break" if stage >= 3 else "glass_crack", p)
+		if fx and stage >= 3:
+			fx.glass(p, room.entries[i].dir, PANE[0], 9)
+
+
+## The door gives way: it falls into the room if there is space, otherwise it breaks against the furniture propping it.
 func open_entry(i: int, fx: Fx = null) -> void:
 	var e := entry_nodes[i]
 	if e.open:
 		return
+	batter(i, 1.0, fx)
 	e.open = true
 	var leaf: Node3D = e.leaf
 	var en: Dictionary = room.entries[i]
@@ -343,15 +415,21 @@ func open_entry(i: int, fx: Fx = null) -> void:
 	tw.chain().tween_property(leaf, "position:y", -0.3, 1.0).set_delay(6.0)
 
 
-## Circolare "Risparmio energetico": restano un filo di luce dalle plafoniere, le torce, gli ingressi rossi e l'uscita.
+## "Energy Saving" memo: what remains is a glimmer from the ceiling lights, the torches, the red entrances and the exit.
 func lights_out() -> void:
 	for l in _flicker:
 		l.light_energy = 0.18
 	_flicker.clear()
 
 
+## The square on the floor and the green light: leaving is allowed.
+func light_exit(on: bool) -> void:
+	exit_light.light_energy = 3.5 if on else 0.1
+	exit_square.visible = on
+
+
+## The team walks out: only now does the door open.
 func open_exit() -> void:
-	exit_light.light_energy = 3.5
 	var leaf: Node3D = entry_nodes[-1].leaf
 	create_tween().tween_property(leaf, "position:y", -2.2, 0.8)
 
@@ -444,7 +522,7 @@ func remove_trap(id: int) -> void:
 		traps.erase(id)
 
 
-## Barcolla: si inclina attorno allo spigolo di base opposto al colpo, torna indietro e batte a terra.
+## Wobbles: tilts around the base edge opposite the hit, comes back and thumps on the floor.
 func _rock(dt: float) -> void:
 	for id in _sway.keys():
 		var s: Dictionary = _sway[id]
@@ -458,13 +536,13 @@ func _rock(dt: float) -> void:
 		var n: Node3D = furn[id]
 		var m: Node3D = n.get_node("M")
 		var still: bool = s.v.length() < 0.01 and (s.a - s.rest).length() < 0.002
-		var ax := Vector3(s.a.y, 0, -s.a.x)                          # asse orizzontale perpendicolare alla spinta
+		var ax := Vector3(s.a.y, 0, -s.a.x)                          # horizontal axis perpendicular to the push
 		var ang: float = s.a.length()
 		if ang < 0.0005:
 			m.transform = Transform3D.IDENTITY
 		else:
 			var d := Vector2(s.a) / ang
-			var half: float = skin(f).face(d)                         # perno sullo spigolo, così non affonda nel pavimento
+			var half: float = skin(f).face(d)                         # pivot on the edge, so it does not sink into the floor
 			var piv := Vector3(d.x, 0, d.y) * half
 			var b := Basis(ax.normalized(), ang)
 			var w := Transform3D(b, piv - b * piv)
@@ -489,7 +567,7 @@ func _process(dt: float) -> void:
 		_flicker[2].light_energy = 2.0 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
 	for i in entry_nodes.size() - 1:
 		var e := entry_nodes[i]
-		if not e.open:                         # la porta trema: preavviso di dove entreranno
+		if not e.open:                         # the door shakes: a warning of where they will come in
 			var k := maxf(0.0, sin(_t * 9.0 + i * 2.1)) * (1.0 if fmod(_t + i * 0.7, 2.2) < 1.2 else 0.15)
 			e.leaf.rotation.x = k * 0.05
 			e.light.light_energy = 0.6 + k * 2.4

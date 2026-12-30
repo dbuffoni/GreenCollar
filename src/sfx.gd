@@ -1,10 +1,10 @@
 class_name Sfx
 extends Node3D
-## Suoni del gioco. Sfx.at() in un punto, Sfx.ui() senza posizione, Sfx.hold() continuo: dura finché qualcuno lo richiama.
-## Un suono che manca in assets/sfx tace e basta. I suoni vengono da AssetPipeline (build_sfx.py), vedi README.
-const GROUPS := ["gc_armi", "gc_zombi", "gc_mondo", "gc_staff"]
+## Game sounds. Sfx.at() at a point, Sfx.ui() without a position, Sfx.hold() continuous: lasts while somebody keeps calling it.
+## A sound missing from assets/sfx is simply silent. Sounds come from AssetPipeline (build_sfx.py), gc_own from tools/make_glass.py, see README.
+const GROUPS := ["gc_weapons", "gc_zombies", "gc_world", "gc_staff", "gc_own"]
 const VOICES := 40
-## suono -> [volume in dB, distanza minima fra due partenze in s, voci insieme]. Gli altri: DEFAULT.
+## sound -> [volume in dB, shortest gap between two starts in s, voices at once]. The others: DEFAULT.
 const DEFAULT := [0.0, 0.05, 4]
 const MIX := {
 	"revolver": [1.0, 0.03, 4], "pistol": [-1.0, 0.03, 4], "shotgun": [2.0, 0.03, 3], "rifle": [-2.0, 0.03, 6], "smg": [-4.0, 0.03, 6],
@@ -15,22 +15,23 @@ const MIX := {
 	"scream": [2.0, 0.5, 2], "boss": [5.0, 1.0, 1], "burst": [0.0, 0.1, 3], "body_fall": [-10.0, 0.12, 3],
 	"beat_wood": [-5.0, 0.16, 3], "beat_metal": [-5.0, 0.16, 3], "beat_soft": [-7.0, 0.16, 3], "door_bang": [-4.0, 0.22, 4], "door_break": [4.0, 0.1, 2],
 	"break_wood": [2.0, 0.1, 3], "break_metal": [2.0, 0.1, 3], "break_plastic": [0.0, 0.1, 3], "topple": [4.0, 0.1, 2],
+	"glass_crack": [-6.0, 0.1, 2], "glass_break": [-2.0, 0.1, 3],
 	"step": [-17.0, 0.1, 4], "pickup": [-8.0, 0.1, 2], "place": [-7.0, 0.1, 2], "tacks": [-9.0, 0.15, 2], "splash": [-12.0, 0.2, 2],
 	"shock": [-4.0, 0.15, 3], "blades": [-6.0, 0.2, 2], "laser": [-7.0, 0.12, 3], "decoy": [-3.0, 0.5, 2], "hurt": [-4.0, 0.4, 2],
 	"retch": [-1.0, 0.3, 2], "vomit": [0.0, 0.1, 2], "leap": [-4.0, 0.15, 3], "sabotage": [-3.0, 0.3, 2], "cut": [0.0, 0.1, 2], "grab": [1.0, 0.1, 2], "lift": [0.0, 0.1, 2],
 	"click": [-8.0, 0.03, 2], "card": [-6.0, 0.03, 2], "alarm": [-5.0, 1.0, 1], "elevator": [-6.0, 1.0, 1], "exit": [-3.0, 1.0, 1],
 }
-## Suoni continui, in dB. Gli stessi che nel pacchetto sono .ogg.
+## Continuous sounds, in dB. The same ones that are .ogg in the package.
 const LOOPS := {"flamer": 2.0, "extinguisher": 0.0, "drag_wood": 0.0, "drag_metal": 0.0, "drag_wheels": -3.0, "fire": 1.0, "horde": 0.0, "heart": 6.0, "office": 0.0}
 const LEVELS := [100, 75, 50, 25, 0]
 
 static var me: Sfx
-static var count := {}                 # suono -> quante volte è partito (test)
+static var count := {}                 # sound -> how many times it started (tests)
 var _streams := {}
 var _voices: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
-var _last := {}                        # suono -> istante dell'ultima partenza
-var _held := {}                        # chiave -> {node, db, until}
+var _last := {}                        # sound -> instant of the last start
+var _held := {}                        # key -> {node, db, until}
 var _ear := AudioListener3D.new()
 var _now := 0.0
 
@@ -38,19 +39,19 @@ var _now := 0.0
 func _ready() -> void:
 	me = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for d: Array in [["Stanza", "Master"], ["Interfaccia", "Master"]]:
+	for d: Array in [["Room", "Master"], ["Interface", "Master"]]:
 		if AudioServer.get_bus_index(d[0]) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, d[0])
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, d[1])
-			if d[0] == "Stanza":                    # riverbero corto: uffici con moquette
+			if d[0] == "Room":                    # short reverb: carpeted offices
 				var r := AudioEffectReverb.new()
 				r.room_size = 0.35
 				r.damping = 0.75
 				r.wet = 0.12
 				r.dry = 0.95
 				AudioServer.add_bus_effect(AudioServer.bus_count - 1, r)
-	if AudioServer.get_bus_effect_count(0) == 0:    # tante armi insieme: il totale non distorce
+	if AudioServer.get_bus_effect_count(0) == 0:    # many weapons together: the total does not distort
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.5
 		AudioServer.add_bus_effect(0, lim)
@@ -58,13 +59,13 @@ func _ready() -> void:
 		_voices.append(_voice())
 	for i in 6:
 		var p := AudioStreamPlayer.new()
-		p.bus = "Interfaccia"
+		p.bus = "Interface"
 		add_child(p)
 		_flat.append(p)
 	add_child(_ear)
 	_ear.make_current()
 	volume(Save.option("volume", 100))
-	for n: String in MIX.keys() + LOOPS.keys():     # tutto in memoria subito: nessuno scatto al primo sparo
+	for n: String in MIX.keys() + LOOPS.keys():     # all in memory at once: no hitch on the first shot
 		stream(n)
 
 
@@ -73,7 +74,7 @@ func _exit_tree() -> void:
 		me = null
 
 
-## Prima di chiudere il gioco: spegne tutto e non fa partire altro, così il motore audio libera i suoni.
+## Before closing the game: stops everything and starts nothing else, so the audio engine releases the sounds.
 static func silence() -> void:
 	if me == null: return
 	var s := me
@@ -85,7 +86,7 @@ static func silence() -> void:
 
 func _voice() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "Stanza"
+	p.bus = "Room"
 	p.unit_size = 7.0
 	p.max_distance = 45.0
 	p.max_db = 6.0
@@ -111,7 +112,7 @@ func stream(n: String) -> AudioStream:
 	return _streams[n]
 
 
-## secs: se indicato, il suono sfuma e finisce entro quel tempo.
+## secs: if given, the sound fades and ends within that time.
 static func at(n: String, p: Vector3, db := 0.0, pitch := 1.0, secs := 0.0) -> void:
 	if me:
 		me._at(n, p, db, pitch, secs)
@@ -121,7 +122,7 @@ static func at2(n: String, p: Vector2, db := 0.0, pitch := 1.0) -> void:
 	at(n, Vector3(p.x, 1.0, p.y), db, pitch)
 
 
-## Fra poco: il mobile che tocca terra, il bossolo che cade.
+## In a moment: furniture touching the ground, a falling casing.
 static func later(t: float, n: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if me:
 		me.get_tree().create_timer(t, false).timeout.connect(func() -> void: at(n, p, db, pitch))
@@ -147,7 +148,7 @@ func _at(n: String, p: Vector3, db: float, pitch: float, secs: float) -> void:
 			free = v
 		elif v.get_meta("n") == n:
 			same.append(v)
-	if same.size() >= m[2] or free == null:         # si taglia la voce più vecchia, dello stesso suono se è al limite
+	if same.size() >= m[2] or free == null:         # the oldest voice is cut, of the same sound if that is at its limit
 		var pool := same if same.size() >= m[2] else _voices
 		for v in pool:
 			if free == null or not v in pool or v.get_meta("t") < free.get_meta("t", 0.0) or not free.playing:
@@ -173,7 +174,7 @@ static func ui(n: String, db := 0.0) -> void:
 			return
 
 
-## Suono continuo legato a una chiave (chi lo fa): va richiamato entro secs, altrimenti sfuma.
+## Continuous sound tied to a key (who makes it): must be called again within secs, otherwise it fades.
 static func hold(key: String, n: String, p: Vector3, db := 0.0, secs := 0.2) -> void:
 	if me:
 		me._hold(key, n, p, db, secs)
@@ -195,7 +196,7 @@ func _hold(key: String, n: String, p: Vector3, db: float, secs: float) -> void:
 	h.until = _now + secs
 
 
-## Le orecchie stanno vicino al giocatore, girate come la telecamera: destra e sinistra corrispondono allo schermo.
+## The ears are near the player, turned like the camera: right and left match the screen.
 static func listen(p: Vector3, yaw: float) -> void:
 	if me:
 		me._ear.position = p + Vector3(sin(yaw), 1.0, cos(yaw)) * 2.0

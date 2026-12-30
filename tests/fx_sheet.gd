@@ -1,6 +1,6 @@
 extends SceneTree
-## Foglio degli effetti: $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- foglio.png [id arma | boom | wreck:tipo …]
-## Una riga per effetto, sei istanti. Un muro e due zombie fermi davanti a chi spara.
+## Effects sheet: $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- sheet.png [weapon id | boom | wreck:type …]
+## One row per effect, six instants. A wall and two still zombies in front of the shooter.
 const W := 400
 const H := 300
 class Still extends Bot:
@@ -9,7 +9,7 @@ class Still extends Bot:
 		return {"move": Vector2.ZERO, "fire": fire, "fire_just": fire, "sprint": false, "use": false, "use_just": false, "rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
 
 func _initialize() -> void:
-	root.unfocusable = true                   # non ruba i tasti a chi sta lavorando
+	root.unfocusable = true                   # does not steal keys from whoever is working
 	seed(4)
 	var args := OS.get_cmdline_user_args()
 	var rows: Array = Array(args.slice(1)).filter(func(a: String) -> bool: return a != "nohud")
@@ -28,12 +28,12 @@ func _initialize() -> void:
 	main.get_viewport().scaling_3d_scale = 1.0
 	var sheet := Image.create(W * 6, H * rows.size(), false, Image.FORMAT_RGB8)
 	var o := Vector2(2.2, 3.0)
-	for y in range(3, w.room.h - 3):                      # muro pieno a est, 4 m liberi davanti
+	for y in range(3, w.room.h - 3):                      # solid wall to the east, 4 m free ahead
 		if w.room.ray((Vector2(4, y) + Vector2(0.5, 0.5)) * 0.5, Vector2.RIGHT, 9.0) > 3.0:
 			o = (Vector2(4, y) + Vector2(0.5, 0.5)) * 0.5; break
 	var wall := w.room.ray(o, Vector2.RIGHT, 9.0)
 	if wall > 4.2: o.x += wall - 4.2
-	print("pronto ", Time.get_ticks_msec())
+	print("ready ", Time.get_ticks_msec())
 	for row in rows.size():
 		var id: String = rows[row]
 		print(id, " ", Time.get_ticks_msec())
@@ -76,5 +76,5 @@ func _initialize() -> void:
 	await process_frame
 	main.queue_free()
 	await process_frame
-	print("fatto")
+	print("done")
 	quit()

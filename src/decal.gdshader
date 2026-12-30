@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
-// Segni permanenti: INSTANCE_CUSTOM.x = tipo (0 foro, 1 sangue, 2 bruciatura), .y = seme
+// Permanent marks: INSTANCE_CUSTOM.x = type (0 hole, 1 blood, 2 burn), .y = seed
 varying flat vec2 k;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

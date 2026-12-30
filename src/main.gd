@@ -1,5 +1,5 @@
 extends Node
-## Avvio, menu e rete. Opzioni dopo "--": solo | host | join=IP | review[=Z04.A32[@SECONDI]] | prova[=ARMA] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDI (ripetibile) | quit=S | speed=N
+## Start-up, menu and network. Options after "--": solo | host | join=IP | review[=Z04.A32[@SECONDS]] | trial[=WEAPON] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDS (repeatable) | quit=S | speed=N
 var port := 27800
 var menu: Control
 var status: Label
@@ -7,10 +7,10 @@ var ip: LineEdit
 var world: World
 var bot := false
 var bench := 0
-var trial := ""                 # prova impatti: "-" oppure l'arma con cui cominciare
+var trial := ""                 # hit test: "-" or the weapon to start with
 var leave := 60.0
 var zoom := 0.0
-var first := 1               # piano di partenza, per i test
+var first := 1               # starting floor, for the tests
 var shots: Array = []
 var quit_at := -1.0
 var clock := 0.0
@@ -18,7 +18,14 @@ var pause: Control
 var dev: Control
 var review: Review
 var picker: Picker
-var hero := ""                 # personaggio da riga di comando; vuoto = quello scelto nel menu
+var profile: Profile
+var tale: Control
+var _next := Callable()        # what the story was delaying
+var _file: Button
+const STORY := """The parent company, Overmore Inc., ships a modified coffee to one of its branches. It is meant to make employees want to stay in the office and work 24 hours a day. The project is called Project Evergreen, and it works too well: the employees work themselves to death, and then carry on as zombies.
+
+Head office knows what happened. At night it sends in up to four HR interns, hired and shipped out without even time to change clothes. It is a suicide mission: climb the building and clean it up before the union finds out. If they are discovered, the company will deny ever sending them."""
+var hero := ""                 # character from the command line; empty = the one chosen in the menu
 var _who: Button
 var record: Label
 var nohud := false
@@ -26,9 +33,9 @@ var _samples := PackedFloat32Array()
 
 
 func _ready() -> void:
-	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # test e bot non toccano i primati
+	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
 	_inputs()
-	if Save.option("schermo_intero", false):
+	if Save.option("fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
 	get_viewport().size_changed.connect(_scale3d)
 	_scale3d()
@@ -36,36 +43,40 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_menu()
 	multiplayer.connected_to_server.connect(_start)
-	multiplayer.connection_failed.connect(func() -> void: _back("Connessione fallita"))
-	multiplayer.server_disconnected.connect(func() -> void: _back("Chi ospitava ha chiuso la partita"))
+	multiplayer.connection_failed.connect(func() -> void: _back("Connection failed"))
+	multiplayer.server_disconnected.connect(func() -> void: _back("The host closed the game"))
 	var mode := ""
 	for a in OS.get_cmdline_user_args():
-		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("prova"): mode = a
+		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("trial"): mode = a
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
 		elif a.begins_with("hero="): hero = a.substr(5)
 		elif a.begins_with("port="): port = int(a.substr(5))
+		elif a.begins_with("tune="): Balance.tune(a.substr(5))
 		elif a.begins_with("floor="): first = int(a.substr(6))
 		elif a.begins_with("bench="): bench = int(a.substr(6))
 		elif a.begins_with("leave="): leave = float(a.substr(6))
 		elif a.begins_with("shot="): shots.append([a.substr(5).get_slice("@", 0), float(a.get_slice("@", 1))])
 		elif a.begins_with("quit="): quit_at = float(a.substr(5))
 		elif a.begins_with("zoom="): zoom = float(a.substr(5))
-		elif a.begins_with("speed="): Engine.time_scale = float(a.substr(6))
+		elif a.begins_with("speed="):                       # faster, with the same small physics steps
+			Engine.time_scale = float(a.substr(6))
+			Engine.physics_ticks_per_second = int(30 * Engine.time_scale)
+			Engine.max_physics_steps_per_frame = 32
 	match mode:
 		"solo": _solo()
 		"host": _host()
 		"": pass
-		_ when mode.begins_with("prova"): _trial(mode.substr(6))
+		_ when mode.begins_with("trial"): _trial(mode.substr(6))
 		_ when mode.begins_with("review"): _review(mode.substr(7))
 		_: _join(mode.substr(5))
 
 
-## Il 3D non supera ~1200 righe: su schermi 4K e oltre l'interfaccia resta nitida e la GPU respira.
+## 3D never exceeds ~1200 lines: on 4K screens and above the interface stays sharp and the GPU can breathe.
 func _scale3d() -> void:
 	var h := float(get_window().size.y)
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-	get_viewport().scaling_3d_scale = minf(1.0, float(Save.option("righe", 1200)) / maxf(h, 1.0))
+	get_viewport().scaling_3d_scale = minf(1.0, float(Save.option("lines", 1200)) / maxf(h, 1.0))
 
 
 func _key(n: String, evs: Array) -> void:
@@ -103,6 +114,7 @@ func _inputs() -> void:
 	_key("next_weapon", [KEY_TAB, str(JOY_BUTTON_B)])
 	_key("ability", [KEY_SPACE, str(JOY_BUTTON_DPAD_UP)])
 	_key("pause", [KEY_ESCAPE, str(JOY_BUTTON_START)])
+	_key("ready", [KEY_ENTER, KEY_KP_ENTER, str(JOY_BUTTON_DPAD_LEFT)])
 	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
 	for i in 2:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
@@ -165,23 +177,32 @@ func _text(v: Control, size: int) -> Label:
 	return l
 
 
+## A row of buttons side by side.
+func _row(v: Control) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	h.child_entered_tree.connect(func(n: Node) -> void: (n as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL)
+	return h
+
+
 func _options(v: Control) -> void:
-	_button(v, "", func() -> void: pass)
-	var full: Button = v.get_child(-1)
-	_button(v, "", func() -> void: pass)
-	var res: Button = v.get_child(-1)
-	_button(v, "", func() -> void: pass)
-	var vol: Button = v.get_child(-1)
+	var line := _row(v)
+	var full := _button(line, "", func() -> void: pass)
+	var res := _button(line, "", func() -> void: pass)
+	var vol := _button(line, "", func() -> void: pass)
+	for b: Button in [full, res, vol]:
+		b.add_theme_font_size_override("font_size", 17)
 	var show := func() -> void:
 		vol.text = "Volume: %d%%" % Save.option("volume", 100)
-		full.text = "Schermo intero: %s" % ("sì" if Save.option("schermo_intero", false) else "no")
-		res.text = "Dettaglio 3D: %s" % {800: "leggero", 1200: "normale", 2160: "massimo"}[Save.option("righe", 1200)]
+		full.text = "Full screen: %s" % ("yes" if Save.option("fullscreen", false) else "no")
+		res.text = "3D detail: %s" % {800: "low", 1200: "normal", 2160: "high"}[Save.option("lines", 1200)]
 	full.pressed.connect(func() -> void:
-		Save.set_option("schermo_intero", not Save.option("schermo_intero", false))
-		get_window().mode = Window.MODE_FULLSCREEN if Save.option("schermo_intero", false) else Window.MODE_WINDOWED
+		Save.set_option("fullscreen", not Save.option("fullscreen", false))
+		get_window().mode = Window.MODE_FULLSCREEN if Save.option("fullscreen", false) else Window.MODE_WINDOWED
 		show.call())
 	res.pressed.connect(func() -> void:
-		Save.set_option("righe", {800: 1200, 1200: 2160, 2160: 800}[Save.option("righe", 1200)])
+		Save.set_option("lines", {800: 1200, 1200: 2160, 2160: 800}[Save.option("lines", 1200)])
 		_scale3d()
 		show.call())
 	vol.pressed.connect(func() -> void:
@@ -204,47 +225,113 @@ func _menu() -> void:
 	menu.move_child(bg, 0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v: Control = o[1]
+	v.custom_minimum_size.x = 620
 	record = _text(v, 17)
-	_button(v, "Gioca da solo", _solo).grab_focus()
-	_button(v, "Ospita una partita (fino a 4)", _host)
+	_button(v, "Play alone", func() -> void: _tell(_solo)).grab_focus()
+	_button(v, "Host a game (up to 4)", func() -> void: _tell(_host))
 	ip = LineEdit.new()
-	ip.text = Save.option("indirizzo", "127.0.0.1")
-	ip.placeholder_text = "Indirizzo IP di chi ospita"
+	ip.text = Save.option("address", "127.0.0.1")
+	ip.placeholder_text = "IP address of the host"
 	ip.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ip.custom_minimum_size.y = 42
 	ip.add_theme_font_size_override("font_size", 20)
 	v.add_child(ip)
-	_button(v, "Entra nella partita", func() -> void: _join(ip.text.strip_edges()))
-	_who = _button(v, "", _pick)
+	_button(v, "Join a game", func() -> void: _tell(func() -> void: _join(ip.text.strip_edges())))
+	var line := _row(v)
+	_who = _button(line, "", _pick)
+	_file = _button(line, "Profile and career", _open_profile)
+	line = _row(v)
+	_button(line, "The story", func() -> void: _tell(Callable(), true))
+	_button(line, "Developer mode", func() -> void: _dev(true))
 	_who_text()
 	_options(v)
-	_button(v, "Modalità sviluppatore", func() -> void: _dev(true))
-	_button(v, "Esci", get_tree().quit)
+	_button(v, "Quit", get_tree().quit)
 	status = _text(v, 18)
-	status.text = "In partita premi H per i comandi"
-	record.text = Save.summary()
-	var d := _overlay(Color(0.03, 0.035, 0.05), "SVILUPPO")
+	status.text = "Press H during a game for the controls"
+	var s := _overlay(Color(0.015, 0.017, 0.025), "PROJECT EVERGREEN")
+	tale = s[0]
+	tale.visible = false
+	s[1].custom_minimum_size.x = 900
+	var words := _text(s[1], 23)
+	words.text = STORY
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(s[1], "Clock in", _told)
+	var d := _overlay(Color(0.03, 0.035, 0.05), "DEVELOPER MODE")
 	dev = d[0]
 	dev.visible = false
-	_button(d[1], "Revisione personaggi", _review)
-	_text(d[1], 16).text = "Ogni zombie e ogni sua animazione da vicino,\ncon codice, descrizione e foto"
-	_button(d[1], "Prova impatti", _trial)
-	_text(d[1], 16).text = "Tutti i personaggi, tutte le armi a terra,\nmunizioni infinite e nessun danno"
-	_button(d[1], "Torna al menu", func() -> void: _dev(false))
-	var p := _overlay(Color(0, 0, 0, 0.72), "PAUSA CAFFÈ")
+	_button(d[1], "Character review", _review)
+	_text(d[1], 16).text = "Every zombie and every animation up close,\nwith code, description and photo"
+	_button(d[1], "Hit test", _trial)
+	_text(d[1], 16).text = "Every character, every weapon on the floor,\nendless ammunition and no damage"
+	_button(d[1], "Back to menu", func() -> void: _dev(false))
+	var p := _overlay(Color(0, 0, 0, 0.72), "COFFEE BREAK")
 	pause = p[0]
 	pause.visible = false
 	pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	p[1].custom_minimum_size.x = 620
 	var info := _text(p[1], 18)
 	pause.visibility_changed.connect(func() -> void:
 		var ips := Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a.begins_with("192.168.") or a.begins_with("10."))
-		info.text = "La partita è ferma" if world and world.players.size() == 1 and multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "In rete il gioco continua!" + ("\nI colleghi entrano da: %s" % ", ".join(ips) if multiplayer.is_server() else ""))
-	_button(p[1], "Riprendi", func() -> void: _pause(false))
+		info.text = "The game is paused" if world and world.players.size() == 1 and multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "Online, the game goes on!" + ("\nColleagues can join at: %s" % ", ".join(ips) if multiplayer.is_server() else ""))
+	_button(p[1], "Resume", func() -> void: _pause(false))
 	_options(p[1])
-	_button(p[1], "Torna al menu", func() -> void: _back("In partita premi H per i comandi"))
+	_button(p[1], "Back to menu", func() -> void: _back("Press H during a game for the controls"))
+	_home()
 
 
-## Scelta del personaggio: resta salvata e vale da soli e in rete.
+## Shows the story: before the first run of all, or whenever asked from the menu. Then goes on with "next".
+func _tell(next: Callable, again := false) -> void:
+	if not again and (Save.off or Save.option("story_seen", false)):
+		next.call()
+		return
+	_next = next
+	menu.visible = false
+	tale.visible = true
+	tale.find_children("*", "Button", true, false)[0].grab_focus()
+
+
+func _told() -> void:
+	Save.set_option("story_seen", true)
+	tale.visible = false
+	menu.visible = true
+	_play_button().grab_focus()
+	if _next.is_valid():
+		_next.call()
+	_next = Callable()
+
+
+func _play_button() -> Button:
+	return menu.find_children("*", "Button", true, false)[0]
+
+
+## The menu again, with what may have changed.
+func _home() -> void:
+	record.text = Save.summary()
+	var n := Profile.spare()
+	_file.text = "Profile and career" + ("  (%d to choose)" % n if n > 0 else "")
+
+
+func _open_profile() -> void:
+	if profile or world:
+		return
+	menu.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	profile = Profile.new()
+	cl.add_child(profile)
+	profile.closed.connect(_close_profile)
+
+
+func _close_profile() -> void:
+	profile.get_parent().queue_free()
+	profile = null
+	menu.visible = true
+	_home()
+	_file.grab_focus()
+
+
+## Character choice: it is saved and applies alone and online.
 func _pick() -> void:
 	if picker or world:
 		return
@@ -255,7 +342,7 @@ func _pick() -> void:
 	picker = Picker.new()
 	cl.add_child(picker)
 	picker.chosen.connect(func(i: int) -> void:
-		Save.set_option("personaggio", DB.HEROES[i].id)
+		Save.set_option("character", DB.HEROES[i].id)
 		_unpick())
 	picker.buttons[my_hero()].grab_focus()
 
@@ -269,23 +356,23 @@ func _unpick() -> void:
 
 
 func _who_text() -> void:
-	_who.text = "Personaggio: %s" % DB.HEROES[my_hero()].name
+	_who.text = "Character: %s" % DB.HEROES[my_hero()].name
 
 
 func my_hero() -> int:
 	if hero == "" and bot:
-		return randi() % DB.HEROES.size()          # i bot li provano tutti
-	return DB.hero_of(hero if hero != "" else str(Save.option("personaggio", "")))
+		return randi() % DB.HEROES.size()          # bots try them all
+	return DB.hero_of(hero if hero != "" else str(Save.option("character", "")))
 
 
-## Modalità sviluppatore: gli strumenti si aggiungono come pulsanti in _menu().
+## Developer mode: tools are added as buttons in _menu().
 func _dev(on: bool) -> void:
 	dev.visible = on
 	menu.visible = not on
 	(dev if on else menu).find_children("*", "Button", true, false)[0].grab_focus()
 
 
-## Una stanza per provare armi, impatti e smembramento.
+## A room to test weapons, impacts and dismemberment.
 func _trial(arm := "") -> void:
 	if world or review:
 		return
@@ -314,7 +401,7 @@ func _review(code := "") -> void:
 			review.seek(float(code.get_slice("@", 1)))
 
 
-## Da soli il gioco si ferma davvero; in rete si apre solo il riquadro.
+## Alone the game really stops; online only the panel opens.
 func _pause(on: bool) -> void:
 	pause.visible = on
 	get_tree().paused = on and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
@@ -323,7 +410,7 @@ func _pause(on: bool) -> void:
 
 
 func _solo() -> void:
-	if world:                      # doppio clic o Invio ripetuto: una partita sola
+	if world:                      # double click or repeated Enter: one game only
 		return
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_start()
@@ -334,7 +421,7 @@ func _host() -> void:
 		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, 3) != OK:
-		status.text = "Porta %d occupata" % port
+		status.text = "Port %d is busy" % port
 		return
 	multiplayer.multiplayer_peer = p
 	_start()
@@ -343,11 +430,11 @@ func _host() -> void:
 func _join(addr: String) -> void:
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(addr, port) != OK:
-		status.text = "Indirizzo non valido"
+		status.text = "Invalid address"
 		return
 	multiplayer.multiplayer_peer = p
-	status.text = "Connessione a %s..." % addr
-	Save.set_option("indirizzo", addr)
+	status.text = "Connecting to %s..." % addr
+	Save.set_option("address", addr)
 
 
 func _start() -> void:
@@ -356,6 +443,8 @@ func _start() -> void:
 	world.name = "World"
 	world.bot_mode = bot
 	world.hero = my_hero()
+	world.total = Save.points()
+	world.benefits = Save.benefits()
 	world.bench = bench
 	world.first = first
 	world.god = bench > 0 or trial != ""
@@ -381,12 +470,18 @@ func _back(msg: String) -> void:
 		get_node("Hud").queue_free()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	menu.visible = true
-	record.text = Save.summary()
+	_home()
 	status.text = msg
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+	if profile and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		_close_profile()
+		get_viewport().set_input_as_handled()
+	elif tale.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		_told()
+		get_viewport().set_input_as_handled()
+	elif picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_unpick()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("pause") and dev.visible:
@@ -420,19 +515,19 @@ func _shot(path: String) -> void:
 
 func _report() -> void:
 	if world == null or world.room == null:
-		print("REPORT nessuna partita: ", status.text)
+		print("REPORT no game: ", status.text)
 		return
 	var m := world.me()
 	var hp := []
 	for p: Player in world.players.values():
 		hp.append("%d:%d%s@%.1f,%.1f" % [p.peer, p.hp, "D" if p.down else "", p.pos.x, p.pos.y])
-	print("REPORT peer=%d livello=%d fase=%d t=%.0f uccisi=%d vivi=%d trappole=%d mobili=%d hash=%d colpi=%d spinte=%d giocatori=%s" % [m.peer, world.level, world.phase,
+	print("REPORT peer=%d floor=%d phase=%d t=%.0f killed=%d alive=%d traps=%d furniture=%d hash=%d shots=%d pushes=%d players=%s" % [m.peer, world.level, world.phase,
 		world.phase_t, world.kills, world.alive_z, world.traps.size(), world.room.furn.size(), hash(world.room.kind), m.stats.shots, m.stats.moves, " ".join(hp)])
 	if world.sync[0] + world.sync[1] > 0:
-		print("SYNC ok=%d falliti=%d" % world.sync)
+		print("SYNC ok=%d failed=%d" % world.sync)
 	if _samples.size() > 10:
 		_samples.sort()
-		print("BENCH zombie=%d medio=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  finestra=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],
+		print("BENCH zombies=%d average=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  window=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],
 			world.sim_ms, RenderingServer.get_video_adapter_name(), get_window().size, get_viewport().scaling_3d_scale, world.hview.tris])
 
 

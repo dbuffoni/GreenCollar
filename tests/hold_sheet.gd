@@ -1,6 +1,6 @@
 extends SceneTree
-## Presa di ogni mobile: misura mani e compenetrazioni mentre si spinge e si tira. -- [foglio.png] [tipi…]
-## Senza immagine funziona anche headless. Con immagine: una riga per mobile (fermo, spinge ×2, tira ×2, ribaltato/girato).
+## Grip on every furniture: measures hands and overlaps while pushing and pulling. -- [sheet.png] [types…]
+## Without an image it also works headless. With an image: one row per furniture (still, push ×2, pull ×2, toppled/rotated).
 const W := 330
 const H := 330
 const BODY := {"Head": 0.1, "Chest": 0.11, "Spine2": 0.11, "Hips": 0.12, "LeftShin": 0.045, "RightShin": 0.045, "LeftToeBase": 0.03, "RightToeBase": 0.03, "LeftForeArm": 0.03, "RightForeArm": 0.03, "LeftHand": 0.02, "RightHand": 0.02}
@@ -11,7 +11,7 @@ var sheet: Image
 var sk: Skeleton3D
 var worst := {}
 
-## Quanto il corpo entra nella scatola vera del mobile (metri).
+## How far the body goes into the furniture's real box (metres).
 func pierce() -> Array:
 	var n: Node3D = w.view.furn[p.grab if p.grab >= 0 else last]
 	var bad := 0.0; var who := ""
@@ -59,7 +59,7 @@ func note(t: String, dt: float) -> void:
 
 func _initialize() -> void:
 	seed(3)
-	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: con quel personaggio
+	var args := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("hero="))      # hero=P02: with that character
 	var types: Array = Array(args.slice(1)) if args.size() > 1 else DB.FURN.keys()
 	var main: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(main)
@@ -84,7 +84,7 @@ func _initialize() -> void:
 		last = 900 + row
 		w.cam.size = 4.2; w.cam_target = -PI / 2 + 0.55 if row % 2 == 0 else -PI / 2 + 0.55; w.cam_yaw = w.cam_target
 		for i in 12: await process_frame
-		if not p._take(last): print("  FAIL ", type, ": presa impossibile"); fails += 1; continue
+		if not p._take(last): print("  FAIL ", type, ": impossible to grab"); fails += 1; continue
 		await note(type, 0.6); await snap(0, row)
 		for dir in [Vector2(0, -1), Vector2(0, 1)]:
 			drive = dir
@@ -97,7 +97,7 @@ func _initialize() -> void:
 			for i in 40: await process_frame
 			p.aim_yaw = PI
 			for i in 20: await process_frame
-			if w.room.furn[last].toppled and p._take(last): await note(type + " a terra", 0.7)
+			if w.room.furn[last].toppled and p._take(last): await note(type + " toppled", 0.7)
 		else:
 			w.rpc_id(1, "sv_rotate", last); await note(type, 0.6)
 		await snap(5, row)
@@ -107,9 +107,9 @@ func _initialize() -> void:
 		var x: Array = worst[t]
 		var good: bool = x[0] < 0.06 and x[2] < 0.07 and x[3] > 3
 		if not good: fails += 1
-		print("  %s %-18s corpo dentro %.0f mm (%s)   mani a %.0f mm dalla presa" % ["ok  " if good else "FAIL", t, x[0] * 1000, x[1], x[2] * 1000])
+		print("  %s %-18s body inside %.0f mm (%s)   hands %.0f mm from the grip" % ["ok  " if good else "FAIL", t, x[0] * 1000, x[1], x[2] * 1000])
 	if sheet: sheet.save_png(args[0])
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)
 
 var drive := Vector2.ZERO
@@ -117,7 +117,7 @@ func _process(_d: float) -> bool:
 	if p and p.grab >= 0 and drive != Vector2.ZERO and p._topple_t <= 0.0: p._push(drive)
 	return false
 
-## Una zona libera di 4 × 5 m per farci stare mobile e manovra.
+## A free area of 4 × 5 m to fit furniture and manoeuvre.
 func spot() -> Vector2i:
 	for y in range(2, w.room.h - 11):
 		for x in range(2, w.room.w - 8):

@@ -1,49 +1,52 @@
 class_name Player
 extends Node3D
-## Giocatore. Quello locale legge comandi (o bot) e decide il proprio movimento; gli altri sono interpolati.
+## Player. The local one reads controls (or a bot) and decides its own movement; the others are interpolated.
 
 const Props := preload("res://assets/characters/props.gd")
 const SPEED := 3.3
 const SPRINT := 4.8
-const BORE := {"pistol": 0.079, "nailgun": 0.03, "flamer": 0.02, "bat": 0.0, "axe": 0.0}      # altezza della canna sopra l'impugnatura
+const BORE := {"pistol": 0.079, "nailgun": 0.03, "flamer": 0.02, "bat": 0.0, "axe": 0.0}      # height of the barrel above the grip
 const R := Room.BODY
-const RINGS: Array[Color] = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)]      # chi è chi, anche con lo stesso personaggio
+const RINGS: Array[Color] = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)]      # who is who, even with the same character
 
 var world: World
 var peer := 1
-var slot := 0                 # posto in squadra: dà il colore dell'anello
-var hero := 0                 # indice in DB.HEROES
+var slot := 0                 # place in the team: gives the ring its colour
+var hero := 0                 # index in DB.HEROES
 var local := false
 var bot: Bot
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var _ring: StandardMaterial3D
 var _ring_col := Color.WHITE
-var held := 0                # zombie che lo tiene stretto
-var sacked := 0.0             # secondi in cui l'orda cerca solo lui
+var held := 0                # zombie holding them
+var sacked := 0.0             # seconds during which the horde hunts only them
 var aim_yaw := 0.0
 var body_yaw := 0.0
 var hp := 100.0
 var down := false
 var revive := 0.0
 var weapon := 0
-var ammo := {}            # indice arma -> [caricatore, riserva]
-var special := -1         # arma raccolta (una sola); -1 = solo il revolver
-var perks := {}           # indice carta -> copie
-var active := -1          # abilità attiva (indice carta)
+var ammo := {}            # weapon index -> [magazine, reserve]
+var special := -1         # picked up weapon (one only); -1 = just the revolver
+var benefits: Array = []  # levels taken in each branch (Balance.BENEFITS)
+var perks := {}           # card index -> copies
+var active := -1          # active ability (card index)
 var active_cd := 0.0
 var adren := 0.0
-var offer: Array[int] = []
-var offer_left := 0
+var offer: Array[int] = []      # reward cards on the table: card index, or -1 - category if face down
+var revealed := -1        # the card just taken
+var swap := false         # it is an ability and there is already one: keep or swap?
+var espresso := 0.0       # the Triple Espresso card; adren is the milder one from kill streaks
 var _dash := 0.0
-var _swing := 0.0           # fendente in corso: il busto spazza da destra a sinistra
+var _swing := 0.0           # swing under way: the torso sweeps from right to left
 var _dash_dir := Vector2.ZERO
 var msg := ""
 var msg_t := 0.0
 var _ask_t := 0.0
 var cooldown := 0.0
-var _burst := 0              # colpi ancora da sparare nella raffica
-var _spin := 0.0             # giri della mitragliatrice, 0..1
+var _burst := 0              # shots still to fire in the burst
+var _spin := 0.0             # machine gun spin, 0..1
 var reloading := 0.0
 var trap_sel := 0
 var stock: Array[int] = []
@@ -53,42 +56,42 @@ var sprinting := false
 var hover := -1
 var stats := {"shots": 0, "moves": 0}
 var _next_push := 0.0
-var _alt := false
+var _turn_t := 0.0                  # a turn asked for while the furniture is still moving waits this long
 var _tpos := Vector2.ZERO
 var _tree: AnimationTree
 var _aim: AimModifier
 var _model: Node3D
 var _gun: Node3D
 var _gun_id := -1
-var _fingers: Node                  # dita chiuse sull'arma
+var _fingers: Node                  # fingers closed on the weapon
 var _hands: GripModifier
 var _stance: StanceModifier
 var _left: SkeletonModifier3D
-var _hold := {}                     # presa: {id, n (normale della faccia), rel (dal centro del mobile), t}
-var _moving := 0.0                  # il mobile si è mosso da poco
-var _push_dir := 1.0                # 1 spinge, -1 tira
+var _hold := {}                     # grip: {id, n (normal of the face), rel (from the furniture's centre), t}
+var _moving := 0.0                  # the furniture moved a moment ago
+var _push_dir := 1.0                # 1 pushes, -1 pulls
 var _topple_t := 0.0
-var _settle := 0.0                 # tempo per entrare nella nuova posa anche da fermi
-var _shift := Vector2.ZERO          # scarto del corpo dalla posizione di gioco mentre tiene un mobile
-var _families := {}                 # famiglie di animazioni di spinta presenti
+var _settle := 0.0                 # time to get into the new pose even when still
+var _shift := Vector2.ZERO          # offset of the body from the game position while holding furniture
+var _families := {}                 # families of push animations available
 var recoil := 0.0
 var _upper := 1.0
 var _send := 0.0
 var _anim := ""
 var ghost: MeshInstance3D
-var _aim_trap := false        # sta scegliendo dove mettere la trappola
+var _aim_trap := false        # choosing where to put the trap
 var _full := "alive"
 var _reload_on := false
 var _reload_len := {}
-var _act := ""              # gesto a corpo intero in corso (trappola, schivata, rialzata)
+var _act := ""              # full-body gesture under way (trap, dodge, getting up)
 var _act_t := 0.0
 var _down_t := 0.0
-## gesto -> [animazione, velocità, durata a schermo]
+## gesture -> [animation, speed, time on screen]
 const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
 	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
 	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
 var _slung := false
-var _stride := 0.0           # strada fatta dall'ultimo passo
+var _stride := 0.0           # distance covered since the last step
 var _raise := 0.0
 var _clip_speed := {}
 
@@ -119,10 +122,10 @@ func _ready() -> void:
 	sk.add_child(_stance)
 	_hands = GripModifier.new()
 	sk.add_child(_hands)
-	_left = Props.Grip.new()                               # dita della sinistra, che regge le armi lunghe
+	_left = Props.Grip.new()                               # fingers of the left hand, which supports long weapons
 	_left.side = "Left"
 	sk.add_child(_left)
-	var ring := MeshInstance3D.new()           # visibile anche attraverso la calca
+	var ring := MeshInstance3D.new()           # visible even through the crush
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.40
 	tm.outer_radius = 0.46
@@ -174,9 +177,9 @@ func refill() -> void:
 		stock.append(t.start)
 
 
-## Somma dei bonus delle carte per una statistica.
+## One rule for all bonuses: cards, character and benefits of the same kind add up, then apply to the base value.
 func stat(k: String) -> float:
-	var s := 0.0
+	var s: float = DB.HEROES[hero].mod.get(k, 0.0) + Balance.benefit(benefits, k)
 	for i in perks:
 		s += Perks.LIST[i].get("mod", {}).get(k, 0.0) * perks[i]
 	return s
@@ -196,7 +199,7 @@ func _ability(c: Dictionary) -> void:
 		act("dodge")
 		_dash_dir = c.move.normalized() if c.move.length() > 0.2 else Vector2(sin(aim_yaw), cos(aim_yaw))
 	elif a.id == "adren":
-		adren = 6.0
+		espresso = 8.0
 	world.rpc_id(1, "sv_ability", Vector2(sin(aim_yaw), cos(aim_yaw)))
 
 
@@ -209,7 +212,7 @@ func say(t: String) -> void:
 	msg_t = 2.5
 
 
-## Il server ha confermato la raccolta.
+## The server has confirmed the pick-up.
 func got(k: String, type: int, am: Array) -> void:
 	if k == "trap":
 		stock[type] += 1
@@ -218,7 +221,7 @@ func got(k: String, type: int, am: Array) -> void:
 		return
 	if type == special:
 		ammo[type][1] += am[0] + am[1]
-		say("Munizioni +%d" % (am[0] + am[1]))
+		say("Ammo +%d" % (am[0] + am[1]))
 		return
 	if special > 0:
 		ammo.erase(special)
@@ -229,7 +232,7 @@ func got(k: String, type: int, am: Array) -> void:
 	say(DB.WEAPONS[type].name)
 
 
-## Trappole, munizioni e prima arma si prendono passandoci sopra; per scambiare l'arma serve E. True se E è servito a questo.
+## Traps, ammo and the first weapon are picked up by walking over them; swapping weapons needs E. True if E was used for this.
 func _pickup(use: bool) -> bool:
 	var i := world.item_near(pos)
 	if i < 0 or _ask_t > 0.0:
@@ -276,7 +279,7 @@ func _switch(bt: AnimationNodeBlendTree, id: String, inputs: Array, fade: float)
 		t.set_input_reset(i, true)
 
 
-## Gambe (loco) -> busto in mira (up) -> ricarica sul solo busto (rel) -> gesti a corpo intero (full).
+## Legs (loco) -> aiming torso (up) -> reload on the torso only (rel) -> full-body gestures (full).
 func _build_tree(ap: AnimationPlayer) -> void:
 	var bt := AnimationNodeBlendTree.new()
 	var loco := {"pistol_idle": "pistol_idle", "walk": "walk", "run": "run", "rifle_run": "x/rifle_run", "push": "x/push"}
@@ -337,7 +340,7 @@ func _build_tree(ap: AnimationPlayer) -> void:
 		_tree.set("parameters/t_%s/scale" % k, ACTS[k][1])
 
 
-## Gesto a corpo intero: trappola, schivata, rialzata.
+## Full-body gesture: trap, dodge, getting up.
 func act(k: String) -> void:
 	if local and k != "get_up":
 		world.rpc("cl_act", k, reloading)
@@ -367,7 +370,7 @@ func _pose(dt: float) -> String:
 	if _down_t > 0.0:
 		_down_t = 0.0
 		act("get_up")
-	if _act_t > 0.0 and (_act in ["dodge", "topple", "spin"] or vel.length() < 0.5):      # chi si muove interrompe il gesto
+	if _act_t > 0.0 and (_act in ["dodge", "topple", "spin"] or vel.length() < 0.5):      # moving interrupts the gesture
 		return _act
 	_act_t = 0.0
 	if using and vel.length() < 0.3 and world.downed_near(self) != null:
@@ -382,7 +385,7 @@ func teleport(p: Vector2) -> void:
 	_hold = {}
 
 
-## Punta vera della canna. Se è troppo vicina a un muro il colpo parte da prima.
+## The real tip of the barrel. If it is too close to a wall the shot starts further back.
 func muzzle() -> Vector3:
 	var a := Vector3(sin(aim_yaw), 0, cos(aim_yaw))
 	var m: float = DB.WEAPONS[weapon].muzzle
@@ -396,7 +399,7 @@ func muzzle() -> Vector3:
 	return at
 
 
-# ---------- giocatore locale ----------
+# ---------- local player ----------
 func _human() -> Dictionary:
 	var basis2 := world.cam_axes()
 	var mv := Input.get_vector("left", "right", "up", "down")
@@ -419,6 +422,8 @@ func _human() -> Dictionary:
 		c["weapon"] = special
 	if Input.is_action_just_pressed("next_weapon"):
 		c["weapon"] = special if weapon == 0 else 0
+	if Input.is_action_just_pressed("ready") and world.phase == World.P.PREP:
+		world.rpc_id(1, "sv_barricaded", not world.ready_set.has(peer))
 	if Input.is_action_just_pressed("next_trap"):
 		next_trap()
 	return c
@@ -430,6 +435,7 @@ func _local(dt: float) -> void:
 	msg_t -= dt
 	active_cd -= dt
 	adren -= dt
+	espresso -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
@@ -437,8 +443,11 @@ func _local(dt: float) -> void:
 		using = false
 		ghost.visible = false
 		if bot and not offer.is_empty():
-			world.rpc_id(1, "sv_pick", offer.pick_random())
+			world.rpc_id(1, "sv_pick", randi() % offer.size())
 			offer = Perks.NONE
+		elif bot and swap:
+			world.rpc_id(1, "sv_swap", randf() < 0.5)
+			swap = false
 		return
 	aim_yaw = c.aim
 	using = c.use
@@ -456,8 +465,8 @@ func _local(dt: float) -> void:
 				need = mini(need, a[1])
 				a[1] -= need
 			a[0] += need
-	if weapon > 0 and reloading <= 0.0 and ammo[weapon][0] + ammo[weapon][1] <= 0:      # finita: si butta
-		say(DB.WEAPONS[weapon].name + " scarico: torni al revolver")
+	if weapon > 0 and reloading <= 0.0 and ammo[weapon][0] + ammo[weapon][1] <= 0:      # empty: thrown away
+		say(DB.WEAPONS[weapon].name + " is empty: back to the revolver")
 		ammo.erase(weapon)
 		special = -1
 		weapon = 0
@@ -473,11 +482,13 @@ func _local(dt: float) -> void:
 		elif hover >= 0:
 			_take(hover)
 	if grab >= 0 and _topple_t <= 0.0:
-		_push(c.move)
 		if c.rotate:
-			world.rpc_id(1, "sv_rotate", grab)
-			act("spin")
-	if _topple_t > 0.0:                                    # la spallata parte, poi il mobile cade
+			_turn_t = 0.45
+		if _turn_t > 0.0:
+			_turn(dt)
+		else:
+			_push(c.move)
+	if _topple_t > 0.0:                                    # the shove starts, then the furniture falls
 		_topple_t -= dt
 		if _topple_t <= 0.0:
 			world.rpc_id(1, "sv_topple", grab)
@@ -487,9 +498,9 @@ func _local(dt: float) -> void:
 		act("topple")
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
-		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if adren > 0.0 else 1.0)
+		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if maxf(adren, espresso) > 0.0 else 1.0)
 		var go := _around_zombies(c.move * sp, dt)
-		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # sul bagnato si scivola
+		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # wet floor is slippery
 		if held != 0:
 			vel = Vector2.ZERO
 			_dash = 0.0
@@ -506,7 +517,7 @@ func _local(dt: float) -> void:
 	_trap(c)
 
 
-## Gli zombie sono corpi: ci si scansa, non ci si passa in mezzo.
+## Zombies are bodies: you step around them, not through them.
 func _around_zombies(v: Vector2, _dt: float) -> Vector2:
 	for z: HordeView.V in world.hview.items.values():
 		var d := z.pos - pos
@@ -516,7 +527,7 @@ func _around_zombies(v: Vector2, _dt: float) -> Vector2:
 	return v
 
 
-# ---------- presa dei mobili ----------
+# ---------- grabbing furniture ----------
 func _can_topple(id: int) -> bool:
 	var f: Dictionary = world.room.furn.get(id, {})
 	return not f.is_empty() and DB.FURN[f.type].topple and not f.toppled
@@ -525,19 +536,20 @@ func _can_topple(id: int) -> bool:
 func _take(id: int) -> bool:
 	var h := _hold_for(id, pos)
 	if h.is_empty():
-		say("Non c'è posto per afferrarlo da qui")
+		say("No room to grab it from here")
 		return false
 	_hold = h
 	grab = id
+	_turn_t = 0.0
 	var f: Dictionary = world.room.furn[id]
-	if f.type == "chair":                                  # la sedia si prende dallo schienale
+	if f.type == "chair":                                  # chairs are held by the back
 		var rot := Room.DIRS.find(Vector2i(-h.n))
 		if rot >= 0 and rot != f.rot:
 			world.rpc_id(1, "sv_face", id, rot)
 	return true
 
 
-## Il mobile è girato o è cambiato: ci si rimette al posto giusto.
+## The furniture was rotated or changed: get back to the right place.
 func regrip() -> void:
 	if grab >= 0:
 		_hold = _hold_for(grab, pos)
@@ -545,7 +557,7 @@ func regrip() -> void:
 			grab = -1
 
 
-## Il posto migliore per tenere un mobile: di fronte a una faccia, a braccia comode, senza toccare altro.
+## The best place to hold furniture: facing one side, arms comfortable, touching nothing else.
 func _hold_for(id: int, from: Vector2) -> Dictionary:
 	var f: Dictionary = world.room.furn.get(id, {})
 	if f.is_empty():
@@ -553,7 +565,7 @@ func _hold_for(id: int, from: Vector2) -> Dictionary:
 	var d: Dictionary = DB.FURN[f.type]
 	var area := world.room.area_of(f)
 	var mid := area.get_center()
-	var skin := RoomView.skin(f)                           # misure vere del modello, non delle celle
+	var skin := RoomView.skin(f)                           # real size of the model, not of the cells
 	var best := {}
 	var bs := 1.5
 	for n: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
@@ -567,7 +579,7 @@ func _hold_for(id: int, from: Vector2) -> Dictionary:
 			var score := (mid + rel).distance_to(from) + absf(k - want) * 0.2
 			if score < bs and world.room.fits(mid + rel, R - 0.015) and not world.room.walled(from, mid + rel):
 				bs = score
-				best = {"id": id, "n": n, "rel": rel, "face": skin.face(n), "lat": k, "t": 0.16, "dist": dist}
+				best = {"id": id, "n": n, "rel": rel, "face": skin.face(n), "lat": k, "t": 0.10, "dist": dist}
 	return best
 
 
@@ -575,7 +587,7 @@ func _family(d: Dictionary, toppled: bool) -> String:
 	return "sofa" if toppled else d.anim
 
 
-## Quanto arretrare (o accostare) il corpo perché testa, busto e ginocchia sfiorino il mobile senza entrarci.
+## How far to move the body back (or closer) for head, torso and knees to brush the furniture without going in.
 func _stand_off(clip: String) -> Vector2:
 	var f: Dictionary = world.room.furn.get(grab, {})
 	if _hold.is_empty() or f.is_empty() or not _far().has(clip):
@@ -594,7 +606,7 @@ func _follow(dt: float) -> void:
 	var c: Vector3 = world.view.furn[grab].position
 	var to: Vector2 = Vector2(c.x, c.z) + _hold.rel
 	var step := to - pos
-	if _hold.t > 0.0:                                     # si avvicina e ci si mette
+	if _hold.t > 0.0:                                     # walks up and takes position
 		pos = pos.lerp(to, clampf(dt / _hold.t, 0.0, 1.0))
 		_hold.t -= dt
 		vel = Vector2.ZERO
@@ -612,7 +624,7 @@ func _follow(dt: float) -> void:
 			vel = Vector2.ZERO
 
 
-## Animazione di spinta o tiro propria di questo mobile.
+## This furniture's own push or pull animation.
 func _haul() -> String:
 	var f: Dictionary = world.room.furn.get(grab, {})
 	if f.is_empty():
@@ -627,7 +639,7 @@ func _place_hands() -> void:
 		return
 	var d: Dictionary = DB.FURN[f.type]
 	var n: Vector2 = _hold.n
-	var lat := Vector2(-n.y, n.x)                          # verso la sinistra di chi guarda il mobile
+	var lat := Vector2(-n.y, n.x)                          # towards the left of whoever faces the furniture
 	var c: Vector3 = world.view.furn[grab].position
 	var half: float = RoomView.skin(f).face(lat)
 	var w := minf(d.w, half - 0.04)
@@ -647,7 +659,7 @@ func _sling() -> void:
 	_gun.get_parent().remove_child(_gun)
 	(s if _slung and s else Props.find_socket(_model, "hand_r")).add_child(_gun)
 	_gun.transform = Transform3D.IDENTITY
-	if _slung and s:                                       # di traverso sulla schiena, canna in basso
+	if _slung and s:                                       # across the back, barrel down
 		var up := Basis(Vector3.UP, body_yaw) * Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, -PI / 2)
 		_gun.basis = s.global_basis.orthonormalized().inverse() * up
 
@@ -669,7 +681,7 @@ func _measure(ap: AnimationPlayer) -> void:
 			ap.seek(an.length * k / 12.0, true)
 			for b: String in BULK:
 				var q := sk.get_bone_global_pose(sk.find_bone(b)).origin
-				for i in 4:                                # conta solo ciò che sta sotto l'altezza del mobile
+				for i in 4:                                # only what is below the furniture's height counts
 					if q.y - BULK[b] < TIERS[i]:
 						far[i] = maxf(far[i], q.z + BULK[b])
 		_far()[full] = far
@@ -680,31 +692,63 @@ const TIERS := [0.62, 0.9, 1.2, 9.0]
 const BULK := {"Head": 0.14, "Neck1": 0.1, "Chest": 0.17, "Spine2": 0.17, "Hips": 0.15, "LeftShin": 0.09, "RightShin": 0.09, "LeftToeBase": 0.09, "RightToeBase": 0.09}
 
 
-static var _cache := {}            # per personaggio: clip -> ingombro in avanti
+static var _cache := {}            # per character: clip -> forward reach
 
 
 func _far() -> Dictionary:
 	return _cache.get_or_add(hero, {})
 
 
-## Spinta: passi di una cella chiesti al server. In diagonale alterna i due assi, così segue lo schermo.
+func _turn(dt: float) -> void:
+	_turn_t -= dt
+	if _turn_t > -dt and world.clock >= world.until.get(grab, 0.0) + 0.01:
+		_turn_t = 0.0
+		if world.room.rotated_cell(grab).x < 0:
+			say("No room to turn it here")
+		else:
+			world.rpc_id(1, "sv_rotate", grab)
+			act("spin")
+
+
+## Push: one-cell steps requested from the server, each just before the previous one ends. Blocked diagonally, it slides along the obstacle;
+## blocked by a wall right next to a doorway, it slips into the doorway.
 func _push(mv: Vector2) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if mv.length() < 0.4 or now < _next_push:
+	var now := world.clock
+	if mv.length() < 0.4 or now < _next_push or now < world.until.get(grab, 0.0) - World.LEAD + 0.005:
 		return
 	var a := Vector2i(int(signf(mv.x)), 0)
 	var b := Vector2i(0, int(signf(mv.y)))
-	var opts: Array[Vector2i] = []
-	if absf(mv.x) > 0.35: opts.append(a)
-	if absf(mv.y) > 0.35: opts.append(b)
-	if opts.size() == 2 and _alt:
-		opts.reverse()
-	_alt = not _alt
-	_next_push = now + 0.06
+	if absf(mv.y) > absf(mv.x):
+		var swap := a
+		a = b
+		b = swap
+	var opts: Array[Vector2i] = [a]
+	if minf(absf(mv.x), absf(mv.y)) > maxf(absf(mv.x), absf(mv.y)) * 0.41:       # within 22 degrees of an axis: straight
+		opts = [a + b, a, b]
+	elif _at_wall(a):
+		opts.append_array([a + Vector2i(a.y, a.x), a - Vector2i(a.y, a.x)])
+	_next_push = now + 0.04
 	world.rpc_id(1, "sv_push", grab, opts)
 
 
-## Il server ha accettato la spinta: la posizione segue il mobile (_follow).
+## Only walls ahead of the furniture, no other furniture: there may be a doorway one cell to the side.
+func _at_wall(d: Vector2i) -> bool:
+	var room := world.room
+	var r := room.rect_of(room.furn[grab])
+	var hit := false
+	for y in range(r.position.y + d.y, r.end.y + d.y):
+		for x in range(r.position.x + d.x, r.end.x + d.x):
+			var c := Vector2i(x, y)
+			if not room.inside(c):
+				return false
+			var i := room.idx(c)
+			if room.owner_id[i] >= 0 and room.owner_id[i] != grab:
+				return false
+			hit = hit or room.kind[i] == Room.WALL
+	return hit
+
+
+## The server accepted the push: the position follows the furniture (_follow).
 func slide(_d: Vector2, _dur: float) -> void:
 	stats.moves += 1
 
@@ -716,7 +760,7 @@ func _shoot(c: Dictionary) -> void:
 		reloading = w.reload / (1.0 + stat("reload"))
 	if c.fire_just and grab < 0 and (reloading > 0.0 or a[0] <= 0):
 		Sfx.at2("dry", pos)
-	if cooldown < -0.12:                                   # grilletto lasciato: i giri calano
+	if cooldown < -0.12:                                   # trigger released: the spin drops
 		_spin = maxf(0.0, _spin - get_process_delta_time() * 1.6)
 	if grab >= 0 or sprinting or reloading > 0.0 or a[0] <= 0:
 		_burst = 0
@@ -732,7 +776,7 @@ func _shoot(c: Dictionary) -> void:
 	if w.has("spin"):
 		wait *= lerpf(w.spin, 1.0, _spin)
 		_spin = minf(1.0, _spin + 0.075)
-	cooldown = maxf(cooldown, -0.02) + wait / (1.0 + stat("rate")) / (1.6 if adren > 0.0 else 1.0)      # il resto del fotogramma non si perde
+	cooldown = maxf(cooldown, -0.02) + wait / (1.0 + stat("rate")) / (2.0 if espresso > 0.0 else 1.6 if adren > 0.0 else 1.0)      # the rest of the frame is not lost
 	stats.shots += 1
 	var dirs := PackedVector2Array()
 	fired(Vector2(sin(aim_yaw), cos(aim_yaw)))
@@ -742,13 +786,13 @@ func _shoot(c: Dictionary) -> void:
 	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
 
 
-## Il colpo parte: volata, bossolo e rinculo (anche per i compagni).
+## The shot goes off: flash, casing and recoil (for team-mates too).
 func fired(d: Vector2) -> void:
 	var id: String = DB.WEAPONS[weapon].id
 	world.fx.shot(id, muzzle(), d)
 	if DB.WEAPONS[weapon].get("mode", "") == "melee":
 		Sfx.at2("swing", pos)
-	elif DB.WEAPONS[weapon].get("mode", "") != "cone":        # i getti continui li tiene accesi cl_shot
+	elif DB.WEAPONS[weapon].get("mode", "") != "cone":        # continuous jets are kept alive by cl_shot
 		Sfx.at(id, muzzle(), 0.0, 1.0 + _spin * 0.06)
 	if Fx.GUNS.get(id, {}).has("sh"):
 		Sfx.later(0.45, "shells", position)
@@ -765,7 +809,7 @@ func next_trap() -> void:
 			return
 
 
-## Mazza e ascia stanno alzate e si abbassano mentre si colpisce.
+## Bat and axe stay raised and come down on the swing.
 func _tilt() -> float:
 	return StanceModifier.tilt_of(DB.WEAPONS[weapon].id) * (1.0 - sin(clampf(_swing / 0.28, 0.0, 1.0) * PI))
 
@@ -780,7 +824,7 @@ func trap_cell() -> Vector2i:
 	return Room.cell_of(p - Vector2(s - Vector2i.ONE) * Room.CELL * 0.5)
 
 
-## Il davanti della trappola segue la mira, a scatti di 90°.
+## The front of the trap follows the aim, in 90° steps.
 func trap_rot() -> int:
 	return posmod(roundi(aim_yaw / (PI / 2)), 4)
 
@@ -791,20 +835,20 @@ func _trap(c: Dictionary) -> void:
 	var cell := trap_cell()
 	var s := World.trap_size(trap_sel, trap_rot())
 	var good := world.trap_ok(trap_sel, cell, trap_rot()) and stock[trap_sel] > 0
-	_aim_trap = c.get("trap_aim", false) and grab < 0 and stock[trap_sel] > 0      # si vede solo mentre si tiene premuto
+	_aim_trap = c.get("trap_aim", false) and grab < 0 and stock[trap_sel] > 0      # only visible while held
 	ghost.visible = _aim_trap
 	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
 	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
 	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
 	if c.trap and not good and grab < 0 and stock[trap_sel] > 0:
-		say("Qui non ci sta")
+		say("It does not fit here")
 	if c.trap and good and grab < 0:
 		stock[trap_sel] -= 1
 		act("place")
 		world.rpc_id(1, "sv_trap", trap_sel, cell, trap_rot())
 
 
-# ---------- comune ----------
+# ---------- shared ----------
 func net_state(p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
 	_tpos = p
 	aim_yaw = yaw
@@ -818,7 +862,7 @@ func _process(dt: float) -> void:
 	if world.room == null:
 		return
 	sacked -= dt
-	_ring.albedo_color = Color(1.0, 0.12, 0.08) if held != 0 or sacked > 0.0 and fmod(sacked, 0.5) > 0.2 else _ring_col      # si vede chi è nei guai
+	_ring.albedo_color = Color(1.0, 0.12, 0.08) if held != 0 or sacked > 0.0 and fmod(sacked, 0.5) > 0.2 else _ring_col      # you can see who is in trouble
 	if local:
 		_local(dt)
 		_follow(dt)
@@ -845,10 +889,10 @@ func _animate(dt: float) -> void:
 	var back := 1.0
 	if sp > 0.3:
 		ty = atan2(vel.x, vel.y)
-		if not sprinting and absf(angle_difference(ty, aim_yaw)) > PI * 0.55:    # indietreggia: gambe al contrario
+		if not sprinting and absf(angle_difference(ty, aim_yaw)) > PI * 0.55:    # walking backwards: legs in reverse
 			ty += PI
 			back = -1.0
-	if grab >= 0 and world.room.furn.has(grab):                       # guarda il mobile che spinge
+	if grab >= 0 and world.room.furn.has(grab):                       # looks at the furniture being pushed
 		if not _hold.is_empty():
 			ty = atan2(-_hold.n.x, -_hold.n.y)
 	if not down:
@@ -868,7 +912,7 @@ func _animate(dt: float) -> void:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
 		_settle = 0.3
-	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 1.8) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 3.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
 	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
@@ -894,20 +938,20 @@ func _animate(dt: float) -> void:
 		act("reload")
 		if DB.WEAPONS[weapon].get("mode", "") != "melee":
 			Sfx.at({"revolver": "reload_revolver", "shotgun": "reload_shell", "dbarrel": "reload_shell", "launcher": "reload_shell"}.get(DB.WEAPONS[weapon].id, "reload_mag"),
-				Vector3(pos.x, 1.0, pos.y), -7.0, clampf(3.6 / reloading, 1.0, 1.3), reloading)       # finisce col gesto
+				Vector3(pos.x, 1.0, pos.y), -7.0, clampf(3.6 / reloading, 1.0, 1.3), reloading)       # ends with the gesture
 		_tree.set("parameters/rts/scale", _reload_len["two" if _two_handed() else "one"] / maxf(reloading, 0.3))
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	elif reloading <= 0.0 and _reload_on:
 		_tree.set("parameters/rel/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 	_reload_on = reloading > 0.0
 	var hung: bool = pushing or _hands.weight > 0.3
-	if _gun and hung != _slung:               # con le mani sul mobile l'arma sta sulla schiena
+	if _gun and hung != _slung:               # with hands on the furniture the weapon stays on the back
 		_slung = hung
 		_sling()
 	recoil = move_toward(recoil, 0.0, dt * (4.0 + recoil * 14.0))
-	if _gun and not _slung and _upper > 0.01:                # canna orizzontale: la posa di mira la inclinerebbe
+	if _gun and not _slung and _upper > 0.01:                # barrel level: the aiming pose would tilt it
 		var hand := (_gun.get_parent() as Node3D).global_basis.orthonormalized()
-		var w: Dictionary = DB.WEAPONS[weapon]           # davanti a un muro la canna si alza invece di entrarci
+		var w: Dictionary = DB.WEAPONS[weapon]           # facing a wall the barrel goes up instead of in
 		var need: float = 0.62 + w.muzzle
 		var room_ahead := world.room.ray(pos, Vector2(sin(aim_yaw), cos(aim_yaw)), need)
 		_raise = lerpf(_raise, acos(clampf((room_ahead - 0.45) / (need - 0.45), 0.15, 1.0)), 1.0 - exp(-dt * 14.0))

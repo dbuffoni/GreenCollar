@@ -1,5 +1,5 @@
 extends SceneTree
-## Dal glb con le animazioni a una AnimationLibrary, con loop e velocità di marcia (meta "speed", m/s).
+## From the glb with the animations to an AnimationLibrary, with loop and walking speed (meta "speed", m/s).
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var sum: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[1] + "/selected/summary.json"))
@@ -17,5 +17,5 @@ func _init() -> void:
 			if s.id == sum[k].sample: an.set_meta("speed", s.root_speed_mean)
 		lib.add_animation(k, an)
 	ResourceSaver.save(lib, a[2], ResourceSaver.FLAG_COMPRESS)
-	print("LIB ", a[2], " ", lib.get_animation_list().size(), " animazioni")
+	print("LIB ", a[2], " ", lib.get_animation_list().size(), " animations")
 	n.free(); quit()

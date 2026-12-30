@@ -1,6 +1,6 @@
 extends SceneTree
-## Zombie come si vedono nel gioco (pose cotte), uno per riga doppia: andatura, azione, seconda azione, morso, colpi, morte.
-## $GODOT --path . -s res://tests/staff_sheet.gd -- foglio.png manager clerk…      (nome=clip,clip… per guardare solo quelle)
+## Zombies as seen in the game (baked poses), a double row each: gait, action, second action, bite, hits, death.
+## $GODOT --path . -s res://tests/staff_sheet.gd -- sheet.png manager clerk…      (name=clip,clip… to look at those only)
 const W := 1750
 const H := 420
 const N := 7
@@ -76,5 +76,5 @@ func _initialize() -> void:
 	var sheet := Image.create(W, H * rows.size(), false, Image.FORMAT_RGB8)
 	for r in rows.size(): sheet.blit_rect(rows[r], Rect2i(0, 0, W, H), Vector2i(0, r * H))
 	sheet.save_png(args[0])
-	print("FOGLIO ", args[0])
+	print("SHEET ", args[0])
 	quit()

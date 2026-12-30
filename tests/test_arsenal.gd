@@ -1,5 +1,5 @@
 extends SceneTree
-## Ogni arma ferisce, ogni trappola scatta, e le combinazioni (acqua+scossa, olio+fuoco) funzionano.
+## Every weapon wounds, every trap triggers, and combinations (water+shock, oil+fire) work.
 var fails := 0
 var w: World
 var p: Player
@@ -25,7 +25,7 @@ func _initialize() -> void:
 	main._solo()
 	await create_timer(0.3).timeout
 	w = main.world; w.god = true; p = w.me()
-	for id in w.room.furn.keys(): w.cl_furn_gone(id)          # campo libero
+	for id in w.room.furn.keys(): w.cl_furn_gone(id)          # open ground
 	w.rpc("cl_phase", World.P.SIEGE, 1.0, false); w._spawn = -9999.0
 	var o := Vector2(w.room.rooms[0].get_center()) * Room.CELL
 	p.teleport(o)
@@ -40,7 +40,7 @@ func _initialize() -> void:
 			w.rpc_id(1, "sv_fire", i, o, dirs)
 		await create_timer(0.5 if d.get("mode", "") == "blast" else 0.12).timeout
 		var fxs: bool = (not d.has("burn") or z.burn > 0.0) and (not d.has("slow") or z.slow > 0.0)
-		ok(z.hp < 500.0 and fxs, "arma: %s (%d danni%s)" % [d.name, 500.0 - z.hp, ", a gruppo" if z2.hp < 500.0 else ""])
+		ok(z.hp < 500.0 and fxs, "weapon: %s (%d damage%s)" % [d.name, 500.0 - z.hp, ", in a group" if z2.hp < 500.0 else ""])
 	for i in DB.TRAPS.size():
 		reset()
 		var d: Dictionary = DB.TRAPS[i]
@@ -57,7 +57,7 @@ func _initialize() -> void:
 		var good := a.hp < 500.0 or b.hp < 500.0
 		if d.id == "water": good = a.slow > 0.0
 		if d.kind == "decoy": good = w.traps.values().any(func(t): return t.hp < d.hp)
-		ok(good, "trappola: " + d.name)
+		ok(good, "trap: " + d.name)
 		p.teleport(o)
 	reset()
 	var c := Room.cell_of(o)
@@ -65,22 +65,22 @@ func _initialize() -> void:
 	var far := zed((Vector2(c) + Vector2(0.3, 2.7)) * Room.CELL); var near := zed((Vector2(c) + Vector2(3, 1)) * Room.CELL)
 	for t in w.traps.values(): t.cd = 0.0
 	await create_timer(0.4).timeout
-	ok(w.traps.size() == 2 and far.hp < 500.0, "acqua + elettricità: la scossa corre nella pozza")
+	ok(w.traps.size() == 2 and far.hp < 500.0, "water + electricity: the shock runs through the puddle")
 	reset()
 	w.sv_trap(3, c + Vector2i(2, 0), 0); await process_frame
 	w.sv_fire(10, o + Vector2(0, 0.7), PackedVector2Array([Vector2(1, 0)]))
 	var on := zed((Vector2(c) + Vector2(3.5, 1.5)) * Room.CELL)
 	await create_timer(0.5).timeout
-	ok(on.burn > 0.0, "olio + fuoco: brucia chi ci passa")
+	ok(on.burn > 0.0, "oil + fire: burns whoever walks through")
 	reset()
 	w.god = false
 	w._hurt(1, 999.0)
 	await create_timer(0.5).timeout
-	ok(p.down and w.phase == World.P.SIEGE, "da soli: a terra ma la partita continua")
+	ok(p.down and w.phase == World.P.SIEGE, "alone: down but the game goes on")
 	await create_timer(2.2).timeout
-	ok(not p.down and p.hp >= 55.0, "da soli: secondo caffè, ci si rialza")
+	ok(not p.down and p.hp >= 55.0, "alone: second coffee, back on your feet")
 	w._hurt(1, 999.0)
 	await create_timer(0.4).timeout
-	ok(w.phase == World.P.OVER, "da soli: la seconda volta è finita")
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails)
+	ok(w.phase == World.P.OVER, "alone: the second time it is over")
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

@@ -1,7 +1,7 @@
 class_name AimModifier
 extends SkeletonModifier3D
-## Ruota il busto finché la canna punta davvero a "yaw", qualunque cosa facciano le gambe. Anello chiuso sull'arma.
-var yaw := 0.0            # direzione voluta nello spazio dello scheletro
+## Turns the torso until the barrel really points at "yaw", whatever the legs are doing. Closed loop on the weapon.
+var yaw := 0.0            # wanted direction in skeleton space
 var weight := 1.0
 var socket: Node3D
 var _bones := PackedInt32Array()

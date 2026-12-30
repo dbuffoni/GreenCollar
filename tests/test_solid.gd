@@ -1,12 +1,12 @@
 extends SceneTree
-## Corpi solidi: nessuno attraversa muri o mobili, nessun colpo passa i muri. -- a|b (due gruppi di piani in parallelo)
-const BODY := 0.2          # corpo rigido minimo: più dentro di così è compenetrazione visibile
+## Solid bodies: nobody goes through walls or furniture, no hit passes walls. -- a|b (two groups of floors in parallel)
+const BODY := 0.2          # minimum rigid body: deeper than this is a visible overlap
 var fails := 0
 func ok(c: bool, m: String) -> void:
 	print(("  ok   " if c else "  FAIL ") + m)
 	if not c: fails += 1
 
-## Quanto un cerchio entra nelle celle occupate (senza le sedie e i vasi, che si spostano).
+## How far a circle goes into the occupied cells (without chairs and plants, which move).
 func depth(r: Room, p: Vector2, walls_only: bool) -> float:
 	var worst := 0.0
 	var c := Room.cell_of(p)
@@ -35,8 +35,8 @@ func _init() -> void:
 		for e in r.entries: e.open = true
 		var h := Horde.new(); h.rng.seed = f; h.setup(r, 3)
 		var me := [r.start]
-		h.hit_player.connect(func(_p, _d):
-			hits[0] += 1                                       # deve esserci almeno un morso con la via libera
+		h.hit_player.connect(func(_p, _d, _z):
+			hits[0] += 1                                       # there must be at least one bite with a clear path
 			if not h.list.any(func(z): return z.struck and z.state == Horde.S.ATTACK and z.timer > 0.4 and z.pos.distance_to(me[0]) < 1.3 and not crosses(r, z.pos, me[0])): hits[1] += 1)
 		h.hit_furn.connect(func(id, d):
 			if r.furn.has(id):
@@ -44,11 +44,11 @@ func _init() -> void:
 				if r.furn[id].hp <= 0.0: r.remove_furn(id); h.mark_dirty(); broke[0] += 1)
 		for i in 60: h.spawn(i % 5, i % r.entries.size())
 		for k in 30 * 25:
-			if k % 90 == 0:                                       # il giocatore cambia posto, anche a ridosso dei muri
+			if k % 90 == 0:                                       # the player changes place, also right next to walls
 				var w: Dictionary = r.walls[rng.randi() % r.walls.size()]
 				me[0] = r.nearest_free((Vector2(r._wc(w, 1 if k % 180 else -1, rng.randi_range(w.a + 1, w.b - 2))) + Vector2(0.5, 0.5)) * Room.CELL)
 			h.players = {1: me[0]}
-			if k % 4 == 0 and not r.furn.is_empty():              # mobili spinti in mezzo alla folla
+			if k % 4 == 0 and not r.furn.is_empty():              # furniture pushed through the crowd
 				var id: int = r.furn.keys()[rng.randi() % r.furn.size()]; var fu: Dictionary = r.furn[id]
 				var d: Vector2i = Room.DIRS[rng.randi() % 4]
 				if r.can_place(id, fu.type, fu.c + d, fu.rot, fu.toppled) and (not h.has_method("make_way") or h.call("make_way", id, fu.c + d, fu.rot, fu.toppled, Vector2(d))):
@@ -59,17 +59,17 @@ func _init() -> void:
 			for z in h.list: old[z.id] = z.pos
 			h.tick(1.0 / 30)
 			for z in h.list:
-				if z.entry >= 0 or not old.has(z.id) or (h.has_method("leaping") and h.call("leaping", z)): continue      # chi salta passa sopra
+				if z.entry >= 0 or not old.has(z.id) or (h.has_method("leaping") and h.call("leaping", z)): continue      # jumpers pass above
 				n += 1
 				if crosses(r, old[z.id], z.pos): cross += 1
 				if depth(r, z.pos, true) > 0.03: inwall += 1
 				elif depth(r, z.pos, false) > 0.03: infurn += 1
-	print("       %d posizioni, %d mobili spinti, %d rotti, %d colpi" % [n, pushes, broke[0], hits[0]])
-	ok(cross == 0, "nessuno attraversa un muro (%d)" % cross)
-	ok(inwall == 0, "nessun corpo dentro un muro (%.2f%%)" % (100.0 * inwall / n))
-	ok(infurn < n * 0.002, "nessun corpo dentro un mobile (%.2f%%)" % (100.0 * infurn / n))
-	ok(hits[0] > 0 and hits[1] == 0, "nessun morso attraverso un muro (%d su %d)" % [hits[1], hits[0]])
-	for t in (["cabinet", "desk", "chair"] if base == 0 else []):                  # quanto regge un mobile contro tre zombie che non hanno altra strada
+	print("       %d positions, %d furniture pushed, %d broken, %d hits" % [n, pushes, broke[0], hits[0]])
+	ok(cross == 0, "nobody goes through a wall (%d)" % cross)
+	ok(inwall == 0, "no body inside a wall (%.2f%%)" % (100.0 * inwall / n))
+	ok(infurn < n * 0.002, "no body inside furniture (%.2f%%)" % (100.0 * infurn / n))
+	ok(hits[0] > 0 and hits[1] == 0, "no bite through a wall (%d of %d)" % [hits[1], hits[0]])
+	for t in (["cabinet", "desk", "chair"] if base == 0 else []):                  # how long furniture holds against three zombies with no other way
 		var r := Room.new(); r.w = 9; r.h = 20; r.kind.resize(180); r.kind.fill(Room.FREE); r.owner_id.resize(180); r.owner_id.fill(-1); r.reserved.resize(180); r.reserved.fill(0)
 		for x in 9: if x < 3 or x > 5: r.kind[r.idx(Vector2i(x, 10))] = Room.WALL
 		r.entries.append({"side": 0, "at": 4, "pos": Vector2(2.25, 0), "dir": Vector2(0, 1), "type": "door", "open": true})
@@ -87,5 +87,5 @@ func _init() -> void:
 		while secs < 90.0 and not h.list.any(func(z): return z.pos.y > 6.2):
 			h.players = {1: Vector2(2.25, 8.5)}; h.tick(1.0 / 30); secs += 1.0 / 30
 		var lim: Array = {"cabinet": [15.0, 60.0], "desk": [9.0, 45.0], "chair": [0.0, 20.0]}[t]
-		ok(secs >= lim[0] and secs <= lim[1], "tre zombie contro %s: passano in %.0f s" % [t, secs])
-	print("RISULTATO: ", "tutto ok" if fails == 0 else "%d errori" % fails); quit(fails)
+		ok(secs >= lim[0] and secs <= lim[1], "three zombies against %s: through in %.0f s" % [t, secs])
+	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails); quit(fails)

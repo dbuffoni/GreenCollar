@@ -1,5 +1,5 @@
 extends SceneTree
-## Foglio dei tagli: -- file.png. Ogni corpo con ogni parte persa (_corpi0, _corpi1), poi il volo dei pezzi nel tempo, un'arma per colonna.
+## Sheet of the cuts: -- file.png. Every body with every lost part (_bodies0, _bodies1), then the flight of the pieces over time, one weapon per column.
 func _initialize() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	seed(5)
@@ -27,7 +27,7 @@ func _initialize() -> void:
 		cam.position = Vector3(8.3 + half * 17.0, 14, 24); cam.look_at(Vector3(8.3 + half * 17.0, 0.6, 10.2))
 		hv._process(0.0)
 		for i in 6: await process_frame
-		root.get_texture().get_image().save_png(out.replace(".png", "_corpi%d.png" % half))
+		root.get_texture().get_image().save_png(out.replace(".png", "_bodies%d.png" % half))
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	hv.clear()
 	cam.size = 7.0; cam.position = Vector3(9, 11, 18); cam.look_at(Vector3(9, 0.4, 6))

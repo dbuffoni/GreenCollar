@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# Difficoltà: bot da soli e in coppia; stampa l'esito di ogni piano. Uso: tests/balance.sh [secondi_di_resistenza]
-cd "$(dirname "$0")/.."; tests/smoke.sh || exit 1
-source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
-L=${1:-60}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-G() { timeout 58 "$GODOT" --headless --path . -- "$@" speed=4; }
-for i in 1 2 3; do G solo bot leave=$L quit=215 >"$D/solo$i" 2>&1 & done
-G host port=27951 bot leave=$L quit=215 >"$D/coppia" 2>&1 & sleep 1; G join=127.0.0.1 port=27951 bot leave=$L quit=205 >/dev/null 2>&1 &
-wait; for f in "$D"/*; do echo "== $(basename "$f")"; grep -E 'ESITO|SCRIPT' "$f"; done
+# Difficulty: many bot games at once, about a minute. How many floors are cleared, and when the others fall.
+# Usage: tests/balance.sh [players=1] [floor=1] [leave=1] [games=10] [tuning, e.g. base:7,alive:2.5]
+# leave: seconds of siege after which the bots take the first lit exit (1 = first exit, 111 = second, 191 = open exit)
+cd "$(dirname "$0")/.."; source "${ASSET_PIPELINE:-$HOME/Dev/AssetPipeline}/env.sh"
+P=${1:-1}; F=${2:-1}; L=${3:-1}; N=${4:-10}; T=${5:-}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+A=(bot "floor=$F" "leave=$L" speed=6 ${T:+"tune=$T"})
+for ((i = 1; i <= N; i++)); do
+  if [ "$P" = 1 ]; then timeout 59 "$GODOT" --headless --path . -- solo "${A[@]}" quit=340 >"$D/$i" 2>&1 &
+  else
+    timeout 59 "$GODOT" --headless --path . -- host "port=$((27950 + i))" "${A[@]}" quit=330 >"$D/$i" 2>&1 &
+    for ((k = 2; k <= P; k++)); do { sleep 1; timeout 57 "$GODOT" --headless --path . -- join=127.0.0.1 "port=$((27950 + i))" "${A[@]}" quit=324 >/dev/null 2>&1; } & done
+  fi
+done; wait
+grep -hA1 'SCRIPT ERROR' "$D"/* | sort | uniq -c
+echo "players=$P floor=$F leave=$L tuning=${T:-none}"
+grep -h OUTCOME "$D"/* | awk '{split($3,f,"=");split($5,t,"=");split($6,s,"=");split($7,k,"=");n[f[2]]++;ks[f[2]]+=k[2];if($2=="cleared")c[f[2]]++;else{d[f[2]]=d[f[2]]" "t[2]}}
+  END{for(i in n)printf "  floor %2d: cleared %d of %d, killed %d on average, fallen at:%s\n",i,c[i],n[i],ks[i]/n[i],d[i]}' | sort

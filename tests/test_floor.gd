@@ -115,7 +115,11 @@ func t_quiet() -> void:
 		for k in w.room.entries.size(): w.room.entries[k].open = k % 2 == 0
 		for k in w.room.entries.size():
 			for j in 4: w.horde.spawn(0, k)
-		var inside := w.horde.spawn(0, 0); inside.entry = -1; inside.pos = w.room.nearest_free(w.room.start + Vector2(4, 0))
+		var inside := w.horde.spawn(0, 0); inside.entry = -1
+		var bait: Vector2 = w.room.entries[0].pos + w.room.entries[0].dir * 1.5
+		for k in 24:                                     # far enough from the bait to have some way to go
+			inside.pos = w.room.nearest_free(bait + Vector2.from_angle(k * 2.4) * 5.0)
+			if inside.pos.distance_to(bait) > 4.0: break
 		var was := inside.pos
 		var before := w.arrived
 		var doors := w.doors.duplicate()

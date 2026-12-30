@@ -21,6 +21,14 @@ func _initialize() -> void:
 	var sheet := Image.create(W * 8, H * 2, false, Image.FORMAT_RGB8)
 	var fails := 0
 	var poses := {}
+	var worst := [0.0, 0.0]                 # degrees: how uneven the shoulders are, how high a collarbone goes
+	p._stance.modification_processed.connect(func() -> void:
+		var at := func(n: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(n)).origin
+		var ra: Vector3 = at.call("RightArm"); var la: Vector3 = at.call("LeftArm")
+		if p._stance.weight > 0.99:
+			worst[0] = maxf(worst[0], rad_to_deg(absf(asin((la - ra).normalized().y))))
+			for q: Array in [[ra, "RightShoulder"], [la, "LeftShoulder"]]:
+				worst[1] = maxf(worst[1], rad_to_deg(asin((q[0] - at.call(q[1])).normalized().y))))
 	var cam := Camera3D.new()
 	main.add_child(cam)
 	cam.fov = 34
@@ -64,6 +72,9 @@ func _initialize() -> void:
 				print("       same: ", a, " and ", c)
 	print("  %s weapons with the same pose: %d" % ["ok  " if close <= 1 else "FAIL", close])
 	if close > 1: fails += 1
+	var calm: bool = worst[0] < 12.0 and worst[1] < 20.0 and worst[1] != 0.0
+	print("  %s shoulders level with every weapon: at most %.0f degrees apart, collarbone up %.0f" % ["ok  " if calm else "FAIL", worst[0], worst[1]])
+	if not calm: fails += 1
 	if not args.is_empty(): sheet.save_png(args[0])
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	main.queue_free()

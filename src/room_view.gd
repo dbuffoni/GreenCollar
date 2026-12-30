@@ -564,10 +564,10 @@ func _process(dt: float) -> void:
 		m.rotation.y = _t * 1.6
 		m.position.y = 0.75 + sin(_t * 2.5 + n.position.x) * 0.06
 	if _flicker.size() > 2:
-		_flicker[2].light_energy = 2.0 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
+		_flicker[2].light_energy = 2.0 if Fx.calm or fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
 	for i in entry_nodes.size() - 1:
 		var e := entry_nodes[i]
 		if not e.open:                         # the door shakes: a warning of where they will come in
 			var k := maxf(0.0, sin(_t * 9.0 + i * 2.1)) * (1.0 if fmod(_t + i * 0.7, 2.2) < 1.2 else 0.15)
 			e.leaf.rotation.x = k * 0.05
-			e.light.light_energy = 0.6 + k * 2.4
+			e.light.light_energy = 1.6 if Fx.calm else 0.6 + k * 2.4

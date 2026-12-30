@@ -67,7 +67,7 @@ func hero(i: int) -> void:
 	_clear()
 	spin = 0.0
 	_pivot.add_child(intern(i))
-	_pivot.rotation.y = -0.35
+	_pivot.rotation.y = -0.9
 	_look(Vector3(0, 1.55, 2.35), Vector3(0, 1.42, 0))
 
 

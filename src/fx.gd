@@ -53,6 +53,7 @@ const MATS := {      # splinter colours by material
 	"wall": [Color(0.55, 0.56, 0.56), Color(0.4, 0.42, 0.43)],
 }
 
+static var calm := false            # "Reduce flashes" in the settings: weaker lights, nothing that flickers, a steadier view
 var shake := 0.0
 var kick := Vector2.ZERO         # camera push in the direction of the recoil
 var debris := Debris.new()
@@ -317,7 +318,7 @@ func shot(id: String, at: Vector3, dir: Vector2) -> void:
 	var d := Vector3(dir.x, 0, dir.y)
 	if g.fl > 0.0:
 		var q: Dictionary = FLASH.get(id, FLASH.pistol)
-		_jets.append({"a": at - d * minf(g.k * 0.06, 0.13), "d": d, "q": q, "t": 0.0, "z": randf(), "big": randf_range(0.8, 1.2)})
+		_jets.append({"a": at - d * minf(g.k * 0.06, 0.13), "d": d, "q": q, "t": 0.0, "z": randf(), "big": randf_range(0.8, 1.2) * (0.5 if calm else 1.0)})
 		if _jets.size() > 16:
 			_jets.pop_front()
 		flash(at + d * 0.25, q.c.lerp(Color(1, 0.8, 0.55), 0.5), 1.4 + 2.2 * g.fl, 0.05)
@@ -499,7 +500,7 @@ func flash(p: Vector3, col := Color(1, 0.75, 0.4), e := 3.0, dur := 0.06) -> voi
 	_li = (_li + 1) % _light.size()
 	l.position = p
 	l.light_color = col
-	l.light_energy = e
+	l.light_energy = minf(e * 0.25, 1.5) if calm else e
 	l.visible = true
 	var tw := create_tween()
 	tw.tween_property(l, "light_energy", 0.0, dur)
@@ -717,7 +718,7 @@ func _process(dt: float) -> void:
 			s.l.visible = false
 		elif s.hot:
 			s.l.visible = true
-			s.l.light_energy = randf_range(3.0, 5.5)
+			s.l.light_energy = 2.5 if calm else randf_range(3.0, 5.5)
 
 
 func _fly(dt: float) -> void:

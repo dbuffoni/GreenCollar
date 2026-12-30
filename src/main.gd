@@ -36,6 +36,7 @@ var _samples := PackedFloat32Array()
 func _ready() -> void:
 	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
 	_inputs()
+	Fx.calm = Save.option("calm", false)
 	if Save.option("fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
 	get_viewport().size_changed.connect(_scale3d)
@@ -104,6 +105,12 @@ func _key(n: String, evs: Array) -> void:
 
 
 func _inputs() -> void:
+	for d: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:      # Godot gives the menus the stick, but no button to confirm
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = d[1]
+		ev.device = -1
+		if not InputMap.action_has_event(d[0], ev):
+			InputMap.action_add_event(d[0], ev)
 	_key("up", [KEY_W, KEY_UP, [JOY_AXIS_LEFT_Y, -1.0]]); _key("down", [KEY_S, KEY_DOWN, [JOY_AXIS_LEFT_Y, 1.0]])
 	_key("left", [KEY_A, KEY_LEFT, [JOY_AXIS_LEFT_X, -1.0]]); _key("right", [KEY_D, KEY_RIGHT, [JOY_AXIS_LEFT_X, 1.0]])
 	_key("aim_up", [[JOY_AXIS_RIGHT_Y, -1.0]]); _key("aim_down", [[JOY_AXIS_RIGHT_Y, 1.0]])
@@ -397,6 +404,7 @@ func _pause(on: bool) -> void:
 	get_tree().paused = on and alone
 	if world:
 		world.hands_off(on)
+		get_node("Hud").hush(on)
 	if on:
 		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "")
 
@@ -470,6 +478,7 @@ func _start() -> void:
 	h.world = world
 	h.name = "Hud"
 	h.visible = not nohud
+	h.leave.connect(_back.bind(""))
 	add_child(h)
 
 
@@ -505,6 +514,14 @@ func _notification(what: int) -> void:
 		_clock_out()
 
 
+## Which hands are playing: the hints on screen follow them.
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey or e is InputEventMouseButton or e is InputEventMouseMotion and e.relative.length() > 3.0:
+		Ui.pad = false
+	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
+		Ui.pad = true
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if register and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		register.leave()
@@ -521,10 +538,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif locker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		locker.closed.emit()
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("pause") and dev.visible:
+	elif (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")) and dev.visible:
 		_dev(false)
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("pause") and world:
+	elif world and (e.is_action_pressed("pause") or pause.visible and e.is_action_pressed("ui_cancel")):
 		_pause(not pause.visible)
 		get_viewport().set_input_as_handled()
 

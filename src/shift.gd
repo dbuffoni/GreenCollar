@@ -25,8 +25,8 @@ const GOALS: Array[Dictionary] = [
 	{"id": "safe", "desc": "Nobody goes down until you leave", "n": 1},
 ]
 ## Streak rewards: [kills, title, what happens]
-const STREAK := [[10, "EFFICIENT", "+10 health to everyone"], [25, "SYNERGY!", "Ability ready and 5 s of adrenaline"],
-	[50, "ABOVE AND BEYOND!", "Supplies incoming"], [90, "EMPLOYEE OF THE MONTH", "Shockwave for the whole team"]]
+const STREAK := [[10, "Efficient!", "+10 health to everyone"], [25, "Synergy!", "Ability ready and 5 s of adrenaline"],
+	[50, "Above and beyond!", "Supplies incoming"], [90, "Employee of the month!", "Shockwave for the whole team"]]
 
 
 static func memo(s: int, lvl: int) -> Dictionary:

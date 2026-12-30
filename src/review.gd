@@ -575,7 +575,7 @@ func _overlay() -> void:
 	_stamp.layer = 9
 	_stamp.visible = false
 	var p := PanelContainer.new()
-	var sb := _box(Color(0.02, 0.025, 0.035, 0.78))
+	var sb := _box(Color(Ui.DEEP, 0.85))
 	sb.set_content_margin_all(18)
 	p.add_theme_stylebox_override("panel", sb)
 	_stamp.add_child(p)
@@ -585,7 +585,7 @@ func _overlay() -> void:
 	for k in 3:
 		var l := Label.new()
 		l.add_theme_font_size_override("font_size", [64, 28, 20][k])
-		l.add_theme_color_override("font_color", [Color(1.0, 0.8, 0.33), Color.WHITE, Color(0.78, 0.83, 0.9)][k])
+		l.add_theme_color_override("font_color", [Ui.GREEN, Color.WHITE, Color(0.78, 0.83, 0.9)][k])
 		v.add_child(l)
 		_stamp_text.append(l)
 
@@ -614,7 +614,7 @@ func _button(v: Control, text: String, f: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE                  # arrows and space stay with the review
 	b.add_theme_font_size_override("font_size", 17)
 	for st: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, _box(Color(0.12, 0.14, 0.19) if st == "normal" else Color(0.36, 0.14, 0.11)))
+		b.add_theme_stylebox_override(st, _box(Ui.RAISED if st == "normal" else Ui.RAISED.lightened(0.15)))
 	b.pressed.connect(f)
 	v.add_child(b)
 	return b
@@ -624,7 +624,7 @@ func _list(v: Control, fill: bool) -> ItemList:
 	var l := ItemList.new()
 	l.focus_mode = Control.FOCUS_NONE
 	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.25)))
+	l.add_theme_stylebox_override("panel", _box(Color(Ui.DEEP, 0.6)))
 	if fill:
 		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	else:
@@ -635,23 +635,25 @@ func _list(v: Control, fill: bool) -> ItemList:
 
 func _panels() -> void:
 	var side := PanelContainer.new()
-	side.add_theme_stylebox_override("panel", _box(Color(0.045, 0.055, 0.075)))
+	side.theme = Ui.theme()
+	side.add_theme_stylebox_override("panel", _box(Ui.BG))
 	_ui.add_child(side)
 	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	side.offset_right = LEFT
 	var v := VBoxContainer.new()
 	side.add_child(v)
-	_label(v, "Character", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Character", 20, Ui.GREEN)
 	_who = _list(v, false)
 	for b: String in Catalog.bodies():
 		_who.add_item("%s   %s" % [Catalog.who(b), Catalog.PEOPLE[b][0]])
 	_who.item_selected.connect(func(i: int) -> void: pick(Catalog.bodies()[i], clip))
-	_label(v, "Animation", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Animation", 20, Ui.GREEN)
 	_what = _list(v, true)
 	_what.item_selected.connect(func(i: int) -> void: pick(body, Catalog.clips(body)[i]))
 	_button(v, "Back to menu  (Esc)", func() -> void: closed.emit())
 	var low := PanelContainer.new()
-	low.add_theme_stylebox_override("panel", _box(Color(0.045, 0.055, 0.075)))
+	low.theme = Ui.theme()
+	low.add_theme_stylebox_override("panel", _box(Ui.BG))
 	_ui.add_child(low)
 	low.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	low.offset_left = LEFT
@@ -659,7 +661,7 @@ func _panels() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override("separation", 7)
 	low.add_child(c)
-	_code = _label(c, "", 28, Color(1.0, 0.8, 0.33))
+	_code = _label(c, "", 28, Ui.GREEN)
 	_about = _label(c, "", 16, Color(0.84, 0.87, 0.92))
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_about.size_flags_vertical = Control.SIZE_EXPAND_FILL

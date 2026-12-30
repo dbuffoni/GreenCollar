@@ -118,7 +118,7 @@ func _initialize() -> void:
 	print("in play")
 	m._solo(); await create_timer(0.3).timeout
 	var w: World = m.world
-	ok(w.me().called() == "Lee" and "Lee (you)" in m.get_node("Hud").left.text, "the name is on screen")
+	ok(w.me().called() == "Lee" and m.get_node("Hud").mates[1].name.text == "Lee (you)", "the name is on screen")
 	w.cl_spawn(2, 1, [], 1, "[color=red]Mallory with a very long name[/color]"); w.cl_spawn(3, 1, [], 1)
 	ok(not "[" in w.players[2].called() and w.players[2].called().length() <= Save.LONGEST and w.players[3].called() == DB.HEROES[1].name, "a colleague's name is cleaned, and without one there is the intern's number")
 	w.combo_best = 12; w.kills = 30

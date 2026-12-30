@@ -521,6 +521,8 @@ func _server_phase(dt: float) -> void:
 					return
 				gadgets.close()
 				_exit_t = 2.0
+			if phase > P.CLEAR and alone():                       # nobody is waiting: whoever plays decides, see again()
+				return
 			if _exit_t > (2.5 if phase == P.CLEAR else Balance.ENDING_SECS):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
@@ -740,7 +742,7 @@ func cl_goal(n: int) -> void:
 	var was := goal_done()
 	goal_n = n
 	if goal_done() and not was and me():
-		me().say("OBJECTIVE REACHED: +20% points for this floor")
+		me().say("Objective reached: +20% points for this floor")
 		Sfx.ui("elevator")
 
 
@@ -754,7 +756,7 @@ func _streak() -> void:
 		_goal(combo - goal_n)
 	for i in Shift.STREAK.size():
 		if combo == Shift.STREAK[i][0] and me():
-			me().say("%s  %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
+			me().say("%s %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
 			Sfx.ui("card")
 			if i == 1:
 				me().active_cd = 0.0
@@ -1643,7 +1645,7 @@ func cl_homer(q: int, at: Vector2) -> void:
 	Sfx.at2("explosion", at, -12.0, 1.7)
 	if players.has(q) and players[q].local:
 		fx.shake = maxf(fx.shake, 0.22)
-		players[q].say("HOME RUN!")
+		players[q].say("Home run!")
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -2148,6 +2150,18 @@ func hands_off(on: bool) -> void:
 	_hush = 0.15
 
 
+## One person and no network: no clock ever chooses for them.
+func alone() -> bool:
+	return multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not bot_mode
+
+
+## A new run, from the last page.
+func again() -> void:
+	if phase > P.CLEAR and alone():
+		_exit_t = 0.0
+		new_room(1)
+
+
 func hushed() -> bool:
 	return _menu_open or _hush > 0.0
 
@@ -2242,7 +2256,7 @@ func _process(dt: float) -> void:
 		_env.ambient_light_energy = full * (randf_range(0.1, 1.3) if flicker > 0.0 else 1.0)
 	_smoulder()
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
-	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
+	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake * (0.25 if Fx.calm else 1.0)
 	jit += Vector3(fx.kick.x, 0, fx.kick.y)
 	cam.look_at_from_position(focus + off * 40.0 + jit, focus + jit, Vector3.UP)
 	view.cutaway(Vector2(sin(cam_target), cos(cam_target)), m.pos, dt)

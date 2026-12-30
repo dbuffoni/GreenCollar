@@ -4,52 +4,35 @@ extends Control
 var w: World
 var _cards: Array[Button] = []
 var _what: Array[String] = []
-var _title := Label.new()
-var _left := Label.new()
-var _mates := Label.new()
-var _done := Button.new()
+var _sub: Label
+var _left: Label
+var _mates: Label
+var _done: Button
 var _was := ""
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := ColorRect.new()
-	bg.color = Color(0.01, 0.015, 0.025, 0.90)
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var c := CenterContainer.new()
-	add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	c.add_child(v)
-	_text(_title, 34, Color(1.0, 0.36, 0.28), v)
-	_text(_left, 21, Color(1.0, 0.85, 0.4), v)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	v.add_child(row)
+	var body := Ui.page(self, "Supply department", "Stationery vouchers", " ", 0.0, "")
+	_sub = body.get_meta("sub")
+	var row := Ui.row(body, 14)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for i in 5:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(236, 330)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.x = 150
 		b.pressed.connect(_buy.bind(i))
 		row.add_child(b)
 		_cards.append(b)
-	_text(_mates, 17, Color(0.75, 0.85, 1.0), v)
-	_done.text = "ENTER  Go up"
-	_done.custom_minimum_size = Vector2(300, 44)
-	_done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_done.pressed.connect(_finish)
-	v.add_child(_done)
+	var foot := Ui.row(body, 24)
+	var say := Ui.col(foot, 2)
+	say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	say.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_left = Ui.label(say, "", 26, Ui.AMBER, true)
+	_mates = Ui.words(say, "", 18, Ui.MUTED)
+	_done = Ui.button(foot, "Go up", _finish, "Primary", 58)
+	_done.custom_minimum_size.x = 360
+	_done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	visible = false
-
-
-func _text(l: Label, px: int, col: Color, to: Control) -> void:
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", col)
-	to.add_child(l)
 
 
 func _process(_dt: float) -> void:
@@ -59,89 +42,83 @@ func _process(_dt: float) -> void:
 	if on != visible:
 		visible = on
 		_was = ""
-		if on:
-			_cards[0].grab_focus.call_deferred()
+		_done.disabled = false
 	if not on:
 		return
 	var n: int = g.vouchers.get(m.peer, 0)
-	_left.text = "%d %s  -  %d s" % [n, "voucher" if n == 1 else "vouchers", ceili(g.secs)]
+	_left.text = "%d %s to spend%s" % [n, "voucher" if n == 1 else "vouchers", "" if w.alone() else "  \u2022  %d s" % ceili(g.secs)]
 	var mates := PackedStringArray()
 	for p: Player in w.players.values():
 		if p != m:
 			var s := g.summary(p.peer)
 			mates.append("%s, %s: %s  (%d left)" % [p.called(), DB.WEAPONS[p.main].name, s if s != "" else "nothing mounted yet", g.vouchers.get(p.peer, 0)])
-	_mates.text = "\n".join(mates)
-	var now := str([m.main, g.owned.get(m.peer), n, m.ammo.get(m.main)])
+	_mates.text = "\n".join(mates) if not mates.is_empty() else "What you do not spend is kept for the next floor."
+	_done.text = "Waiting for your colleagues" if _done.disabled else "Go up"
+	var now := str([m.main, g.owned.get(m.peer), n, m.ammo.get(m.main), m.revealed])
 	if now != _was:
 		_was = now
-		_title.text = "STATIONERY VOUCHERS  -  %s" % DB.WEAPONS[m.main].name.to_upper()
+		_sub.text = "Gadgets for your %s, for this run only." % DB.WEAPONS[m.main].name
+		if m.revealed >= 0:
+			var d: Dictionary = Perks.LIST[m.revealed]
+			_sub.text = "Your promotion is %s: %s. Now the gadgets for your %s." % [d.name, d.desc, DB.WEAPONS[m.main].name]
 		_what.assign(Gadgets.of(m.main).map(func(d: Dictionary) -> String: return d.id) + ["refill"])
 		for i in 5:
 			_fill(i, m)
+	if get_viewport().gui_get_focus_owner() == null:
+		var able := range(5).filter(func(i: int) -> bool: return not _cards[i].disabled)
+		(_done if able.is_empty() else _cards[able[0]]).grab_focus()
 
 
 func _fill(i: int, m: Player) -> void:
 	var b := _cards[i]
 	var why := w.gadgets.why_not(m.peer, _what[i])
+	var l := 0 if i == 4 else w.gadgets.level(m.peer, _what[i])
 	var last := i == 3
-	var col := Color(1.0, 0.8, 0.3) if last else Color(0.45, 0.95, 0.6) if i == 4 else Color(0.4, 0.8, 1.0)
-	b.disabled = why != ""
-	for st: String in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.13, 0.17, 0.24) if st in ["hover", "focus"] else Color(0.06, 0.08, 0.12)
-		sb.border_color = Color.WHITE if st in ["hover", "focus"] and why == "" else Color(col, 0.35 if why != "" else 1.0)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		b.add_theme_stylebox_override(st, sb)
-	for k in b.get_children():
-		b.remove_child(k)
-		k.queue_free()
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(v)
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
-	var cost := w.gadgets.price(m.peer, _what[i])
-	_line(v, "%d   %s" % [i + 1, "1 voucher" if cost == 1 else "%d vouchers" % cost], 15, Color(1, 0.85, 0.4))
+	var can := why == ""
+	var col := Ui.AMBER if last else Ui.GREEN if i == 4 else Ui.BLUE
+	b.disabled = not can
+	if not can and b.has_focus():
+		b.release_focus()
+	for st: String in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, Ui.box(Ui.RAISED if st == "hover" else Ui.PANEL if can or l > 0 else Color(Ui.PANEL, 0.4), col if can or l > 0 else Ui.LINE, 1, 0))
+	Ui.empty(b)
+	var pad := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 16)
+	b.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var v := Ui.col(pad, 12)
+	var bright := Ui.PAPER if can or l > 0 else Color(Ui.MUTED, 0.75)
+	var head := Ui.row(v, 10)
 	if i < 4:
-		var a := AtlasTexture.new()
-		a.atlas = preload("res://assets/gadgets.png")
-		a.region = Gadgets.icon(m.main, i)
-		var t := TextureRect.new()
-		t.texture = a
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.custom_minimum_size = Vector2(0, 64)
-		t.modulate = Color(col, 0.45 if why != "" and w.gadgets.level(m.peer, _what[i]) == 0 else 1.0)
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(t)
+		Ui.icon(head, m.main, i, 96, col if can or l > 0 else Color(col, 0.5))
+	else:
+		head.custom_minimum_size.y = 96
+		Ui.figure(head, "%d of %d" % [m.left_in(m.main), Arsenal.most(m.main)], "rounds now")
+	var air := Control.new()
+	air.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(air)
+	if not Ui.pad:
+		Ui.chip(head, str(i + 1), 18).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if i == 4:
-		_line(v, "REFILL", 20, col)
-		_line(v, "Ammo to the maximum and a random item for the backpack", 16, Color.WHITE, true)
-		_line(v, "%d of %d rounds now" % [m.left_in(m.main), Arsenal.most(m.main)], 15, Color(0.8, 0.85, 0.95))
+		Ui.label(v, "Refill", 25, bright, true)
+		Ui.words(v, "Ammo to the maximum, and a random item for the backpack.", 21, Ui.MUTED)
 	else:
 		var d: Dictionary = Gadgets.of(m.main)[i]
-		var l := w.gadgets.level(m.peer, d.id)
-		_line(v, d.name.to_upper(), 20, col)
+		Ui.words(v, d.name, 25, bright).add_theme_font_override("font", Ui.bold())
 		if last:
-			_line(v, "Final form", 14, Color(col, 0.8))
-		_line(v, d.what, 16, Color.WHITE, true)
+			Ui.label(v, "Final form", 17, col, true)
+		Ui.words(v, d.what + ".", 21, Ui.MUTED)
 		for k in d.lv.size():
-			_line(v, ("" if last else ["I:  ", "II:  "][k]) + d.lv[k], 15, Color(0.55, 1.0, 0.65) if l > k else Color(0.8, 0.85, 0.95) if l == k else Color(0.6, 0.65, 0.72))
-	_line(v, why if why != "" else ("Take it" if i == 4 or w.gadgets.level(m.peer, _what[i]) == 0 else "Upgrade to level II"), 15, Color(0.62, 0.62, 0.66) if why != "" else Color(0.55, 1.0, 0.65))
-
-
-static func _line(v: Control, t: String, px: int, col: Color, wide := false) -> void:
-	var l := Label.new()
-	l.text = t
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", col)
-	if wide:
-		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(l)
+			var mine: bool = l > k
+			Ui.words(v, ("" if last else ["Level I: ", "Level II: "][k]) + d.lv[k], 20, Ui.GREEN if mine else (Ui.PAPER if can and l == k else Color(Ui.MUTED, 0.75)))
+	Ui.gap(v)
+	var cost := w.gadgets.price(m.peer, _what[i])
+	if can:
+		Ui.words(v, "%s for %s" % ["Take it" if l == 0 else "Upgrade", "1 voucher" if cost == 1 else "%d vouchers" % cost], 20, Ui.GREEN).add_theme_font_override("font", Ui.bold())
+	else:
+		Ui.words(v, why, 18, Ui.MUTED)
+	Ui.ghost(pad)
 
 
 func _buy(i: int) -> void:
@@ -152,18 +129,13 @@ func _buy(i: int) -> void:
 
 
 func _finish() -> void:
-	Sfx.ui("click")
+	_done.disabled = true
 	w.gadgets.rpc_id(1, "sv_done")
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible or not e.is_pressed() or e.is_echo():
-		return
-	if e is InputEventKey:
+	if visible and e is InputEventKey and e.pressed and not e.echo:
 		var k: int = e.physical_keycode - KEY_1
 		if k >= 0 and k < 5:
 			_buy(k)
 			get_viewport().set_input_as_handled()
-	if e.is_action_pressed("ready"):
-		_finish()
-		get_viewport().set_input_as_handled()

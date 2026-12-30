@@ -7,6 +7,7 @@ const DETAIL := [[800, "Low"], [1200, "Normal"], [2160, "High"]]
 
 var volume := HSlider.new()
 var full: Button
+var calm: Button
 var _detail := {}
 
 
@@ -38,6 +39,12 @@ func _ready() -> void:
 			_show())
 		b.custom_minimum_size.x = 140
 		_detail[x[0]] = b
+	var c := _line(v, "Reduce flashes")
+	calm = Ui.button(c, "", _calm)
+	calm.custom_minimum_size.x = 140
+	var why := Ui.words(c, "Weaker lights, no flickering, a steadier view", 18, Ui.MUTED)
+	why.custom_minimum_size.x = 290
+	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	Ui.gap(body)
 	var back := Ui.button(body, "Back", closed.emit)
 	back.custom_minimum_size.x = 260
@@ -58,7 +65,15 @@ func _full() -> void:
 	_show()
 
 
+func _calm() -> void:
+	Fx.calm = not Fx.calm
+	Save.set_option("calm", Fx.calm)
+	_show()
+
+
 func _show() -> void:
+	calm.text = "On" if Fx.calm else "Off"
+	calm.theme_type_variation = "Primary" if Fx.calm else ""
 	full.text = "On" if Save.option("fullscreen", false) else "Off"
 	full.theme_type_variation = "Primary" if Save.option("fullscreen", false) else ""
 	for k: int in _detail:

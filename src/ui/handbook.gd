@@ -51,11 +51,15 @@ func _turn(i: int, f: Callable) -> void:
 
 
 func _keys() -> void:
+	keys(_sheet)
+
+
+static func keys(to: Node) -> void:
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 36)
 	g.add_theme_constant_override("v_separation", 12)
-	_sheet.add_child(g)
+	to.add_child(g)
 	for t: String in ["", "Keyboard and mouse", "Gamepad"]:
 		Ui.label(g, t, 17, Color("4b6472"), true)
 	for r: Array in KEYS:

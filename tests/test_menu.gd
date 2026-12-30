@@ -17,6 +17,11 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0] + n + ".png")
 
+func joy(b: int) -> void:
+	for down in [true, false]:
+		var j := InputEventJoypadButton.new(); j.button_index = b; j.pressed = down
+		Input.parse_input_event(j); await process_frame; await process_frame
+
 func _initialize() -> void:
 	var m: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(m)
@@ -34,6 +39,11 @@ func _initialize() -> void:
 	d.rows.junior.grab_focus(); d._acts[2].pressed.emit(); await create_timer(0.2).timeout
 	ok(d.stage.body == "z04_junior" and d.stage.clip == "act" and d.stage.t > 0.0, "a colleague shows what only they do")
 	d.rows.ceo.grab_focus(); ok(not d._hold.visible and d._seal.visible, "a closed record shows nobody"); m._shut()
+	m.portal.buttons.settings.grab_focus(); await joy(JOY_BUTTON_A)
+	ok(m.page is Settings, "A on the gamepad opens a page"); await joy(JOY_BUTTON_B)
+	ok(m.page == null and m.menu.visible, "and B goes back")
+	m._go("settings"); m.page.calm.pressed.emit()
+	ok(Fx.calm and m.page.calm.text == "On", "flashes can be reduced"); m.page.calm.pressed.emit(); ok(not Fx.calm, "and brought back"); m._shut()
 	m._go("team"); m._join("127.0.0.1")
 	ok(m.page.busy and m.page.alone.disabled, "while it connects there is only Cancel")
 	m.page.enter.pressed.emit(); ok(not m.page.busy and m.page != null and m.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "cancelled: ready to try again")
@@ -70,5 +80,15 @@ func _initialize() -> void:
 	m.world.kills = 7
 	m.world.cl_phase(World.P.OVER, 1.0, false); m.world.cl_phase(World.P.OVER, 1.1, false)
 	ok(Save.num("zombies") == z + 7 and Save.num("runs") == r + 1, "records count only once")
+	var hud: Hud = m.get_node("Hud")
+	await create_timer(1.0).timeout
+	ok(hud.verdict != null and root.gui_get_focus_owner() == hud.verdict.first, "alone, the last page waits for a choice")
+	m.world._exit_t = 99.0; await create_timer(0.2).timeout
+	ok(m.world.phase == World.P.OVER, "however long it takes")
+	hud.verdict.again.emit(); await create_timer(0.2).timeout
+	ok(m.world.phase == World.P.PREP and m.world.level == 1 and hud.verdict == null, "a new run when asked")
+	m.world.cl_phase(World.P.OVER, 1.0, false); await process_frame; await process_frame
+	hud.verdict.leave.emit(); await process_frame
+	ok(m.world == null and m.menu.visible, "or back to the portal")
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	quit(fails)

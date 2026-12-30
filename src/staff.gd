@@ -227,7 +227,7 @@ func cl_held(q: int, zid: int) -> void:
 		Sfx.at2("grab", p.pos)
 		if p.local:
 			w.fx.shake = maxf(w.fx.shake, 0.2)
-			p.say("GRABBED! Shoot her to break free")
+			p.say("Grabbed! Shoot her to break free")
 		else:
 			w.me().say("A team-mate is held by the Accountant: help them!")
 
@@ -242,7 +242,7 @@ func cl_fired(q: int, at: Vector2) -> void:
 	p.sacked = 7.0
 	Sfx.at2("boss", at)
 	w.fx.flash(Vector3(p.pos.x, 2.0, p.pos.y), Color(1.0, 0.15, 0.1), 7.0, 0.8)
-	w.me().say("FIRED! The horde is after you" if p.local else "A team-mate has been fired: cover them!")
+	w.me().say("Fired! The horde is after you" if p.local else "A team-mate has been fired: cover them!")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -306,6 +306,6 @@ func _process(dt: float) -> void:
 					continue
 				_seen[v.type] = true
 				if z.tip != "":
-					w.me().say("%s: %s" % [z.name.to_upper(), z.tip])
+					w.me().say("%s: %s" % [z.name, z.tip])
 					w.me().msg_t = 4.5
 				break

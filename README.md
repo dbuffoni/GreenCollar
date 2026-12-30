@@ -188,9 +188,11 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
-- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `directory.gd`
-  (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage),
-  `break.gd` pause, `film.gd`. A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
+- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `break.gd` pause, `film.gd`, `directory.gd`
+  (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage), `thumb.gd` (a photo of one),
+  `results.gd` (floor cleared and cards), `verdict.gd` (end of a run; alone it waits for a choice, online the next run starts after `Balance.ENDING_SECS`). `hud.gd` is only
+  what is on screen during a shift; its hints follow the hands in use (`Ui.pad`, `Ui.key`). F3 shows frame rate and simulation time. "Reduce flashes" is `Fx.calm`.
+  A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
   Font: Lato, SIL Open Font License (`assets/fonts/OFL.txt`).
 
 ## Assets from AssetPipeline

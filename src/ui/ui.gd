@@ -15,6 +15,11 @@ const INK := Color("102337")
 const MARGIN := 48
 const WIDEST := 1700.0             # on very wide screens a page stays in the middle
 
+## The keys of every action, as they are called on the keyboard and on the gamepad.
+const KEYS := {"use": ["E", "A"], "topple": ["F", "Y"], "rotate": ["R", "X"], "reload": ["R", "X"], "trap": ["G", "LT"], "next_trap": ["T", "D-pad down"], "ability": ["Space", "D-pad up"],
+	"ready": ["Enter", "D-pad left"], "help": ["H", "Back"], "move": ["WASD", "Left stick"], "main": ["1", "B"], "revolver": ["2", "B"], "pause": ["Esc", "Start"]}
+
+static var pad := false            # the last thing touched was a gamepad: the hints speak its language
 static var _theme: Theme
 
 
@@ -189,6 +194,47 @@ static func icon(to: Node, weapon: int, k: int, px: float, tint: Color) -> Textu
 	return t
 
 
+static func key(action: String) -> String:
+	return KEYS[action][1 if pad else 0]
+
+
+## A key as it looks on the keyboard.
+static func chip(to: Node, text: String, px := 17) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := box(PAPER, Color.TRANSPARENT, 0, 1)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	p.add_theme_stylebox_override("panel", sb)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	to.add_child(p)
+	label(p, text, px, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return p
+
+
+## Nothing in here is for the mouse: it goes through to the game.
+static func ghost(n: Node) -> void:
+	if n is Control:
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		n.focus_mode = Control.FOCUS_NONE
+	for c in n.get_children():
+		ghost(c)
+
+
+static func empty(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()
+
+
+## A figure with its name underneath.
+static func figure(to: Node, value: String, what: String, col_of := PAPER) -> void:
+	var v := col(to, 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label(v, value, 26, col_of, true)
+	label(v, what, 17, MUTED)
+
+
 static func gap(to: Node) -> Control:
 	var c := Control.new()
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -239,19 +285,20 @@ static func page(root: Control, office: String, title: String, sub := "", night 
 	if night == 0.0:                                     # over a picture they would not be read
 		label(head, "PROJECT EVERGREEN  \u2022  INTERNAL USE ONLY", 16, MUTED)
 	v.add_child(HSeparator.new())
-	label(v, title, 46, PAPER, true)
-	if sub != "":
-		words(v, sub, 21, MUTED)
+	var top := label(v, title, 46, PAPER, true)
+	var under: Label = words(v, sub, 21, MUTED) if sub != "" else null
 	var air := Control.new()
 	air.custom_minimum_size.y = 6
 	v.add_child(air)
 	var body := col(v, 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.set_meta("title", top)                          # for the pages whose words change
+	body.set_meta("sub", under)
 	v.add_child(HSeparator.new())
 	var foot := row(v)
 	foot.name = "Foot"
-	label(foot, "GREEN COLLAR" if night == 0.0 else "", 15, MUTED, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if hint != "":
-		foot.move_child(label(foot, hint, 15, MUTED, true), 0)
-		foot.get_child(1).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label(foot, hint, 15, MUTED, true)
+	var mark := label(foot, "GREEN COLLAR" if night == 0.0 else "", 15, MUTED, true)
+	mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	return body

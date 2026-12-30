@@ -71,6 +71,9 @@ var _form := false        # the weapon in hand shows its final form
 var _gun_id := -1
 var _fingers: Node                  # fingers closed on the weapon
 var _hands: GripModifier
+var _feet: StepModifier
+var _pace := Vector2.ZERO           # speed of the body along with the furniture
+var _beat := 0                      # steps already heard while moving furniture
 var _stance: StanceModifier
 var _left: SkeletonModifier3D
 var _hold := {}                     # grip: {id, n (normal of the face), rel (from the furniture's centre), t}
@@ -129,6 +132,8 @@ func _ready() -> void:
 	_stance = StanceModifier.new()
 	_stance.socket = _aim.socket
 	sk.add_child(_stance)
+	_feet = StepModifier.new()
+	sk.add_child(_feet)
 	_hands = GripModifier.new()
 	sk.add_child(_hands)
 	_left = Props.Grip.new()                               # fingers of the left hand, which supports long weapons
@@ -553,7 +558,7 @@ func _local(dt: float) -> void:
 			_take(hover)
 	if grab >= 0 and _topple_t <= 0.0:
 		if c.rotate:
-			_turn_t = 0.45
+			_turn_t = maxf(0.45, world.until.get(grab, 0.0) - world.clock + 0.1)      # a long row takes its time
 		if _turn_t > 0.0:
 			_turn(dt)
 		else:
@@ -675,6 +680,7 @@ func _stand_off(clip: String) -> Vector2:
 func _follow(dt: float) -> void:
 	if grab < 0 or _hold.is_empty() or not world.view.furn.has(grab):
 		_moving = 0.0
+		_pace = Vector2.ZERO
 		return
 	var c: Vector3 = world.view.furn[grab].position
 	var to: Vector2 = Vector2(c.x, c.z) + _hold.rel
@@ -683,6 +689,7 @@ func _follow(dt: float) -> void:
 		pos = pos.lerp(to, clampf(dt / _hold.t, 0.0, 1.0))
 		_hold.t -= dt
 		vel = Vector2.ZERO
+		_pace = Vector2.ZERO
 		return
 	pos = to
 	if step.length() > 0.0005:
@@ -690,11 +697,12 @@ func _follow(dt: float) -> void:
 		var side: float = step.dot(_hold.n)
 		if absf(side) > step.length() * 0.5:
 			_push_dir = -1.0 if side > 0.0 else 1.0
-		vel = vel.lerp(step / maxf(dt, 0.001), 0.25)
+		_pace = _pace.lerp(step / maxf(dt, 0.001), 1.0 - exp(-dt * 20.0))
 	else:
 		_moving -= dt
 		if _moving <= 0.0:
-			vel = Vector2.ZERO
+			_pace = Vector2.ZERO
+	vel = _pace                                           # its own memory: the controls set vel to zero while holding furniture
 
 
 ## This furniture's own push or pull animation.
@@ -1045,8 +1053,9 @@ func _animate(dt: float) -> void:
 	($Torch as Node3D).rotation.y = PI + aim_yaw
 	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
 	_stride += sp * dt if pose_ok() else 0.0
-	if _stride > (1.15 if sp > 2.0 else 0.72):
+	if (_feet.landings != _beat and sp > 0.3) if grab >= 0 else _stride > (1.15 if sp > 2.0 else 0.72):
 		_stride = 0.0
+		_beat = _feet.landings
 		Sfx.at("step", position, 3.0 if sprinting else 0.0)
 	var pose := _pose(dt)
 	var pushing := grab >= 0
@@ -1056,7 +1065,7 @@ func _animate(dt: float) -> void:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
 		_settle = 0.3
-	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 3.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 1.5) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
 	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
@@ -1066,6 +1075,9 @@ func _animate(dt: float) -> void:
 		_place_hands()
 	_shift = _shift.lerp(_stand_off(a) if pushing else Vector2.ZERO, 1.0 - exp(-dt * 10.0))
 	_model.position = Vector3(_shift.x, 0, _shift.y)
+	_feet.weight = move_toward(_feet.weight, 1.0 if on or pushing and pose == "alive" and sp > 0.3 else 0.0, dt * 8.0)
+	_feet.vel = vel
+	_feet.front = _hold.dist + _shift.dot(_hold.n) if pushing and not _hold.is_empty() else 9.0
 	_swing = maxf(0.0, _swing - dt)
 	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
 	_stance.id = DB.WEAPONS[weapon].id

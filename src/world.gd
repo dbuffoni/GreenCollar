@@ -1348,18 +1348,36 @@ func sv_push(id: int, opts: Array[Vector2i]) -> void:
 	if clock >= _busy.get(id, 0.0) or rest.length() > Room.CELL:
 		rest = Vector2.ZERO
 	for d in opts:
-		if d == Vector2i.ZERO or maxi(absi(d.x), absi(d.y)) != 1 or not room.can_place(id, f.type, f.c + d, f.rot, f.toppled):
+		if d == Vector2i.ZERO or maxi(absi(d.x), absi(d.y)) != 1:
 			continue
-		if d.x and d.y and not room.can_place(id, f.type, f.c + Vector2i(d.x, 0), f.rot, f.toppled) and not room.can_place(id, f.type, f.c + Vector2i(0, d.y), f.rot, f.toppled):
-			continue                                       # it would cut through a corner
-		if not _clear_of_players(id, f.type, f.c + d, f.rot, f.toppled, movers, rest + Vector2(d) * Room.CELL) or not horde.make_way(id, f.c + d, f.rot, f.toppled, Vector2(d)):
+		var all := room.train(id, d)
+		if all.is_empty() or not _train_free(all, d, movers, rest + Vector2(d) * Room.CELL) or not horde.make_way_all(all, d):
 			continue
-		var dur: float = DB.FURN[f.type].push * Vector2(d).length() / pow(movers.size(), 0.8) / (1.0 + players[q].stat("push"))
+		var speed: float = Balance.HAUL * pow(Balance.HAUL_MORE, all.size() - 1) * pow(movers.size(), 0.8) * (1.0 + players[q].stat("push"))
+		var dur: float = DB.FURN[f.type].push * Vector2(d).length() / speed
 		dur += maxf(0.0, _busy.get(id, 0.0) - clock)
-		_busy[id] = clock + dur
-		rpc("cl_furn", id, f.c + d, f.rot, f.toppled, dur, movers, Vector2(d) * Room.CELL)
+		for o in all:
+			_busy[o] = clock + dur
+		rpc("cl_train", all, d, dur, movers)
 		_shove(id)
 		return
+
+
+## The pieces may take this step: nobody else is moving them, no player is in the way, and whoever holds one has room to go with it.
+func _train_free(all: Array[int], d: Vector2i, movers: PackedInt32Array, delta: Vector2) -> bool:
+	for id in all:
+		if clock < _busy.get(id, 0.0) - LEAD:
+			return false
+	room.shift(all, d)
+	var good := true
+	for q in players:
+		var p: Player = players[q]
+		if movers.has(q) or all.has(p.grab):
+			good = good and room.fits(p.pos + (delta if movers.has(q) else Vector2(d) * Room.CELL), 0.17, p.grab)
+		else:
+			good = good and not all.any(func(id: int) -> bool: return _touches(room.rect_of(room.furn[id]), p.pos))
+	room.shift(all, -d)
+	return good
 
 
 func _touches(r: Rect2i, p: Vector2) -> bool:
@@ -1478,6 +1496,22 @@ func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: Pack
 		m.regrip()
 	if top and dur > 0.4:
 		fx.shake = maxf(fx.shake, 0.1)
+
+
+## One step of the furniture somebody pushes and of everything it shoves along.
+@rpc("authority", "call_local", "reliable")
+func cl_train(all: Array[int], d: Vector2i, dur: float, movers: PackedInt32Array) -> void:
+	if room == null or not all.all(func(id: int) -> bool: return room.furn.has(id)):
+		return
+	room.shift(all, d)
+	_note_state()
+	for id in all:
+		_furn_sound(room.furn[id], room.furn[id].toppled, dur)
+		until[id] = clock + dur
+		view.place_furn(room.furn[id], dur)
+	var m := me()
+	if m and movers.has(m.peer):
+		m.slide(Vector2(d) * Room.CELL, dur)
 
 
 func _furn_sound(f: Dictionary, top: bool, dur: float) -> void:

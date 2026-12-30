@@ -315,6 +315,41 @@ func can_place(id: int, type: String, c: Vector2i, rot: int, toppled: bool) -> b
 	return true
 
 
+## Everything that moves if this furniture takes one step: itself and, one after the other, whatever is in the way. Empty if a wall stops it.
+func train(id: int, d: Vector2i) -> Array[int]:
+	var all: Array[int] = [id]
+	var k := 0
+	while k < all.size():
+		var r := rect_of(furn[all[k]])
+		k += 1
+		for y in range(r.position.y + d.y, r.end.y + d.y):
+			for x in range(r.position.x + d.x, r.end.x + d.x):
+				var c := Vector2i(x, y)
+				if not inside(c) or reserved[idx(c)]:
+					return []
+				var i := idx(c)
+				if kind[i] != FREE and owner_id[i] < 0:
+					return []
+				if owner_id[i] >= 0 and not all.has(owner_id[i]):
+					all.append(owner_id[i])
+	if d.x and d.y:                                       # diagonally it must not cut through a corner
+		for e: Vector2i in [Vector2i(d.x, 0), Vector2i(0, d.y)]:
+			var part := train(id, e)
+			if not part.is_empty() and part.all(func(o: int) -> bool: return all.has(o)):
+				return all
+		return []
+	return all
+
+
+## Moves several pieces together: first they all leave their cells, then they all take the new ones.
+func shift(ids: Array[int], d: Vector2i) -> void:
+	for id in ids:
+		_stamp(furn[id], false)
+	for id in ids:
+		furn[id].c += d
+		_stamp(furn[id], true)
+
+
 func _stamp(f: Dictionary, on: bool) -> void:
 	var r := rect_of(f)
 	var k := FREE

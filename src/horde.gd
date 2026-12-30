@@ -679,26 +679,42 @@ func _trip_on_bodies(z: Z) -> void:
 ## Furniture is about to take this space: whoever is there gets pushed away. False if there is no room (nothing moves).
 func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool:
 	var f: Dictionary = room.furn[id]
-	var r := Rect2i(c, Room.footprint(f.type, rot, toppled))
-	var area := Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL)
 	var old := [f.c, f.rot, f.toppled]
+	return _part([Rect2i(c, Room.footprint(f.type, rot, toppled))], d, room.set_furn.bind(id, c, rot, toppled), room.set_furn.bind(id, old[0], old[1], old[2]))
+
+
+## The same for several pieces that take one step together.
+func make_way_all(ids: Array[int], d: Vector2i) -> bool:
+	var rects: Array[Rect2i] = []
+	for id in ids:
+		var r := room.rect_of(room.furn[id])
+		r.position += d
+		rects.append(r)
+	return _part(rects, Vector2(d), room.shift.bind(ids, d), room.shift.bind(ids, -d))
+
+
+func _part(rects: Array[Rect2i], d: Vector2, place: Callable, back: Callable) -> bool:
 	var moved := []
 	for z in list:
-		if z.entry < 0 and not leaping(z) and z.pos.distance_squared_to(z.pos.clamp(area.position, area.end)) < RADIUS * RADIUS:
-			moved.append(z)
+		if z.entry >= 0 or leaping(z):
+			continue
+		for r in rects:
+			if z.pos.distance_squared_to(z.pos.clamp(Vector2(r.position) * Room.CELL, Vector2(r.end) * Room.CELL)) < RADIUS * RADIUS:
+				moved.append(z)
+				break
 	if moved.is_empty():
 		return true
 	if moved.size() > 5:                                 # the crush resists the push
 		return false
-	room.set_furn(id, c, rot, toppled)
+	place.call()
 	var to := []
 	for z: Z in moved:
 		var q := room.settle(z.pos + d * 0.1, RADIUS)
 		if not room.fits(q, RADIUS - 0.01) or room.walled(z.pos, q) or q.distance_to(z.pos) > 1.2:
-			room.set_furn(id, old[0], old[1], old[2])
+			back.call()
 			return false
 		to.append(q)
-	room.set_furn(id, old[0], old[1], old[2])
+	back.call()
 	for i in moved.size():
 		moved[i].pos = to[i]
 		moved[i].stun = maxf(moved[i].stun, 0.3)

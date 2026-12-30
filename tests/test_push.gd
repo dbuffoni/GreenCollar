@@ -24,6 +24,77 @@ func take(from: Vector2) -> bool:
 	for i in 12: await process_frame
 	return got
 
+## Cells of every piece, to compare before and after.
+func cells() -> Dictionary:
+	var o := {}
+	for id in w.room.furn: o[id] = w.room.furn[id].c
+	return o
+
+## The grid says exactly where the furniture is: no cell forgotten, none taken twice.
+func tidy() -> bool:
+	var n := 0
+	for id in w.room.furn:
+		var q := w.room.rect_of(w.room.furn[id])
+		n += q.get_area()
+		for y in range(q.position.y, q.end.y):
+			for x in range(q.position.x, q.end.x):
+				if w.room.owner_id[w.room.idx(Vector2i(x, y))] != id: return false
+	return n == Array(w.room.owner_id).filter(func(o: int) -> bool: return o >= 0).size()
+
+## Furniture shoves furniture.
+func rows(r: Rect2i) -> void:
+	var o := r.position + Vector2i(3, 4)
+	var pace: Array[float] = []
+	for n in [1, 2, 3, 4]:                                  # one to four cabinets in a row
+		clear()
+		for i in n: put("cabinet", o + Vector2i(i * 2, 0), 900 + i)
+		await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(0.9, 0))
+		var was := cells()
+		p._push(Vector2(1, 0))
+		var secs: float = w._busy.get(900, 0.0) - w.clock
+		pace.append(DB.FURN.cabinet.push / maxf(secs, 0.001))
+		for i in 30: await process_frame
+		ok(cells().keys().all(func(id: int) -> bool: return w.room.furn[id].c == was[id] + Vector2i(1, 0)) and tidy(), "%d in a row: all take the step, at %.3f of the base speed" % [n, pace[-1]])
+	ok(absf(pace[0] - 1.2) < 0.01 and absf(pace[1] / pace[0] - 0.8) < 0.01 and absf(pace[2] / pace[1] - 0.8) < 0.01 and absf(pace[3] / pace[2] - 0.8) < 0.01, "20% faster than the base, and 20% less for each further piece")
+	clear(); put("chair", o); put("cabinet", o + Vector2i(3, 0), 901); put("plant", o + Vector2i(3, 3), 902)
+	await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(0.75, 0))
+	var still := 0; var last := p.pos
+	for i in 60:
+		p._push(Vector2(1, 0)); await process_frame
+		if i > 3 and p.pos.distance_to(last) < 0.004: still += 1
+		last = p.pos
+	ok(w.room.furn[901].c.x > o.x + 3 and w.room.furn[901].c.x - w.room.furn[900].c.x == 1 and still <= 3 and w.room.furn[902].c == o + Vector2i(3, 3), "met on the way, a cabinet comes along without a pause; what is not touched stays")
+	clear(); put("table", o); put("chair", o + Vector2i(5, 0), 901); put("chair", o + Vector2i(5, 1), 902); put("copier", o + Vector2i(6, 1), 903)
+	ok(w.room.train(900, Vector2i(1, 0)).size() == 4 and w.room.train(900, Vector2i(-1, 0)).size() == 1, "it branches: a table shoves two chairs, and one of them a copier")
+	clear(); put("desk", o); put("cabinet", o + Vector2i(3, 2), 901)
+	await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(1.1, 0))
+	p._push(Vector2(1, 1).normalized())
+	for i in 30: await process_frame
+	ok(w.room.furn[900].c == o + Vector2i(1, 1) and w.room.furn[901].c == o + Vector2i(4, 3) and tidy(), "diagonally too")
+	var edge := Vector2i(r.end.x - 4, o.y)
+	clear(); put("cabinet", edge); put("cabinet", edge + Vector2i(2, 0), 901)
+	var side := w.room.train(900, Vector2i(1, 0))
+	await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(0.9, 0))
+	var before := cells()
+	for i in 20: p._push(Vector2(1, 0)); await process_frame
+	ok(side.is_empty() and cells() == before, "with the last one against a wall nothing moves")
+	clear(); put("cabinet", o); put("cabinet", o + Vector2i(2, 0), 901)
+	await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(0.9, 0))
+	w._busy[901] = w.clock + 1.0
+	p._push(Vector2(1, 0))
+	ok(w.room.furn[900].c == o, "a piece somebody else is moving is not taken away")
+	w._busy.clear()
+	w.horde.list.clear()
+	var z: Horde.Z = w.horde.spawn(0, 0)
+	z.entry = -1; z.state = Horde.S.CHASE; z.pos = w.room.area_of(w.room.furn[901]).get_center() + Vector2(0.72, 0)
+	var stood := z.pos
+	for i in 3: await process_frame
+	p._next_push = 0.0
+	p._push(Vector2(1, 0))
+	ok(w.room.furn[901].c == o + Vector2i(3, 0) and z.pos.x > stood.x and w.room.fits(z.pos, Horde.RADIUS - 0.02), "zombies ahead of the row are pushed aside, not run through")
+	w.horde.list.clear(); w.hview.clear()
+
+
 func _initialize() -> void:
 	Save.off = true
 	seed(4)
@@ -69,8 +140,7 @@ func _initialize() -> void:
 	ok(w.clock < w.until[900], "the desk is moving")
 	p._turn_t = 0.45
 	for i in 30:
-		if p._turn_t > 0.0: p._turn(1.0 / 60.0)
-		await process_frame
+		await process_frame                                # the player asks by itself, as in the game
 	ok(w.room.furn[900].rot == 1, "and turns as soon as it arrives")
 	# doorways
 	var wall: Dictionary = {}
@@ -88,10 +158,7 @@ func _initialize() -> void:
 		for i in 60: p._push(Vector2(into)); await process_frame
 		var c: Vector2i = w.room.furn[900].c
 		ok(got and (c - at)[0 if wall.vert else 1] >= 2, "a chair pushed next to a doorway slips through it (%s to %s)" % [at, c])
-		clear(); put("chair", r.position + Vector2i(4, 4)); put("cabinet", r.position + Vector2i(5, 4), 901)
-		await take(w.room.area_of(w.room.furn[900]).get_center() - Vector2(0.75, 0))
-		for i in 40: p._push(Vector2(1, 0)); await process_frame
-		ok(w.room.furn[900].c == r.position + Vector2i(4, 4), "but against other furniture it stays where it is")
+	await rows(r)
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)
 	main.queue_free()
 	await process_frame

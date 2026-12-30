@@ -22,6 +22,7 @@ for h in P01 P02 P03 P04; do                                   # every character
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=$h >"$D/stance_$h" 2>&1 & pids+=($!)
 done
 for c in marine p02_curling p03_recovery p04_runner; do timeout 60 "$GODOT" --headless --path . -s res://tests/feet_sheet.gd -- $c >"$D/feet_$c" 2>&1 & pids+=($!); done
+for h in P01 P02 P03 P04; do timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/test_skate.gd -- hero=$h >"$D/skate_$h" 2>&1 & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=()
 for h in P02 P03 P04; do for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table canister"; do
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- hero=$h x $g >"$D/hold_${h}_${g// /_}" 2>&1 & pids+=($!)

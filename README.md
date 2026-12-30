@@ -91,6 +91,9 @@ faster but weaker zombies, wet floor...). Team kills close together build a stre
 the door itself holds exactly as long as before.
 
 **Moving furniture.** One cell at a time on the server, but each step is accepted just before the previous one ends (`World.LEAD`), so it runs without stopping.
+Furniture shoves whatever furniture it meets, in a row or branching out (`Room.train`); a wall, a player in the way or a piece somebody else is moving
+stops the whole row. The pace is `Balance.HAUL`, 20% above the times in `DB.FURN`, and every further piece takes 20% off (`HAUL_MORE`).
+Feet really step (`step_modifier.gd`): the one on the floor stays where it landed, at any speed and in any direction (`tests/test_skate.gd`).
 Diagonals are real steps, a piece pushed against a wall next to a doorway slips into it, and a turn asked for while it moves waits for the end of the step.
 
 **Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times

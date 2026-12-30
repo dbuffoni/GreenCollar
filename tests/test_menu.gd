@@ -23,6 +23,16 @@ func _initialize() -> void:
 	await process_frame
 	Save.off = true
 	await shot("menu")
+	for where in ["team", "handbook", "settings"]:
+		m._go(where); await process_frame
+		ok(m.page != null and not m.menu.visible and root.gui_get_focus_owner() != null, "%s opens, with something selected" % where)
+		await shot(where)
+		await esc()
+		ok(m.page == null and m.menu.visible and root.gui_get_focus_owner() == m.portal.buttons[where], "Esc closes it and goes back to its button")
+	m._go("team"); m._join("127.0.0.1")
+	ok(m.page.busy and m.page.alone.disabled, "while it connects there is only Cancel")
+	m.page.enter.pressed.emit(); ok(not m.page.busy and m.page != null and m.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "cancelled: ready to try again")
+	m._refused("Nobody"); ok(m.page.note.text == "Nobody", "a failure is explained where one tries again")
 	m._solo()
 	var first: World = m.world
 	m._solo()
@@ -33,6 +43,14 @@ func _initialize() -> void:
 	await create_timer(0.3).timeout
 	ok(paused and m.pause.visible and m.world.phase_t == t, "Esc stops the game when alone")
 	await shot("pause")
+	m._go("settings"); await process_frame; await esc()
+	ok(m.page == null and m.pause.visible and paused, "settings from the pause go back to the pause")
+	Input.action_press("fire"); Input.action_press("up")
+	var c: Dictionary = m.world.me()._human()
+	ok(c.move == Vector2.ZERO and not c.fire, "with the menu open the character ignores the commands, online too")
+	m.world.hands_off(false); m.world._hush = 0.0
+	ok(m.world.me()._human().fire, "and obeys again when it closes")
+	Input.action_release("fire"); Input.action_release("up"); m.world.hands_off(true)
 	await esc()
 	await create_timer(0.3).timeout
 	ok(not paused and m.world.phase_t > t, "Esc resumes")

@@ -122,7 +122,7 @@ func _initialize() -> void:
 	ok(b.size() == 12 and b.values().filter(func(x: Button) -> bool: return not x.disabled).size() == 5, "the cupboard shows twelve, five open")
 	b[DB.weapon("nailgun")].pressed.emit()
 	await process_frame
-	ok(main.locker == null and main.menu.visible and main.my_weapon() == DB.weapon("nailgun") and "Nail Gun" in main._arm.text, "the choice is saved")
+	ok(main.locker == null and main.menu.visible and main.my_weapon() == DB.weapon("nailgun") and "Nail Gun" in main.portal.buttons.locker.text, "the choice is saved")
 	Save.forget()
 	ok(main.my_weapon() == DB.weapon("nailgun"), "and found again")
 	for f in ["user://test_ammo.cfg", "user://test_ammo.cfg.bak", "user://test_ammo_staff.cfg", "user://test_ammo_staff.cfg.bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))

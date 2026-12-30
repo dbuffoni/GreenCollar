@@ -461,6 +461,9 @@ func muzzle() -> Vector3:
 
 # ---------- local player ----------
 func _human() -> Dictionary:
+	if world.hushed():                        # a menu is open over an online game
+		return {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false, "rotate": false, "topple": false,
+			"reload": false, "trap": false, "trap_aim": false, "ability": false, "aim": aim_yaw, "far": 5.0}
 	var basis2 := world.cam_axes()
 	var mv := Input.get_vector("left", "right", "up", "down")
 	var c := {"move": (basis2[0] * mv.x + basis2[1] * mv.y).limit_length(1.0), "fire": Input.is_action_pressed("fire"),

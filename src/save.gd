@@ -7,7 +7,7 @@ const MOST := 4                                # people on one computer
 const LONGEST := 16                            # letters in a name
 const PERSONAL := ["character", "weapon"]      # options that belong to the person, not to the computer
 ## Things shown once to each person: id -> only for newcomers. Ask with due(), then call mark().
-const ONCE := {"story": false, "training": true}
+const ONCE := {"story": true, "training": true}
 
 ## Tests and bots do not write.
 static var off: bool:

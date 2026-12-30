@@ -77,11 +77,11 @@ func _initialize() -> void:
 	ok(Save.people() == [1, 2], "tests and bots leave no trace")
 	print("register")
 	var m: Node = load("res://src/main.tscn").instantiate(); root.add_child(m); await process_frame
-	wipe()
+	wipe(); Film.path = "res://assets/film/none.ogv"
 	m._welcome()
 	ok(m.register != null and not m.menu.visible and m.register.field != null and not m.register.leave(), "the first time there is only the name")
 	m.register.field.text = "Kim"; m.register.field.text_submitted.emit("Kim")
-	ok(m.register == null and Save.name_of() == "Kim" and m.menu.visible and "Kim" in m._name.text, "signed: the menu greets them")
+	ok(m.register == null and Save.name_of() == "Kim" and m.menu.visible and "Kim" in m.portal.badge.text, "signed: the menu greets them")
 	m._open_register(false); m.register.sign_button.pressed.emit(); m.register._sign()
 	ok(m.register == null and Save.name_of().begins_with("Intern ") and Save.active() == 2, "no keyboard: a number instead of a name")
 	m._open_register(false)
@@ -98,9 +98,23 @@ func _initialize() -> void:
 	Save.hire("Max"); m._welcome()
 	ok(m.register != null and m.register.rows.size() == 2, "two people: the game asks who is playing")
 	m.register.rows[2].pressed.emit()
-	var went := [0]; var go := func() -> void: went[0] += 1
-	m._tell(go); ok(m.tale.visible and went[0] == 0, "a newcomer gets the story first"); m._told()
-	m._tell(go); ok(not m.tale.visible and Save.seen("story") and went[0] == 2, "once, and then the game goes on")
+	print("orientation film")
+	wipe(); Save.hire("Ann"); m._orient()
+	ok(m.page == null and m.menu.visible and not Save.seen("story"), "without the file the menu simply goes on, and the film stays due")
+	if ResourceLoader.exists(Film.PATH):
+		Film.path = Film.PATH
+		m._open_register(false); m.register.ask(); m.register.field.text = "Lee"; m.register._sign()
+		ok(m.page is Film and not m.menu.visible, "whoever has just signed sees the film")
+		await create_timer(0.3).timeout
+		m.page.skip.pressed.emit()
+		ok(m.page == null and m.menu.visible and Save.seen("story"), "skipped: back to the menu, and not offered again")
+		m._orient(); ok(m.page == null, "only once")
+		m._go("handbook"); m.page.film.emit(); ok(m.page is Film, "but the handbook has it"); m._shut()
+		Save.hire("Old"); Save.add("runs", 3); m._orient(); ok(m.page == null, "who has already worked here is not interrupted")
+		Save.choose(2); Save.dismiss(3); Save.dismiss(1)
+	else:
+		Save.rename("Lee")
+	m._solo(); ok(m.world != null and m.page == null, "a game starts at once, film or not"); m._back(""); await create_timer(0.1).timeout
 	print("in play")
 	m._solo(); await create_timer(0.3).timeout
 	var w: World = m.world

@@ -85,9 +85,10 @@ gets one at random. Cards last for one run.
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
 **Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
-start asks for a name; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+start asks for a name, then shows the orientation film; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
 write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
-`Save.newcomer()` is true until somebody has finished a run or cleared a floor. What must be shown once (story, training, cutscenes) goes in `Save.ONCE`: ask
+`Save.newcomer()` is true until somebody has finished a run or cleared a floor. The film (`src/ui/film.gd`) is `assets/film/intro.ogv` (Ogg Theora, the only video Godot plays): it is **not in the repository**, and without it the game
+goes straight to the menu. What must be shown once (film, training) goes in `Save.ONCE`: ask
 with `Save.due(id)`, then `Save.mark(id)`, whether it was watched or skipped.
 
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
@@ -169,7 +170,7 @@ strong hits (`Gore.STRONG`), the Manager always bursts. Clips in `AssetPipeline/
 
 ## Codes and developer mode
 Every character and animation has a unique code with a description, for example `Z04.A32`: the list is `CATALOG.md`, generated from `src/catalog.gd` with
-`$GODOT --headless --path . -s res://tools/catalog.gd` (a test checks that it is up to date). Menu, *Developer mode*: *Character review* shows a character and an
+`$GODOT --headless --path . -s res://tools/catalog.gd` (a test checks that it is up to date). *Developer mode* is in the menu only when the game starts with `-- dev`: *Character review* shows a character and an
 animation up close with their props, and P photographs the scene into `GreenCollar` in the system pictures folder; *Hit test* is a room to try weapons in.
 
     $GODOT --path . -- review=Z04.A32@0.43                                                # opens there, stopped at 0.43 s
@@ -187,6 +188,9 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
+- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`,
+  `break.gd` pause, `film.gd`. A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
+  Font: Lato, SIL Open Font License (`assets/fonts/OFL.txt`).
 
 ## Assets from AssetPipeline
 - **Breaking glass and office equipment** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.

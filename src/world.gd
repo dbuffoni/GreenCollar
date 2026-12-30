@@ -62,6 +62,8 @@ var doors := PackedFloat32Array()      # assault each door can still take, in se
 var coffee := true              # alone: you get back up once per floor
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var flicker := 0.0             # seconds of lights trembling (Blackout)
+var _menu_open := false
+var _hush := 0.0
 var clock := 0.0               # game seconds: unlike the wall clock it follows pauses and speed=
 var _busy := {}                # furniture -> instant it becomes free again
 var until := {}                # the same, as seen by every computer: when its current movement ends
@@ -2140,7 +2142,19 @@ func downed_nearest(p: Player) -> Player:
 	return best
 
 
+## While a menu is open the character stands still, and for a moment afterwards: the key that closed it must not reach the game.
+func hands_off(on: bool) -> void:
+	_menu_open = on
+	_hush = 0.15
+
+
+func hushed() -> bool:
+	return _menu_open or _hush > 0.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if hushed():
+		return
 	if e is InputEventMouseMotion:
 		mouse_active = true
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
@@ -2206,6 +2220,7 @@ func _voices(dt: float, m: Player) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	_hush -= dt
 	var m := me()
 	if m == null or room == null:
 		return

@@ -45,7 +45,7 @@ func _initialize() -> void:
 	Save.off = true
 	Save.set_option("character", "marine")
 	await shot("menu")
-	main._who.pressed.emit()
+	main.portal.buttons.picker.pressed.emit()
 	await create_timer(0.3).timeout
 	ok(main.picker != null and not main.menu.visible and main.picker.focus == 0, "the choice opens on the current character")
 	await press(KEY_RIGHT); await press(KEY_RIGHT)
@@ -56,7 +56,7 @@ func _initialize() -> void:
 	main._pick()
 	await create_timer(0.1).timeout
 	await press(KEY_RIGHT); await press(KEY_ENTER)
-	ok(main.picker == null and main.my_hero() == 1 and main._who.text.contains(DB.HEROES[1].name), "Enter chooses and the choice stays")
+	ok(main.picker == null and main.my_hero() == 1 and main.portal.buttons.picker.text.contains(DB.HEROES[1].name), "Enter chooses and the choice stays")
 	main._solo()
 	await create_timer(0.4).timeout
 	ok(main.world.me().hero == 1, "the chosen character is in the game")

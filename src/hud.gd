@@ -257,18 +257,10 @@ func _help() -> void:
 	t.custom_minimum_size = Vector2(1060, 0)
 	t.add_theme_font_size_override("normal_font_size", 19)
 	t.add_theme_font_size_override("bold_font_size", 19)
-	var rows := [["Move  /  run", "WASD  /  Shift", "left stick / press it"], ["Aim  /  shoot", "mouse  /  left button", "right stick / RT"],
-		["Grab furniture, revive, swap item", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
-		["Backpack item: hold, release to use it  /  change item", "G or right button  /  T", "LT / D-pad down"], ["Main weapon  /  revolver", "1  /  2  (Tab swaps)", "B"],
-		["Active ability (from reward cards)", "Space", "D-pad up"], ["Done barricading", "Enter", "D-pad left"], ["Turn the view  /  zoom", "Q and C  /  wheel", "LB and RB"], ["This help  /  menu", "H  /  Esc", "Back / Start"]]
 	var s := "[center][font_size=30]CONTROLS[/font_size][/center]\n\n[table=3]"
-	for r in rows:
+	for r in Handbook.KEYS:
 		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
-	s += "[/table]\n\nYour main weapon lasts the whole run: out of ammo, you use the revolver until you find a [b]box[/b]. Bats, axes and extinguishers break.\n"
-	s += "The backpack has %d places for bombs, traps and melee weapons: walk over them to pick them up. Bombs hurt your team, and you.\n" % Backpack.PLACES
-	s += "Leave only while the square in front of the exit is lit: everyone standing in it for 3 seconds.\n"
-	s += "Copiers and servers explode when shot; an extinguisher takes one shot, and a pile of them hurts more.\n"
-	s += "Zombies walk around furniture, and break through when every way is blocked."
+	s += "[/table]\n\n" + "\n".join(Handbook.RULES)
 	t.text = s
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.03, 0.04, 0.06, 0.93)

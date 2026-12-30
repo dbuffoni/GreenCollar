@@ -54,6 +54,8 @@ func _initialize() -> void:
 	if wants("leaving"):
 		siege("exit1"); p.teleport(w.room.exit.pos + w.room.exit.dir * 0.8); await wait(1.2); await shot("leaving")
 	p.teleport(w.room.start)
+	if wants("pause"):
+		m._pause(true); await wait(0.2); await shot("pause"); m._pause(false)
 	if wants("help"):
 		siege("shift", 20.0); m.get_node("Hud").help.visible = true; await wait(0.3); await shot("help"); m.get_node("Hud").help.visible = false
 	var l := func(s: String) -> int: return Perks.index(s)
@@ -76,7 +78,12 @@ func _initialize() -> void:
 ## Screens reached from the menu.
 func _more() -> void:
 	if wants("story"):
-		m._tell(Callable(), true); await wait(0.2); await shot("story"); m._told()
+		m._go("handbook"); m.page.tabs[2].grab_focus(); await wait(0.2); await shot("story"); m._shut()
+	for n: String in ["team", "handbook", "settings"]:
+		if wants(n):
+			m._go(n); await wait(0.2); await shot(n); m._shut()
+	if wants("film") and Film.there():
+		m._film(); await wait(9.0); await shot("film"); m._shut()
 	if wants("locker"):
 		m._open_locker(); await wait(0.3); await shot("locker"); m.locker.chosen.emit(m.locker.now); await wait(0.1)
 	if wants("register"):

@@ -5,3 +5,4 @@ build/
 
 # The orientation film: not published. Without it the game goes straight to the menu (src/ui/film.gd)
 assets/film/
+__pycache__/

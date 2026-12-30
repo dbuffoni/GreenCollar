@@ -1,6 +1,5 @@
-"""Modular furniture, weapons and traps. Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
-Furniture: origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m.
-Weapons: origin in the fist, barrel +Y, up +Z (axes of the hand_r socket)."""
+"""Modular furniture (weapons and traps: make_gear.py). Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
+Furniture: origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m."""
 import bpy, sys, os, math, random
 from mathutils import Vector
 
@@ -149,145 +148,9 @@ def window_frame():
     for s in (-1, 1): box((s * .8, 0, 1.45), (.1, .26, 1.5), "white")
     box((0, 0, .78), (1.7, .3, .08), "white"); box((0, 0, 2.2), (1.7, .26, .1), "white"); box((0, 0, .37), (1.6, .2, .74), "white")
 
-# ---------- weapons ----------
 def doorway():   # frame of the inner gaps, 1.5 m wide, as thick as the wall
     for s in (-1, 1): box((s * .78, 0, 1.12), (.07, .56, 2.24), "wood2")
     box((0, 0, 2.24), (1.63, .56, .08), "wood2")
-
-# (below: weapons)
-def revolver():
-    box((0, -.012, -.035), (.028, .046, .115), "wood2", .011, (-16, 0, 0)); box((0, .055, .045), (.026, .12, .06), "steel", .006)
-    cyl((0, .055, .045), .024, .052, "gun", "Y", 6, bev=.003); cyl((0, .185, .058), .0105, .17, "steel", "Y"); box((0, .18, .038), (.012, .15, .018), "steel", .003)
-    box((0, -.018, .08), (.01, .025, .03), "gun", .003, (30, 0, 0)); box((0, .262, .074), (.004, .016, .012), "gun", 0); box((0, .045, -.004), (.008, .05, .006), "steel", 0)
-
-def shotgun():
-    box((0, -.005, -.03), (.032, .045, .12), "wood2", .01, (-18, 0, 0)); box((0, .08, .045), (.042, .24, .07), "gun", .008)
-    cyl((0, .46, .062), .013, .56, "gun", "Y"); cyl((0, .42, .03), .014, .46, "gun", "Y")
-    cyl((0, .36, .03), .024, .18, "wood2", "Y", 10); box((0, -.17, .005), (.036, .28, .085), "wood2", .014, (14, 0, 0))
-    box((0, .735, .082), (.006, .012, .014), "steel", 0)
-
-def rifle():
-    box((0, -.005, -.035), (.03, .045, .12), "black", .008, (-18, 0, 0)); box((0, .08, .05), (.045, .32, .08), "gun", .008)
-    box((0, .33, .052), (.05, .24, .06), "black", .01); cyl((0, .53, .055), .011, .24, "gun", "Y"); cyl((0, .64, .055), .017, .06, "gun", "Y")
-    box((0, .13, -.06), (.026, .06, .18), "black", .006, (12, 0, 0)); box((0, -.2, .035), (.036, .22, .10), "black", .012); box((0, -.09, .055), (.03, .1, .03), "gun")
-    cyl((0, .1, .125), .02, .12, "black", "Y"); box((0, .1, .1), (.02, .06, .03), "gun"); cyl((0, .161, .125), .015, .004, "redglow", "Y", bev=0)
-
-# ---------- traps ----------
-def electric():  # 2x2
-    box((0, 0, .02), (.94, .94, .035), "grey", .008)
-    for i in range(5):
-        box((-.36 + i * .18, 0, .045), (.035, .82, .015), "glow" if i % 2 == 0 else "steel", .003)
-    box((.38, .42, .07), (.14, .08, .09), "yellow"); box((.38, .37, .08), (.05, .01, .03), "redglow", 0)
-
-def mine():      # 1x1: exploding stapler
-    box((0, 0, .02), (.09, .34, .03), "black", .008); box((0, .02, .09), (.075, .3, .04), "red", .012, (10, 0, 0))
-    cyl((-.075, .02, .05), .03, .22, "yellow", "Y"); cyl((.075, .02, .05), .03, .22, "yellow", "Y")
-    box((0, .05, .05), (.2, .03, .07), "black", .004); box((0, -.02, .125), (.03, .03, .015), "redglow", 0, (10, 0, 0))
-
-def turret():    # portable turret, front -Y
-    for i in range(3):
-        a = i * math.tau / 3 + .52
-        cyl((math.cos(a) * .16, math.sin(a) * .16, .2), .018, .5, "black", rot=(-math.sin(a) * 38, math.cos(a) * 38, 0), n=8)
-    cyl((0, 0, .45), .06, .12, "steel"); box((0, .02, .62), (.2, .3, .2), "grey", .02); box((.14, .04, .6), (.09, .2, .16), "yellow", .012)
-    for x in (-.045, .045): cyl((x, -.26, .64), .018, .32, "gun", "Y", 10)
-    box((0, -.135, .73), (.06, .02, .03), "redglow", 0)
-
-# ---------- weapons, second series ----------
-def smg():
-    box((0, -.01, -.035), (.028, .042, .11), "black", .008, (-14, 0, 0)); box((0, .07, .045), (.04, .26, .065), "gun", .008)
-    cyl((0, .25, .05), .012, .12, "gun", "Y"); box((0, .1, -.06), (.024, .035, .17), "black", .005); box((0, -.13, .045), (.012, .16, .03), "steel", .003); box((0, -.21, .02), (.03, .015, .09), "black", .004)
-
-def dbarrel():
-    box((0, -.01, -.03), (.03, .045, .11), "wood2", .011, (-20, 0, 0)); box((0, .05, .04), (.05, .14, .07), "steel", .008)
-    for x in (-.016, .016): cyl((x, .33, .055), .016, .46, "gun", "Y")
-    box((0, .24, .025), (.045, .22, .035), "wood2", .01); box((0, -.16, .0), (.036, .26, .08), "wood2", .014, (14, 0, 0))
-
-def sniper():
-    box((0, -.01, -.035), (.03, .045, .11), "wood2", .01, (-18, 0, 0)); box((0, .1, .045), (.042, .42, .065), "wood2", .012)
-    cyl((0, .56, .065), .0115, .6, "gun", "Y"); box((0, -.2, .02), (.036, .28, .1), "wood2", .014); cyl((0, .1, .125), .022, .26, "black", "Y")
-    cyl((0, .235, .125), .027, .05, "black", "Y"); cyl((.035, .02, .065), .007, .05, "steel", "X"); box((0, .16, -.01), (.026, .07, .06), "black", .005)
-
-def lmg():
-    box((0, -.01, -.035), (.032, .045, .12), "black", .008, (-16, 0, 0)); box((0, .12, .05), (.06, .42, .1), "gun", .01)
-    cyl((0, .5, .06), .016, .4, "gun", "Y"); cyl((0, .4, .06), .028, .18, "steel", "Y"); box((-.075, .12, -.03), (.1, .13, .13), "green", .012)
-    for x in (-.05, .05): cyl((x, .6, -.02), .006, .19, "steel", rot=(0, -30 if x > 0 else 30, 0), n=6)
-    box((0, -.2, .03), (.04, .22, .11), "black", .012)
-
-def crossbow():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .01, (-16, 0, 0)); box((0, .12, .03), (.04, .56, .045), "wood2", .01); box((0, -.2, .01), (.036, .14, .1), "wood2", .014)
-    for x in (-1, 1): box((x * .15, .35, .04), (.3, .03, .02), "steel", .004, (0, 0, x * -22)); cyl((x * .145, .22, .06), .003, .34, "paper", rot=(90, 0, x * 61), n=5, bev=0)
-    cyl((0, .24, .063), .006, .4, "red", "Y", 6, bev=0); cyl((0, .46, .063), .011, .04, "steel", rot=(-90, 0, 0), n=6, r2=0, bev=0)
-
-def nailgun():
-    box((0, -.01, -.03), (.034, .05, .12), "black", .01, (-10, 0, 0)); box((0, .05, .06), (.07, .22, .09), "yellow", .015); box((0, .18, .03), (.04, .06, .1), "steel", .006)
-    box((0, .09, -.06), (.03, .035, .18), "steel", .004, (30, 0, 0)); cyl((0, -.075, .06), .034, .03, "black", "Y"); box((0, -.01, -.1), (.05, .1, .05), "black", .008)
-
-def flamer():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .008, (-14, 0, 0)); cyl((0, .2, .05), .022, .5, "steel", "Y"); cyl((0, .47, .05), .034, .08, "gun", "Y")
-    cyl((0, .02, .125), .05, .26, "red", "Y"); cyl((0, .28, -.03), .018, .12, "wood2"); cyl((0, .51, .02), .008, .04, "glow", "Y", 8); cyl((0, -.17, .04), .02, .2, "black", "Y")
-
-def launcher():
-    box((0, -.01, -.035), (.03, .045, .11), "black", .008, (-16, 0, 0)); cyl((0, .1, .04), .055, .1, "steel", "Y", 6); cyl((0, .3, .055), .032, .3, "gun", "Y"); cyl((0, .455, .055), .037, .03, "black", "Y")
-    cyl((0, .28, -.03), .016, .11, "black"); box((0, -.17, .02), (.038, .24, .09), "green", .014); box((0, .06, .115), (.012, .06, .04), "black", .003)
-
-def tesla():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .008, (-14, 0, 0)); box((0, .06, .05), (.06, .22, .08), "white", .012); cyl((0, .28, .055), .014, .26, "steel", "Y")
-    for i in range(4): cyl((0, .2 + i * .06, .055), .036 - i * .004, .014, "yellow" if i % 2 else "glow", "Y")
-    cyl((0, .43, .055), .026, .04, "glow", "Y", 10); box((0, -.12, .04), (.05, .14, .08), "blue", .012)
-
-def extinguisher():
-    cyl((0, .06, -.12), .07, .36, "red", bev=.02); cyl((0, .06, .08), .03, .05, "black"); box((0, .0, .11), (.025, .16, .02), "steel", .004); cyl((0, .16, .06), .012, .14, "black", "Y"); cyl((0, .27, .06), .016, .1, "black", rot=(-90, 0, 0), r2=.034)
-    box((0, .132, -.12), (.07, .004, .12), "paper", 0)
-
-def bat():       # held: the shaft goes forward
-    cyl((0, .33, .0), .034, .5, "oak", rot=(90, 0, 0), r2=.02); cyl((0, .0, 0), .016, .24, "oak", "Y"); cyl((0, -.125, 0), .023, .02, "black", "Y")
-    for i in range(5): cyl((0, .4 + i * .035, 0), .004, .1, "steel", rot=(0, 90, i * 0) if i % 2 else (0, 0, 0), n=5, bev=0)
-
-def axe():
-    cyl((0, .25, 0), .017, .78, "red", "Y", 10); box((0, .58, .065), (.02, .09, .13), "steel", .004); box((0, .58, .14), (.006, .13, .03), "steel", 0); box((0, .58, -.05), (.018, .035, .08), "steel", .004)
-
-# ---------- traps, second series ----------
-def water():     # 3x3, flat
-    for x, y, r in ((0, 0, .55), (.35, .25, .33), (-.35, .2, .3), (.1, -.42, .28), (-.3, -.3, .3)): cyl((x, y, .008 + r * .004), r, .008, "puddle", n=28, bev=0)
-    cyl((.55, -.5, .16), .13, .3, "blue", r2=.16); cyl((.55, -.5, .32), .165, .02, "steel")
-
-def oil():
-    for x, y, r in ((0, 0, .5), (.38, -.2, .3), (-.3, .32, .33), (-.35, -.3, .24)): cyl((x, y, .008 + r * .004), r, .008, "oilslick", n=28, bev=0)
-    cyl((-.5, -.55, .15), .1, .3, "yellow"); cyl((-.5, -.55, .31), .03, .03, "black")
-
-def tacks():     # 2x2
-    random.seed(5)
-    for i in range(60): cyl((random.uniform(-.45, .45), random.uniform(-.45, .45), .02), .012, .045, random.choice(["steel", "steel", "red", "yellow"]), n=5, r2=0, bev=0)
-
-def tripwire():  # 3x1
-    for x in (-.68, .68): cyl((x, 0, .16), .03, .32, "steel"); box((x, 0, .02), (.14, .14, .04), "black")
-    cyl((0, 0, .22), .005, 1.36, "redglow", "X", 6, bev=0)
-
-def copybomb():  # 2x2: exploding copier
-    box((0, 0, .32), (.7, .64, .6), "white", .02); box((0, 0, .68), (.76, .68, .14), "grey", .02)
-    for x in (-.2, 0, .2): cyl((x, 0, .84), .055, .4, "red", "Y")
-    box((0, 0, .9), (.5, .05, .02), "black"); box((0, -.21, .85), (.16, .02, .08), "redglow", 0)
-
-def vending():   # 2x2, falls forward
-    box((0, 0, .9), (.92, .8, 1.78), "red", .02); box((-.1, -.405, 1.1), (.6, .02, 1.1), "screen", 0); box((.34, -.405, 1.1), (.14, .02, .4), "black"); box((-.1, -.41, .32), (.6, .03, .18), "black")
-    random.seed(1)
-    for z in range(5):
-        for x in range(5): cyl((-.34 + x * .12, -.42, .68 + z * .21), .032, .12, random.choice(["yellow", "green", "white", "blue"]), n=8, bev=0)
-
-def fan():       # 2x2
-    cyl((0, 0, .04), .3, .06, "black"); cyl((0, 0, .3), .03, .5, "steel"); cyl((0, 0, .56), .07, .12, "black")
-    for i in range(4):
-        a = i * math.tau / 4; box((math.cos(a) * .25, math.sin(a) * .25, .56), (.42, .08, .015), "steel", .003, (22, 0, math.degrees(a)))
-
-def sentry():    # 2x2: fixed turret
-    turret()
-    box((0, 0, .03), (.7, .7, .05), "yellow", .01)
-
-def decoy():     # 1x1: alarm clock/intercom
-    box((0, 0, .14), (.26, .18, .26), "white", .03); cyl((0, -.095, .16), .08, .02, "black", "Y"); cyl((.08, 0, .34), .006, .2, "steel"); cyl((.08, 0, .45), .02, .03, "redglow")
-
-def laser():     # 1x1, fires along -Y
-    box((0, 0, .06), (.3, .3, .1), "black", .02); box((0, 0, .3), (.16, .2, .4), "grey", .02); cyl((0, -.13, .42), .04, .08, "redglow", "Y")
 
 # ---------- furniture, second series ----------
 def rack():       # 2x2, server cabinet
@@ -316,32 +179,7 @@ def table():      # 5x2, meeting table
     for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.8, -.24, 4)): box((x, y, .762), (.21, .29, .008), "paper", 0, (0, 0, r))
     cyl((-.4, .22, .81), .036, .1, "white"); box((-.75, .22, .77), (.33, .23, .018), "black", .004); box((-.75, .345, .87), (.33, .02, .21), "black", .004, (-14, 0, 0))
 
-def ammo():      # a box of stationery that rattles: rounds for every main weapon
-    box((0, 0, .11), (.34, .22, .20), "oak", .012); box((0, 0, .215), (.36, .24, .03), "green", .008)
-    box((0, -.112, .11), (.20, .006, .10), "paper", 0); box((0, -.117, .11), (.12, .004, .02), "red", 0)
-    for x in (-.10, -.05, 0, .05, .10): cyl((x, .02, .25), .016, .07, "yellow", r2=.010)
-
-def phone():     # desk telephone, handset on top
-    box((0, 0, .035), (.24, .26, .07), "red", .02); box((0, -.03, .075), (.13, .13, .02), "paper", .004)
-    for x in (-.04, 0, .04):
-        for y in (-.07, -.03, .01): box((x, y, .088), (.024, .024, .012), "black", .003)
-    box((0, .085, .10), (.30, .05, .04), "black", .015); box((-.13, .085, .085), (.05, .07, .05), "black", .015); box((.13, .085, .085), (.05, .07, .05), "black", .015)
-    box((0, -.115, .078), (.03, .015, .012), "redglow", 0)
-
-def coffee():    # glass jug, full
-    cyl((0, 0, .10), .10, .18, "wood2", r2=.085); cyl((0, 0, .20), .087, .03, "black", r2=.07); cyl((0, 0, .225), .05, .025, "black")
-    cyl((0, 0, .015), .104, .03, "steel"); box((0, .13, .12), (.03, .03, .16), "black", .01); box((0, .105, .19), (.03, .06, .025), "black", .008); box((0, .105, .05), (.03, .06, .025), "black", .008)
-
-def soda():      # a can that has been shaken all morning
-    cyl((0, 0, .11), .062, .19, "red"); cyl((0, 0, .212), .062, .015, "steel", r2=.05); cyl((0, 0, .008), .05, .016, "steel", r2=.062)
-    cyl((0, 0, .11), .0635, .045, "paper"); box((0, .012, .222), (.018, .036, .006), "steel", 0)
-
-def toner():     # printer cartridge with a fuse nobody asked for
-    box((0, 0, .06), (.36, .13, .11), "black", .015); cyl((0, -.05, .05), .035, .33, "grey", "X"); box((0, .02, .118), (.16, .07, .01), "paper", 0)
-    box((-.165, 0, .07), (.03, .14, .13), "blue", .008); cyl((.12, .02, .15), .008, .08, "yellow"); cyl((.12, .02, .195), .012, .015, "redglow")
-
-ALL = [ammo, phone, coffee, soda, toner, rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
-       water, oil, tacks, tripwire, copybomb, vending, fan, sentry, decoy, laser, turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
+ALL = [rack, counter, fridge, table, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:
     if ONLY and f.__name__ not in ONLY: continue

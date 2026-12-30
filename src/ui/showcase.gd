@@ -34,6 +34,8 @@ static func light(to: Node) -> Environment:
 	env.ambient_light_energy = 0.7
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.25
+	env.sky = _studio()
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	we.environment = env
 	to.add_child(we)
 	for d: Array in [[Vector3(-38, 32, 0), Color(1.0, 0.94, 0.85), 1.3], [Vector3(-25, 205, 0), Color(0.45, 0.9, 0.75), 1.1], [Vector3(-10, -60, 0), Color(0.6, 0.75, 1.0), 0.4]]:
@@ -43,6 +45,24 @@ static func light(to: Node) -> Environment:
 		l.light_energy = d[2]
 		to.add_child(l)
 	return env
+
+
+## What metal reflects: a bright ceiling, a dim room, a dark floor. Never seen, and one for every stage.
+static func _studio() -> Sky:
+	if not Engine.has_meta("studio"):
+		var m := ProceduralSkyMaterial.new()
+		m.sky_top_color = Color(1.0, 0.97, 0.92)
+		m.sky_horizon_color = Color(0.42, 0.52, 0.62)
+		m.sky_curve = 0.35
+		m.ground_horizon_color = Color(0.20, 0.27, 0.34)
+		m.ground_bottom_color = Color(0.05, 0.09, 0.13)
+		m.sun_angle_max = 0.0
+		m.energy_multiplier = 0.9
+		var s := Sky.new()
+		s.sky_material = m
+		s.radiance_size = Sky.RADIANCE_SIZE_128
+		Engine.set_meta("studio", s)
+	return Engine.get_meta("studio")
 
 
 func _clear() -> void:
@@ -89,6 +109,8 @@ static func warm() -> void:
 static func cool() -> void:
 	if Engine.has_meta("interns"):
 		Engine.remove_meta("interns")
+	if Engine.has_meta("studio"):
+		Engine.remove_meta("studio")
 
 
 static func _file(path: String) -> Resource:

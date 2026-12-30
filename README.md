@@ -198,7 +198,8 @@ animation up close with their props, and P photographs the scene into `GreenColl
 ## Assets from AssetPipeline
 - **Breaking glass and office equipment** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.
 - **Gadget icons** (`assets/gadgets.png`): `$KPY -I tools/make_icons.py assets/gadgets.png`, one white drawing per gadget, coloured by the interface.
-- **Furniture, weapons, traps:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
+- **Furniture:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
+- **Weapons, traps, bombs, ammo and the parts gained with the fourth gadget:** `$BLENDER -b --factory-startup -P tools/blender/make_gear.py -- assets/props [name ...]`. Shapes and materials are in `gearlib.py`; every object gets its own baked texture. In the `.import` file of a new one set `gltf/embedded_image_handling=2`, so the texture stays inside the model and compressed. To look at them up close: `tests/gear_sheet.gd`.
 - **Animations** start in `work/gc_infected` and `work/gc_marine` (Kimodo): choose the sample in `animations/selection.json` and import it with
   `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` makes the check sheet. Approved packages are never touched.
 - **Sounds** are built there with `--only package`, then the folder inside each group's `godot/` is copied into `assets/sfx/` under the name used here:

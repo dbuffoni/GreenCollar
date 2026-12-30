@@ -5,7 +5,7 @@ extends Node3D
 const Props := preload("res://assets/characters/props.gd")
 const SPEED := 3.3
 const SPRINT := 4.8
-const BORE := {"pistol": 0.079, "nailgun": 0.03, "flamer": 0.02, "bat": 0.0, "axe": 0.0}      # height of the barrel above the grip
+const BORE := {"pistol": 0.07, "nailgun": 0.03, "flamer": 0.05, "bat": 0.0, "axe": 0.0}      # height of the barrel above the grip
 const R := Room.BODY
 const RINGS: Array[Color] = [Color(0.4, 1, 0.6), Color(0.4, 0.7, 1), Color(1, 0.5, 0.35), Color(1, 0.9, 0.3)]      # who is who, even with the same character
 

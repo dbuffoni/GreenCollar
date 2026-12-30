@@ -33,6 +33,22 @@ static func box_of(type: String) -> AABB:
 	return _boxes[type]
 
 
+## Weapons and traps loaded in the background while somebody reads the menu, and kept: no hitch when one appears for the first time.
+static func warm() -> void:
+	if DisplayServer.get_name() == "headless" or not _warm.is_empty():
+		return
+	for f in ResourceLoader.list_directory("res://assets/props"):
+		if f.ends_with(".glb"):
+			_warm.append("res://assets/props/" + f)
+			ResourceLoader.load_threaded_request(_warm[-1])
+
+
+static func cool() -> void:
+	for f in _warm:
+		ResourceLoader.load_threaded_get(f)
+	_warm.clear()
+
+
 static func skin(f: Dictionary) -> Hull:
 	var b := box_of(f.type)
 	var s := Hull.new()
@@ -50,6 +66,7 @@ var entry_nodes: Array[Dictionary] = []
 var inner: Array[Dictionary] = []
 var items := {}
 var turrets := {}
+static var _warm: Array[String] = []
 var traps := {}
 var floor_mat: ShaderMaterial
 var exit_light: OmniLight3D
@@ -64,7 +81,12 @@ static func prop(n: String) -> Node3D:
 		e.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.55), Vector3(0, 0.465, 0.12))
 		o.add_child(e)
 		return o
-	return load("res://assets/props/%s.glb" % n).instantiate()
+	var m: Node3D = load("res://assets/props/%s.glb" % n).instantiate()
+	if n == "fan":
+		var blades := Blades.new()
+		blades.add_child(load("res://assets/props/fan_blades.glb").instantiate())
+		m.add_child(blades)
+	return m
 
 
 func _square() -> MeshInstance3D:

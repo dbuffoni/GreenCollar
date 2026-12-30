@@ -68,6 +68,7 @@ func _ready() -> void:
 			Engine.max_physics_steps_per_frame = 32
 	if mode == "":
 		Showcase.warm()
+		RoomView.warm()
 	match mode:
 		"solo": _solo()
 		"host": _host()
@@ -507,6 +508,7 @@ func _clock_out() -> void:
 
 func _exit_tree() -> void:
 	Showcase.cool()
+	RoomView.cool()
 
 
 func _notification(what: int) -> void:

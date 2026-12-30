@@ -372,6 +372,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	hview.fx = fx
 	_note_state()
 	view.build(room)
+	fx.walls = view.walls
 	_lights(memo.id == "blackout")
 	for q in players:
 		players[q].teleport(_start_pos(q))
@@ -1702,7 +1703,7 @@ func _bullet(from: Vector3, o: Vector2, dir: Vector2, dist: float, hit: int, pro
 	var s := {"mat": ""} if hit > 0 and proj != "" else fx.surface(o, dir, dist)
 	var to := Vector3(e.x, 1.22 + randf_range(-0.12, 0.12), e.y)
 	if s.mat != "":
-		to = Vector3(s.p.x, to.y, s.p.y)
+		to = Vector3(s.p.x, to.y + (randf_range(-0.22, 0.3) if s.mat == "wall" else 0.0), s.p.y)
 	fx.tracer(from, to, false, proj, s.mat != "" and proj != "", gun)
 	if hit > 0:
 		fx.blood(Vector3(e.x, 1.2, e.y), dir, 0.7 if pellets > 1 else 1.0)

@@ -61,6 +61,7 @@ var room: Room:
 	set(r):
 		room = r
 		debris.room = r
+var walls: Walls                 # takes the damage; null where there are none
 var _pool := {}
 var _at := {}
 var _noise: NoiseTexture2D
@@ -428,7 +429,11 @@ func impact(p: Vector3, normal: Vector3, mat: String, size := 1.0) -> void:
 			puff("dust", p, normal, 0.6 + size * 0.4)
 			if randf() < 0.35:
 				puff("sparks", p, normal, 0.4)
-			mark(p, normal, 0, randf_range(0.07, 0.11) * (0.8 + size * 0.4))
+			var was := walls.shot(p, normal, size, self) if is_instance_valid(walls) else -1.0
+			if was < 0.0:
+				mark(p, normal, 0, randf_range(0.07, 0.11) * (0.8 + size * 0.4))
+			elif was > 0.45:                                # down to the brick
+				c = [Color(0.36, 0.15, 0.10), Color(0.27, 0.10, 0.07), Color(0.5, 0.48, 0.44)]
 		_:
 			puff("dust", p, normal, 0.45 + size * 0.2)
 	for i in (2 if mat == "wall" else 3):
@@ -455,7 +460,11 @@ func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 		if g < 1.7:
 			var s := surface(Vector2(p.x, p.z), dir, g)
 			if s.mat == "wall":
-				mark(Vector3(s.p.x, p.y + randf_range(-0.35, 0.1), s.p.y), Vector3(s.n.x, 0, s.n.y), 1, randf_range(0.35, 0.8) * size)
+				var at := Vector3(s.p.x, p.y + randf_range(-0.35, 0.1), s.p.y)
+				if is_instance_valid(walls):
+					walls.blood(at, s.n, randf_range(0.14, 0.34) * size)
+				else:
+					mark(at, Vector3(s.n.x, 0, s.n.y), 1, randf_range(0.35, 0.8) * size)
 
 
 ## Where and on what a shot ends: exact point, normal and material ("" = into thin air).
@@ -552,6 +561,8 @@ func boom(p: Vector3, size := 1.0) -> void:
 	for i in 16:
 		debris.add(p + Vector3(0, 0.2, 0), (_rnd() + Vector3(0, 0.9, 0)) * randf_range(2.0, 7.0), Vector3.ONE * randf_range(0.02, 0.07), Color(0.1, 0.1, 0.1).lerp(Color(0.4, 0.38, 0.35), randf()), 6.0)
 	shake = maxf(shake, 0.35 * size)
+	if is_instance_valid(walls):
+		walls.blast(p, size, self)
 
 
 ## Furniture giving way: panels, planks and contents fly, each according to what it is made of.
@@ -652,6 +663,12 @@ func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float, gree
 	s.p.process_material.initial_velocity_min = s.p.process_material.initial_velocity_max * 0.8
 	s.p.emitting = true
 	s.l.position = from + Vector3(dir.x, 0.3, dir.y) * minf(reach, 2.2)
+	if hot and is_instance_valid(walls):                   # the flames lick the wall
+		var o := Vector2(from.x, from.z)
+		var g := room.ray(o, dir, 4.0)
+		var hit := surface(o, dir, g) if g < 3.9 else {"mat": ""}
+		if hit.mat == "wall":
+			walls.scorch(hit.p, hit.n, from.y + randf_range(-0.1, 0.6), randf_range(0.35, 0.75), 0.10)
 
 
 ## Flames on a body or on a pool.

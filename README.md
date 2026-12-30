@@ -187,6 +187,7 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `arsenal.gd` main weapons and ammo; `locker.gd` the catalogue and their choice in the menu.
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
+- `walls.gd`, `wall.gdshader`, `floor.gdshader` finish of each room (`low`, `high`, `finish`, `cover`, `rug` in `DB.THEMES`), what hangs on the walls (`wall_*` in `make_props.py`) and the map of their damage. Damage is looks only: walls always stop everyone. Pictures: `tests/test_walls.gd -- FOLDER`, with a window.
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 - `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `break.gd` pause, `film.gd`, `directory.gd`
   (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage), `thumb.gd` (a photo of one),

@@ -407,9 +407,115 @@ def table():      # 5x2, meeting table
     for i in range(7): a = i * 2.4; r = .012 + .006 * i; lathe([(.001, 0), (.016, .004), (.016, .012), (.001, .016)], g.choice(["red", "yellow", "brand", "blue"]), (.34 + math.cos(a) * r, -.24 + math.sin(a) * r, .7760 + (i < 3) * .010), "Z", 8)
 
 
+# ---------- on the walls: back at y 0, middle at the origin ----------
+def _frame(w, h, m, d=.026, k=.026):
+    for s in (-1, 1): box((s * (w - k) / 2, -d / 2, 0), (k, d, h), m, .003); box((0, -d / 2, s * (h - k) / 2), (w - k * 2, d, k), m, .003)
+    box((0, -.004, 0), (w - k, .008, h - k), "poly", 0)
+
+
+def _put(x, z, w, h, m, y=-.0095): box((x, y, z), (w, .0012, h), m, 0)
+
+
+def _lines(x, z, w, n, step=.026, m="grey", y=-.0110):
+    for i in range(n): _put(x - w * .06 * (i % 3), z - i * step, w * (1 - .12 * (i % 3)), .0065, m, y)
+
+
+def wall_clock():
+    lathe([(.001, 0), (.165, 0), (.170, .006), (.170, .030), (.160, .036), (.152, .030)], "poly", (0, 0, 0), n=32, rot=(90, 0, 0)); rod((0, -.031, 0), .150, .004, "paper", "Y", 32, bev=0)
+    for i in range(12): a = i * math.tau / 12; box((math.sin(a) * .132, -.0336, math.cos(a) * .132), (.010 if i % 3 else .016, .001, .026 if i % 3 else .036), "ink", 0, (0, math.degrees(a), 0))
+    box((-.036, -.0350, .024), (.012, .002, .088), "ink", 0, (0, -56, 0)); box((-.010, -.0370, .058), (.008, .002, .120), "ink", 0, (0, -10, 0)); box((.030, -.0390, -.052), (.0035, .001, .125), "red", 0, (0, 150, 0)); rod((0, -.039, 0), .010, .006, "red", "Y", 12, bev=0)
+
+
+def wall_whiteboard():
+    _frame(1.50, .95, "tin", .024, .022); _put(0, 0, 1.45, .90, "enamel"); box((0, -.045, -.470), (.80, .070, .012), "tin", .002)
+    for i, m in enumerate(("red", "blue", "poly", "green")): rod((-.25 + i * .11, -.050, -.458), .009, .10, m, "X", 10)
+    box((.27, -.050, -.452), (.120, .045, .026), "sky", .004)
+    label("Q4 PLAN", (-.50, -.0104, .34), .095, "blue", 1, "Y"); put = lambda x, z, t, m="ink", s=.050: label(t, (x, -.0104, z), s, m, 1, "Y")
+    put(-.46, .20, "1. DO MORE"); put(-.46, .09, "2. WITH LESS"); put(-.46, -.02, "3. SURVIVE", "red")
+    wire([(.10, -.011, -.22), (.10, -.011, .33)], .004, "ink", False, res=1); wire([(.08, -.011, -.20), (.66, -.011, -.20)], .004, "ink", False, res=1)
+    wire([(.11, -.012, .26), (.24, -.012, .22), (.34, -.012, .24), (.46, -.012, .02), (.58, -.012, -.15)], .006, "red", False, res=1); put(.52, .20, "US", "red"); put(.20, -.27, "TIME", "ink", .034)
+    wire([(-.70, -.011, -.06), (-.22, -.011, -.07)], .004, "red", False, res=1); _note((.64, -.012, .36), .085, "note", "Y", 6, "RUN"); _note((-.62, -.012, -.30), .085, "orange", "Y", -5)
+
+
+def _poster(word, small, m, draw):
+    _frame(.62, .82, "poly"); _put(0, 0, .565, .765, "ink"); _put(0, .075, .49, .47, m, -.0104); draw(); label(word, (0, -.0106, -.235), .068, "paper", 1, "Y"); label(small, (0, -.0106, -.305), .024, "paper", 1, "Y")
+
+
+def wall_synergy():
+    def draw():
+        for i, (x, z, r) in enumerate(((-.12, .02, .055), (0, .02, .055), (.12, .02, .055), (-.06, .125, .055), (.06, .125, .055), (0, .225, .055))): rod((x, -.0116, z), r, .001, ("brand", "yellow", "orange")[i % 3], "Y", 24, bev=0)
+        box((0, -.0112, -.090), (.490, .001, .140), "leaf1", 0)
+    _poster("SYNERGY", "TOGETHER WE ARE CHEAPER", "sky", draw)
+
+
+def wall_resilience():
+    def draw():
+        plate([(-.245, -.155), (-.150, .080), (-.090, .010), (.030, .235), (.120, .060), (.160, .110), (.245, -.155)], .001, "file", 0, 0, at=(0, -.0114, 0), axis="Y"); plate([(-.030, .128), (.030, .235), (.086, .128), (.050, .150), (.020, .120)], .001, "paper", 0, 0, at=(0, -.0122, 0), axis="Y")
+        rod((-.150, -.0110, .215), .040, .001, "yellow", "Y", 24, bev=0); box((.030, -.0126, .262), (.003, .001, .060), "poly", 0); box((.052, -.0126, .278), (.042, .001, .026), "red", 0)
+    _poster("RESILIENCE", "NOBODY IS COMING", "orange", draw)
+
+
+def wall_employee():
+    _frame(.50, .68, "dark_z", .028, .034); _put(0, 0, .435, .615, "cream"); label("EMPLOYEE", (0, -.0106, .262), .052, "brand", 1, "Y"); label("OF THE MONTH", (0, -.0106, .212), .030, "ink", 1, "Y")
+    _put(0, .005, .270, .330, "sky", -.0102); rod((0, -.0112, .045), .062, .001, "tan", "Y", 28, bev=0); plate([(-.125, -.160), (-.105, -.055), (-.040, -.020), (.040, -.020), (.105, -.055), (.125, -.160)], .001, "ink", 0, 0, at=(0, -.0114, 0), axis="Y")
+    plate([(-.030, -.020), (0, -.075), (.030, -.020)], .001, "paper", 0, 0, at=(0, -.0122, 0), axis="Y"); box((0, -.0128, -.090), (.016, .001, .110), "red", 0); plate([(-.066, .055), (-.050, .115), (.050, .115), (.066, .055), (.030, .085), (-.030, .085)], .001, "soil", 0, 0, at=(0, -.0122, 0), axis="Y")
+    for s in (-1, 1): box((0, -.0140, .045), (.180, .001, .018), "red", 0, (0, s * 42, 0))
+    _put(0, -.230, .270, .060, "brass", -.0125); label("POSITION OPEN", (0, -.0135, -.230), .026, "ink", 1, "Y")
+
+
+def wall_notices():
+    _frame(1.10, .80, "oak_x", .024, .034); _put(0, 0, 1.03, .73, "tan")
+    def sheet(x, z, w, h, r, m="paper", head="brand", t=None):
+        box((x, -.0110, z), (w, .0014, h), m, 0, (0, r, 0))
+        if t: label(t, (x, -.0126, z + h * .30), h * .15, head, 1, "Y", r)
+        _lines(x, z + h * .10, w * .74, 5, h * .105, "grey", -.0122); lathe([(.008, 0), (.009, .004), (.005, .011), (.0001, .012)], "red", (x, -.0115, z + h * .45), n=10, rot=(90, 0, 0))
+    sheet(-.36, .12, .210, .297, -3, t="RULES"); sheet(-.10, .16, .210, .297, 2, head="red", t="MISSING"); sheet(.14, .10, .210, .297, -2, head="red", t="MISSING"); sheet(.38, .17, .200, .270, 4, "note", "ink", "LUNCH")
+    sheet(-.30, -.20, .240, .180, 4, "note", "red", "BITES"); sheet(.02, -.20, .200, .230, -4, t="MEMO")
+    for i, m in enumerate(("note", "orange", "note", "sky")): _note((.25 + (i % 2) * .11, -.0115 - i * .0003, -.13 - (i // 2) * .11), .088, m, "Y", (5, -4, -6, 3)[i], (None, "9 AM", "SMILE", None)[i])
+
+
+def wall_vent():
+    _frame(.60, .32, "tin", .022, .028); _put(0, 0, .55, .27, "hole", -.0090)
+    for i in range(8): box((0, -.014, -.112 + i * .032), (.546, .016, .005), "tin", .001, (-32, 0, 0))
+    for x in (-.286, .286):
+        for z in (-.146, .146): rod((x, -.0225, z), .006, .003, "bright", "Y", 8, bev=0)
+
+
+def wall_alarm():
+    box((0, -.020, 0), (.170, .040, .230), "red", .010); box((0, -.0410, .010), (.110, .003, .090), "paper", 0); label("FIRE", (0, -.0412, .083), .034, "paper", 1, "Y"); label("BREAK GLASS", (0, -.0412, -.066), .013, "paper", 1, "Y"); rod((0, -.0435, .010), .024, .004, "poly", "Y", 18, bev=0); label("AND RUN", (0, -.0412, -.092), .014, "paper", 1, "Y")
+
+
+def wall_tv():
+    box((0, -.018, 0), (.30, .036, .30), "poly", .004); box((0, -.050, 0), (1.12, .034, .66), "poly", .006); box((0, -.0680, .008), (1.080, .002, .610), "desktop", 0)
+    box((0, -.0695, .268), (1.080, .001, .070), "ui_blue", 0); label("OVERMORE LIVE", (-.28, -.0702, .268), .040, "ui_white", 1, "Y"); box((0, -.0695, -.260), (1.080, .001, .060), "alarm", 0); label("SHARES UP - STAFF DOWN", (0, -.0702, -.260), .036, "paper", 1, "Y")
+    for i, v in enumerate((.10, .13, .12, .18, .22, .27, .33)): box((-.42 + i * .085, -.0695, -.200 + v / 2), (.055, .001, v), "ui_green", 0)
+    for i, v in enumerate((.33, .30, .24, .20, .11, .06)): box((.21 + i * .058, -.0695, -.200 + v / 2), (.036, .001, v), "redglow", 0)
+
+
+def wall_menu():
+    _frame(.70, .95, "dark_z", .028, .036); _put(0, 0, .63, .88, "soil"); label("TODAY", (0, -.0104, .345), .095, "paper", 1, "Y"); wire([(-.22, -.011, .285), (.22, -.011, .287)], .004, "paper", False, res=1)
+    for i, (a, b) in enumerate((("SOUP", "4"), ("OLD SOUP", "3"), ("BREAD", "2"), ("MEAT", "?"))): label(a, (-.09, -.0104, .195 - i * .115), .055, "paper", 1, "Y"); label(b, (.235, -.0104, .195 - i * .115), .060, "yellow", 1, "Y")
+    wire([(-.24, -.012, -.040), (.06, -.012, -.030)], .005, "red", False, res=1); label("NO REFUNDS", (0, -.0104, -.330), .042, "red", 1, "Y")
+
+
+def wall_socket():
+    box((0, -.005, 0), (.155, .010, .086), "enamel", .003)
+    for x in (-.037, .037):
+        rod((x, -.0105, 0), .026, .002, "white", "Y", 18, bev=0)
+        for s in (-1, 1): rod((x + s * .010, -.0118, 0), .0038, .002, "hole", "Y", 8, bev=0)
+
+
+def wall_fuses():
+    box((0, -.055, 0), (.550, .110, .750), "file", .010); box((0, -.1125, 0), (.500, .006, .700), "tin", .004); box((.205, -.119, 0), (.022, .012, .090), "poly", .003)
+    plate([(-.075, .060), (.075, .060), (0, .190)][::-1], .002, "yellow", 0, 0, at=(0, -.1165, 0), axis="Y"); plate([(-.012, .165), (.014, .165), (.002, .125), (.018, .125), (-.010, .070), (-.002, .112), (-.018, .112)][::-1], .001, "ink", 0, 0, at=(0, -.1180, 0), axis="Y")
+    label("DO NOT TOUCH", (0, -.1158, .015), .038, "red", 1, "Y"); label("AGAIN", (0, -.1158, -.035), .030, "red", 1, "Y"); tag((-.16, -.1158, -.28), 1, "Y", 1.4)
+    for x in (-.17, 0, .17): rod((x, -.055, .395), .018, .060, "tin", "Z", 12)
+
+
 ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, door, door_frame, exit_frame, window, window_frame, doorway]
+WALL = [wall_clock, wall_whiteboard, wall_synergy, wall_resilience, wall_employee, wall_notices, wall_vent, wall_alarm, wall_tv, wall_menu, wall_socket, wall_fuses]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); print("device", use_gpu()); gearlib.SCALE[:] = [3.0, 1]
-    for f in ALL:
+    for f in ALL + WALL:
         if ONLY and f.__name__ not in ONLY: continue
-        fresh(); MATS.clear(); f(); finish(f.__name__, OUT)
+        fresh(); MATS.clear(); f(); finish(f.__name__, OUT, 512 if f in WALL else 1024)

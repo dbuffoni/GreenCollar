@@ -534,6 +534,16 @@ func _bleed(v: V, dt: float) -> void:
 			fx.stain(v.pos, randf_range(0.25, 0.45))
 
 
+## Distance of the first zombie on a line of fire, INF if there is none.
+func nearest_ahead(o: Vector2, d: Vector2) -> float:
+	var best := INF
+	for v: V in items.values():
+		var t := (v.pos - o).dot(d)
+		if t > 0.0 and t < best and absf((v.pos - o).cross(d)) < 0.36:
+			best = t
+	return best
+
+
 func flash_at(p: Vector2) -> void:
 	for v: V in items.values():
 		if v.pos.distance_squared_to(p) < 0.16:

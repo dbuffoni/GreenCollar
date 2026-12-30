@@ -76,6 +76,9 @@ func _ready() -> void:
 	combo.offset_left -= 290
 	combo.offset_right -= 30
 	_cards()
+	var shop := Shop.new()
+	shop.w = world
+	add_child(shop)
 	_help()
 	_rich(left, Control.PRESET_BOTTOM_LEFT)
 	_rich(right, Control.PRESET_BOTTOM_RIGHT)
@@ -310,7 +313,7 @@ func _cards() -> void:
 ## Three cards: click, or 1, 2, 3. Then the one taken is shown; if it is a second ability, 1 swaps and 2 keeps.
 func _show_cards(m: Player) -> void:
 	var now: Array = []
-	if world.phase == World.P.CLEAR:
+	if world.phase == World.P.CLEAR and not world.gadgets.shown:
 		now = [m.offer, m.revealed, m.swap, m.active] if m.revealed < 0 or m.swap else [m.offer, m.revealed, m.swap]
 	if now == _shown:
 		return

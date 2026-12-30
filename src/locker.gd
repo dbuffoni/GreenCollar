@@ -4,6 +4,7 @@ extends Control
 signal chosen(weapon: int)
 
 var now := 1
+var _what := HBoxContainer.new()   # the gadgets of the weapon under the pointer
 var buttons := {}              # weapon index -> Button
 
 
@@ -29,6 +30,10 @@ func _ready() -> void:
 	v.add_child(g)
 	for i in Arsenal.mains():
 		g.add_child(_card(i))
+	_what.custom_minimum_size.y = 150
+	_what.add_theme_constant_override("separation", 12)
+	v.add_child(_what)
+	_show(now)
 	buttons[now if buttons.has(now) else 1].grab_focus()
 
 
@@ -70,5 +75,22 @@ func _card(i: int) -> Button:
 	b.pressed.connect(func() -> void:
 		Sfx.ui("click")
 		chosen.emit(i))
+	b.focus_entered.connect(_show.bind(i))
+	b.mouse_entered.connect(_show.bind(i))
 	buttons[i] = b
 	return b
+
+
+## What vouchers can turn it into, so that the run can be planned.
+func _show(i: int) -> void:
+	for c in _what.get_children():
+		_what.remove_child(c)
+		c.queue_free()
+	for g: Dictionary in Gadgets.of(i):
+		var last: bool = g.lv.size() == 1
+		var v := VBoxContainer.new()
+		v.custom_minimum_size.x = 296
+		_what.add_child(v)
+		Shop._line(v, g.name + ("  (final form)" if last else ""), 17, Color(1.0, 0.8, 0.3) if last else Color(0.4, 0.8, 1.0))
+		Shop._line(v, g.what, 14, Color(0.88, 0.9, 0.95))
+		Shop._line(v, g.lv[0] if last else "I: %s\nII: %s" % g.lv, 13, Color(0.65, 0.7, 0.8))

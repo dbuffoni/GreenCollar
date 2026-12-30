@@ -41,6 +41,7 @@ var arsenal := Arsenal.new()
 var backpack := Backpack.new()
 var bombs := Bombs.new()
 var zones := Zones.new()
+var gadgets := Gadgets.new()
 var main_weapon := 1          # chosen on this computer (Arsenal.mains)
 var fx := Fx.new()
 var horde: Horde
@@ -111,7 +112,9 @@ func _ready() -> void:
 	bombs.w = self
 	zones.name = "Zones"
 	zones.w = self
-	for n in [view, hview, fx, cam, staff, arsenal, backpack, bombs, zones]:
+	gadgets.name = "Gadgets"
+	gadgets.w = self
+	for n in [view, hview, fx, cam, staff, arsenal, backpack, bombs, zones, gadgets]:
 		add_child(n)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
@@ -189,6 +192,9 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
 		arm if Arsenal.allowed(arm, their_points) else 1)
 	arsenal.begin(id)
 	backpack.begin(id)
+	for q: int in gadgets.owned:
+		gadgets.rpc_id(id, "cl_gear", q, gadgets.owned[q], gadgets.vouchers[q])
+	gadgets.begin(id, level - 1 + int(phase == P.CLEAR))      # one voucher for every floor already cleared
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	for i in room.entries.size():
@@ -237,6 +243,9 @@ func cl_left(id: int) -> void:
 	_vit.erase(id)
 	arsenal.kit.erase(id)
 	backpack.bags.erase(id)
+	gadgets.owned.erase(id)
+	gadgets.vouchers.erase(id)
+	gadgets.open.erase(id)
 	ready_set.erase(id)
 	offers.erase(id)
 	decks.erase(id)
@@ -257,6 +266,7 @@ func new_room(lvl: int) -> void:
 		if lvl == 1 or not arsenal.kit.has(q):
 			arsenal.begin(q)
 			backpack.begin(q)
+			gadgets.begin(q)
 		v.hp = _max_hp(q) if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
@@ -294,6 +304,7 @@ func new_room(lvl: int) -> void:
 	else:
 		for i in room.items:
 			_new_item(i.kind, i.type, i.pos, [])
+	gadgets.deliver()
 	if memo.id == "stock":
 		for i in 5:
 			var p := room.nearest_free(Vector2(horde.rng.randf_range(1.0, room.w * Room.CELL - 1.0), horde.rng.randf_range(1.0, room.h * Room.CELL - 1.0)))
@@ -492,6 +503,11 @@ func _server_phase(dt: float) -> void:
 				if players.size() == 1 or _exit_t < Balance.PICK_SECS:
 					return
 				_choose_for_the_late()
+			if phase == P.CLEAR and not gadgets.open.is_empty():
+				if _exit_t < Gadgets.SECS and not gadgets.all_done():
+					return
+				gadgets.close()
+				_exit_t = 2.0
 			if _exit_t > (2.5 if phase == P.CLEAR else Balance.ENDING_SECS):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
@@ -777,6 +793,7 @@ func _last_gift(type: int, p: Vector2) -> void:
 ## The team left: one card each. Later exits show more cards face up, nothing else changes.
 func _deal() -> void:
 	offers.clear()
+	gadgets.reward()
 	for q: int in players:
 		if not decks.has(q):
 			decks[q] = Perks.deck()
@@ -855,8 +872,10 @@ func _get_card(q: int, card: int) -> void:
 func _close_offer(q: int) -> void:
 	offers.erase(q)
 	rpc_id(q, "cl_chosen")
+	gadgets.welcome(q)
 	if offers.is_empty():
 		_exit_t = 0.0
+		gadgets.start_clock()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1465,6 +1484,7 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	w.kb *= 1.0 + pl.stat("kb")
 	var kills_now := 0
 	var pts := PackedVector2Array()
+	var mates := {}
 	for d in dirs:
 		var mul := 1.0 + pl.stat("dmg") + (pl.stat("rage") if _vit[q].hp < 40.0 else 0.0) + (pl.stat("intern") if wpn == 0 else 0.0)
 		if horde.rng.randf() < pl.stat("crit"):
@@ -1494,14 +1514,17 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 				get_tree().create_timer(_flight(o.distance_to(at))).timeout.connect(func() -> void:
 					if room == here:                           # the grenade blows up on arrival
 						_blast(at, w.radius, w.dmg * mul, w.kb)
+						Friendly.blast(self, at, w.radius, w.dmg)
 						rpc("cl_boom", at))
 			_: r = horde.shoot(o, d.normalized(), w, mul)
 		if w.get("mode", "") != "blast" and (w.get("mode", "") != "cone" or w.has("burn")):
 			_shot_props(o, d.normalized(), r.end + 0.35, w.dmg * mul)
+		Friendly.shot(self, q, w, o, d.normalized(), r, mates)
 		pts.append_array(r.get("pts", PackedVector2Array()))
 		kills_now += r.kills
 		ends.append(r.end)
 		hits.append(r.hits)
+	Friendly.settle(self, mates)
 	rpc("cl_shot", q, wpn, o, dirs, ends, hits, pts)
 	if pl.stat("leech") > 0.0:
 		_leech[q] = _leech.get(q, 0) + kills_now
@@ -1805,7 +1828,7 @@ func _server_traps(dt: float) -> void:
 		rpc("cl_trap_fire", id, t.charges <= 0, end)
 
 
-## Friendly explosion: does not hurt players. Sets oil on fire. Returns the kills.
+## Explosion: what it does to players is up to Friendly.blast. Sets oil on fire. Returns the kills.
 func _blast(p: Vector2, r: float, dmg: float, kb: float) -> int:
 	var n := 0
 	for z in horde.in_radius(p, r):

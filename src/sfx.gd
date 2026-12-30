@@ -128,6 +128,10 @@ static func later(t: float, n: String, p: Vector3, db := 0.0, pitch := 1.0) -> v
 		me.get_tree().create_timer(t, false).timeout.connect(func() -> void: at(n, p, db, pitch))
 
 
+static func has(n: String) -> bool:
+	return me != null and me.stream(n) != null
+
+
 func _ok(n: String) -> bool:
 	var m: Array = MIX.get(n, DEFAULT)
 	if _now - _last.get(n, -9.0) < m[1]:

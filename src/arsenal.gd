@@ -105,6 +105,17 @@ func box(q: int) -> int:
 	return n
 
 
+## Bought with a voucher: everything back to the maximum.
+func fill(q: int) -> void:
+	kit[q].ammo = full(kit[q].main, w.players[q].mag_of(kit[q].main))
+	rpc_id(q, "cl_ammo", kit[q].ammo)
+
+
+## A gadget has been mounted: some change the magazine.
+func mounted(_q: int) -> void:
+	pass
+
+
 ## The host disagrees: its count wins.
 @rpc("authority", "call_local", "reliable")
 func cl_ammo(a: Array) -> void:

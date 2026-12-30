@@ -10,6 +10,7 @@ var _goal := Vector2.ZERO
 var _click := 0.0
 var _did := 0
 var _bomb_t := 0.0
+var _shop_t := 0.4
 var _shove := 0.0            # time left pushing a piece of furniture out of the way
 var _dir := Vector2.ZERO
 var _still := 0.0
@@ -100,6 +101,10 @@ func think(dt: float) -> Dictionary:
 			_dir = mv if randf() < 0.6 else -mv.rotated(randf_range(-1.6, 1.6))
 			_shove = 1.6
 			_still = 0.0
+	if c.fire and near > 1.4 and not p.in_the_way().is_empty():      # a colleague is in the way: step aside instead
+		c.fire = false
+		c.fire_just = false
+		c.move = (c.move + Vector2(cos(c.aim), -sin(c.aim)) * (1.0 if p.peer % 2 else -1.0)).normalized()
 	c.ability = near < 2.5
 	_bomb_t -= dt
 	if _bomb_t <= 0.0 and tgt != Vector2.INF and near > 2.5:
@@ -127,6 +132,20 @@ func _bomb(c: Dictionary) -> void:
 			c.fire = false
 			_bomb_t = 2.0
 			return
+
+
+## Vouchers: one purchase at a time, then up to the next floor.
+func shop(dt: float) -> void:
+	_shop_t -= dt
+	if _shop_t > 0.0:
+		return
+	_shop_t = 0.4
+	var g := p.world.gadgets
+	var what := g.for_bot(p.peer)
+	if what != "":
+		g.rpc_id(1, "sv_buy", what)
+	else:
+		g.rpc_id(1, "sv_done")
 
 
 ## Nearest useful item: ammo below half, anything else if the backpack has room.

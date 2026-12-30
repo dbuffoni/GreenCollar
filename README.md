@@ -97,7 +97,8 @@ longer. They walk around furniture while there is another way, otherwise they br
 **Weapons and traps.** The main weapon is chosen before the run among those the career has unlocked, and stays for the whole run;
 the revolver has infinite ammo and takes over when the other is empty, until an ammo box is found (two per floor, one kind for every weapon). The host counts the rounds
 (`arsenal.gd`), players predict them. The backpack (`backpack.gd`)
-has three places for bombs, traps and what breaks (bat, axe, extinguisher). Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`). The rest of the plan is in `docs/weapons-plan.md`. Every weapon has its
+has three places for bombs, traps and what breaks (bat, axe, extinguisher). Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`).
+Every floor cleared pays a stationery voucher (`shop.gd`): gadgets for the main weapon (`gadgets.gd`, all 48 in one table), their second level, the final form, or a refill. The rest of the plan is in `docs/weapons-plan.md`. Every weapon has its
 own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
 third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
 

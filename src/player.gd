@@ -94,6 +94,7 @@ var _down_t := 0.0
 const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
 	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
 	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
+var line: MeshInstance3D       # red, only while a colleague is in the way of the shot
 var _box := BoxMesh.new()
 var _disc := CylinderMesh.new()
 var _slung := false
@@ -172,6 +173,17 @@ func _ready() -> void:
 		ghost.material_override = gm
 		ghost.top_level = true
 		add_child(ghost)
+		line = MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.05, 0.02, 1.0)
+		line.mesh = lm
+		var red: StandardMaterial3D = gm.duplicate()
+		red.albedo_color = Color(1.0, 0.08, 0.04, 0.75)
+		line.material_override = red
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		line.top_level = true
+		line.visible = false
+		add_child(line)
 
 
 func refill() -> void:
@@ -479,12 +491,15 @@ func _local(dt: float) -> void:
 		vel = Vector2.ZERO
 		using = false
 		ghost.visible = false
+		line.visible = false
 		if bot and not offer.is_empty():
 			world.rpc_id(1, "sv_pick", randi() % offer.size())
 			offer = Perks.NONE
 		elif bot and swap:
 			world.rpc_id(1, "sv_swap", randf() < 0.5)
 			swap = false
+		elif bot and world.phase == World.P.CLEAR and world.gadgets.shown:
+			bot.shop(dt)
 		return
 	aim_yaw = c.aim
 	using = c.use
@@ -566,6 +581,7 @@ func _local(dt: float) -> void:
 	_ability(c)
 	_shoot(c)
 	_secondary(c)
+	_warn()
 
 
 ## Zombies are bodies: you step around them, not through them.
@@ -875,6 +891,36 @@ func trap_cell(type: int) -> Vector2i:
 ## The front of the trap follows the aim, in 90° steps.
 func trap_rot() -> int:
 	return posmod(roundi(aim_yaw / (PI / 2)), 4)
+
+
+## Colleagues this shot would hurt.
+func in_the_way() -> Array[int]:
+	if world.players.size() < 2:
+		return []
+	var w: Dictionary = DB.WEAPONS[weapon]
+	var d := Vector2(sin(aim_yaw), cos(aim_yaw))
+	if w.has("arc"):
+		return [] if w.get("mode", "") == "cone" and not w.has("burn") else Friendly.ahead(world, peer, pos, d, w.range, w.arc)
+	var wide := Friendly.HALF + tan(deg_to_rad(float(w.spread))) * 2.0
+	var out: Array[int] = []
+	for q in Friendly.between(world, peer, pos, pos + d * world.room.ray(pos, d, w.range), wide):
+		if world.hview.nearest_ahead(pos, d) > world.players[q].pos.distance_to(pos) or int(w.pierce) > 0:      # a zombie in between takes it
+			out.append(q)
+	return out
+
+
+func _warn() -> void:
+	var who: Array[int] = []
+	if grab < 0:
+		who = in_the_way()
+	line.visible = not who.is_empty()
+	if who.is_empty():
+		return
+	var far := 0.0
+	for q: int in who:
+		far = maxf(far, world.players[q].pos.distance_to(pos))
+	var d := Vector2(sin(aim_yaw), cos(aim_yaw))
+	line.global_transform = Transform3D(Basis(Vector3.UP, aim_yaw).scaled_local(Vector3(1, 1, far)), Vector3(pos.x + d.x * far * 0.5, 0.06, pos.y + d.y * far * 0.5))
 
 
 ## The selected item: held, it shows where it goes; released, a trap is placed, a bomb thrown, a melee weapon taken in hand (or put back).

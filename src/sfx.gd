@@ -26,7 +26,6 @@ const MIX := {
 const LOOPS := {"flamer": 2.0, "extinguisher": 0.0, "drag_wood": 0.0, "drag_metal": 0.0, "drag_wheels": -3.0, "fire": 1.0, "horde": 0.0, "heart": 6.0, "office": 0.0}
 ## Non-violent mode (Fx.gentle): what is heard instead. "" = nothing.
 const MILD := {"hit_flesh": "beat_soft", "melee_hit": "beat_soft", "burst": "soda", "die": "", "cut": "swing", "retch": "", "vomit": "splash"}
-const LEVELS := [100, 75, 50, 25, 0]
 
 static var me: Sfx
 static var count := {}                 # sound -> how many times it started (tests)

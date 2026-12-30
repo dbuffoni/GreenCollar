@@ -57,7 +57,6 @@ const LIST: Array[Dictionary] = [
 	{"id": "adren", "cat": 3, "name": "Triple Espresso", "desc": "For 8 s, +25% speed and double fire rate. Cooldown 22 s", "rar": 2, "active": true, "cd": 22.0,
 		"note": "It's regular coffee. We guarantee it."},
 ]
-const RARITY: Array[Color] = [Color(0.75, 0.8, 0.85), Color(0.35, 0.7, 1.0), Color(1.0, 0.65, 0.2)]
 const RARITY_NAME := ["Common", "Rare", "Epic"]
 const COPIES := [4, 2, 1]
 const OFFER := 3

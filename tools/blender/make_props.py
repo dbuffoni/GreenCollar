@@ -1,4 +1,4 @@
-"""Modular furniture, doors and windows (weapons and traps: make_gear.py). Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
+"""Modular furniture, doors and what hangs on the walls (weapons and traps: make_gear.py). Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
 Origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m.
 Outer sizes matter: hands, collisions and toppling are worked out from the box of each model (RoomView.box_of, DB.FURN)."""
 import sys, os, math, random
@@ -291,27 +291,6 @@ def door_frame():
 def exit_frame(): _frame("file", "way_out", "brand", "paper")
 
 
-def window():    # planks nailed over a window
-    box((0, .030, 1.45), (1.500, .016, 1.300), "night", 0)
-    for x in (-.25, .25): box((x, .012, 1.45), (.034, .026, 1.300), "enamel", .003)
-    box((0, .012, 1.45), (1.500, .024, .034), "enamel", .003); g = random.Random(3)
-    for i, (z, r, w) in enumerate(((1.045, 6, .195), (1.400, -5, .185), (1.800, 4, .200))):
-        n = 7; top = [(-.810 + 1.62 * k / n, w / 2 + g.uniform(-.005, .005)) for k in range(n + 1)]; bot = [(.810 - 1.62 * k / n, -w / 2 + g.uniform(-.005, .005)) for k in range(n + 1)]
-        plate(bot[::-1] + top[::-1], .036, "oak_x", .003, 0, at=(0, -.050 + (i == 1) * .004, z), axis="Y", rot=(0, r, 0)); c, s = math.cos(R(r)), math.sin(R(r))
-        for x in (-.745, -.700, .700, .745):
-            for k in (-1, 1): v = k * w * .27; rod((x * c + v * s, -.0700 + (i == 1) * .004, z - x * s + v * c), .0075, .004, "steel", "Y", 8)
-        for q in (g.uniform(-.4, -.1), g.uniform(.1, .4)): rod((q * c, -.0690 + (i == 1) * .004, z - q * s), .016, .002, "dark_x", "Y", 10, bev=0)
-    label("NOT AN EXIT", (.05, -.0722, 1.400), .080, "red", 1, "Y", 5, .0008)
-
-
-def window_frame():
-    for s in (-1, 1): box((s * .800, 0, 1.450), (.100, .260, 1.480), "enamel", .010); box((s * .752, -.02, 1.450), (.020, .120, 1.400), "grey", .003)
-    box((0, -.005, .780), (1.700, .290, .070), "enamel", .012); box((0, 0, 2.200), (1.700, .260, .100), "enamel", .010); box((0, 0, .370), (1.600, .180, .740), "enamel", .006); box((0, -.0935, .050), (1.600, .012, .100), "grey", .003)
-    box((0, -.115, .400), (1.100, .050, .480), "file", .010)                                     # radiator
-    for i in range(17): box((-.500 + i * .0625, -.1420, .400), (.034, .010, .420), "enamel", .004)
-    rod((.590, -.115, .220), .018, .060, "bright", "X", 12); rod((.625, -.115, .220), .026, .034, "red", "X", 12); wire([(.62, -.115, .22), (.66, -.115, .20), (.66, -.115, .02)], .010, "bright", False)
-
-
 def doorway():   # frame of the inner gaps, 1.5 m wide, as thick as the wall
     for s in (-1, 1):
         box((s * .780, 0, 1.100), (.066, .520, 2.200), "dark_z", .004)
@@ -512,7 +491,7 @@ def wall_fuses():
     for x in (-.17, 0, .17): rod((x, -.055, .395), .018, .060, "tin", "Z", 12)
 
 
-ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, door, door_frame, exit_frame, window, window_frame, doorway]
+ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, door, door_frame, exit_frame, doorway]
 WALL = [wall_clock, wall_whiteboard, wall_synergy, wall_resilience, wall_employee, wall_notices, wall_vent, wall_alarm, wall_tv, wall_menu, wall_socket, wall_fuses]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); print("device", use_gpu()); gearlib.SCALE[:] = [3.0, 1]

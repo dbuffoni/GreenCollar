@@ -597,10 +597,6 @@ func _report() -> void:
 			world.sim_ms, RenderingServer.get_video_adapter_name(), get_window().size, get_viewport().scaling_3d_scale, world.hview.tris])
 
 
-func players_n() -> int:
-	return world.players.size()
-
-
 func _sum(a: PackedFloat32Array) -> float:
 	var s := 0.0
 	for x in a: s += x

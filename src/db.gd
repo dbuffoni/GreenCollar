@@ -45,7 +45,6 @@ const DOOR_TIME := 3.0       # seconds of assault before the doors give way: DOO
 const DOOR_STEP := 7.0
 const GLASS_TIME := 75.0      # seconds a single zombie takes to knock the glass out of a door, a third of it with three or more: for show only
 const DOOR_HELD := 0.28      # a door propped by furniture gives way at this speed
-const TOPPLED_HEIGHT := 0.5
 const TOPPLED_LEN := 4      # cells taken by tall furniture once it is on the ground
 
 ## The first is always there: infinite reserve (-1). rank: main weapon, chosen before the run and unlocked by the career (Arsenal); box: rounds in an ammo box.

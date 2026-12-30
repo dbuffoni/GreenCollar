@@ -96,7 +96,8 @@ longer. They walk around furniture while there is another way, otherwise they br
 
 **Weapons and traps.** The main weapon is chosen before the run among those the career has unlocked, and stays for the whole run;
 the revolver has infinite ammo and takes over when the other is empty, until an ammo box is found (two per floor, one kind for every weapon). The host counts the rounds
-(`arsenal.gd`), players predict them. Bats, axes and extinguishers are found in the rooms and break. The rest of the plan is in `docs/weapons-plan.md`. Every weapon has its
+(`arsenal.gd`), players predict them. The backpack (`backpack.gd`)
+has three places for bombs, traps and what breaks (bat, axe, extinguisher). Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`). The rest of the plan is in `docs/weapons-plan.md`. Every weapon has its
 own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
 third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
 
@@ -169,6 +170,7 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
 - `arsenal.gd` main weapons and ammo; `locker.gd` their choice in the menu.
+- `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 

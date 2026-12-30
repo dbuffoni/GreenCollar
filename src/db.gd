@@ -100,7 +100,14 @@ const WEAPONS: Array[Dictionary] = [
 		"pellets": 1, "spread": 1.0, "range": 1.95, "pierce": 0, "kb": 4.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0, "melee": true},
 ]
 
-const MAX_TRAPS := 3        # traps that can be carried in all
+## Thrown from the backpack (Bombs). zone: the patch left where it lands (Zones); wait: seconds of ringing; pull: how far it is heard.
+const BOMBS: Array[Dictionary] = [
+	{"id": "phone", "name": "Ringing Phone", "lvl": 1, "radius": 3.0, "dmg": 160.0, "wait": 5.0, "pull": 6.0, "tip": "rings, draws them in, then explodes"},
+	{"id": "coffee", "name": "Coffee Pot", "lvl": 1, "radius": 1.5, "zone": "coffee", "tip": "a boiling puddle"},
+	{"id": "soda", "name": "Shaken Soda", "lvl": 2, "radius": 3.0, "dmg": 20.0, "zone": "soda", "tip": "pushes everyone away, and the wet floor conducts electricity"},
+	{"id": "toner", "name": "Toner Bomb", "lvl": 3, "radius": 2.0, "zone": "toner", "tip": "a cloud that slows them down, and burns"},
+]
+
 ## start: how many at the start of a game. charges: how many times it triggers (0 = always). kind decides the behaviour in world.gd.
 const TRAPS: Array[Dictionary] = [
 	{"id": "electric", "kind": "area", "as": 6, "name": "Electric Floor", "size": Vector2i(2, 2), "start": 1, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
@@ -126,6 +133,8 @@ static func weapon(id: String) -> int:
 static func secondary(rng: RandomNumberGenerator, level: int) -> Array:
 	if rng.randf() < MELEE_SHARE:
 		return ["weapon", random_of(WEAPONS, rng, level, "melee")]
+	if rng.randf() < 0.5:
+		return ["bomb", random_of(BOMBS, rng, level)]
 	return ["trap", random_of(TRAPS, rng, level)]
 
 

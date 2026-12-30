@@ -120,7 +120,7 @@ func _inputs() -> void:
 	_key("pause", [KEY_ESCAPE, str(JOY_BUTTON_START)])
 	_key("ready", [KEY_ENTER, KEY_KP_ENTER, str(JOY_BUTTON_DPAD_LEFT)])
 	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
-	for i in 3:
+	for i in 2:
 		_key("weapon%d" % (i + 1), [KEY_1 + i])
 	_key("cam_left", [KEY_Q, str(JOY_BUTTON_LEFT_SHOULDER)]); _key("cam_right", [KEY_C, str(JOY_BUTTON_RIGHT_SHOULDER)])
 	_key("zoom_in", [MOUSE_BUTTON_WHEEL_UP]); _key("zoom_out", [MOUSE_BUTTON_WHEEL_DOWN])

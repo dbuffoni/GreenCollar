@@ -77,6 +77,7 @@ var roster: Array[int] = [0]      # types on duty (Shift.roster)
 var memo := {}                 # the floor's memo (Shift)
 var gear := {}                 # placed traps: id -> centre (for the Developer)
 var slick: Array[Vector3] = [] # wet floors: x, y, radius
+var lures := {}                # id -> {pos, r, next}: a phone is ringing there (Bombs)
 var focus := 0                 # the "fired" player: the horde follows only them
 var focus_t := 0.0
 var _next_id := 1
@@ -94,6 +95,7 @@ func setup(r: Room, level: int) -> void:
 	bodies.clear()
 	gear.clear()
 	slick.clear()
+	lures.clear()
 	focus_t = 0.0
 	hold = false
 	hp_scale = Balance.hp_scale(level)
@@ -251,6 +253,33 @@ func _seen(z: Z, near: float, far: float) -> int:
 			far = d
 			best = p
 	return best
+
+
+## They are hurt like the others, but nobody pins them down, draws them in or talks them round.
+static func steady(z: Z) -> bool:
+	return DB.ZOMBIES[z.type].id in ["ceo", "janitor"]
+
+
+## Whoever is within r walks towards p, around furniture and walls.
+func lure(id: int, p: Vector2, r: float) -> void:
+	lures[id] = {"pos": p, "r": r, "next": room.way_to(p)}
+
+
+func _lured(z: Z) -> Variant:
+	for l: Dictionary in lures.values():
+		if z.pos.distance_to(l.pos) > l.r or steady(z):
+			continue
+		if z.pos.distance_to(l.pos) < 0.7:
+			z.yaw = lerp_angle(z.yaw, atan2(l.pos.x - z.pos.x, l.pos.y - z.pos.y), 0.2)
+			return Vector2.ZERO
+		var c := Room.cell_of(z.pos)
+		var j: int = l.next[room.idx(c)] if room.inside(c) else -1
+		if j < 0:
+			return (l.pos - z.pos).limit_length(1.0) * z.speed
+		if room.kind[j] != Room.FREE:
+			return _obstacle(z, j)
+		return (Room.center(Vector2i(j % room.w, j / room.w)) - z.pos).normalized() * z.speed
+	return null
 
 
 func _trap_near(z: Z) -> int:
@@ -480,6 +509,10 @@ func _think(z: Z) -> Vector2:
 		z.yaw = atan2(d.x, d.y)
 		return Vector2.ZERO
 	z.state = S.CHASE
+	if not lures.is_empty():
+		var there: Variant = _lured(z)
+		if there != null:
+			return there
 	var trap := _trap_near(z)
 	if trap != 0:
 		return (gear[trap] - z.pos).normalized() * z.speed

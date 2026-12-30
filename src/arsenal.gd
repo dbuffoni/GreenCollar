@@ -65,7 +65,7 @@ func spend(q: int, wpn: int) -> bool:
 	if wpn == 0 or not kit.has(q):
 		return wpn == 0 or w.god
 	if wpn != kit[q].main:
-		return w.god or DB.WEAPONS[wpn].get("melee", false)
+		return w.backpack.wear(q, wpn) or w.god
 	var a: Array = kit[q].ammo
 	if a[0] <= 0:
 		if not w.god:

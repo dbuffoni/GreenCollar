@@ -29,7 +29,12 @@ var revive := 0.0
 var weapon := 0
 var ammo := {}            # weapon index -> [magazine, reserve]
 var main := 1             # weapon chosen for the whole run (Arsenal)
-var special := -1         # temporary weapon found in the rooms, -1 = none
+var bag: Array = []       # what the backpack holds (Backpack): [kind, type, uses]
+var sel := 0              # selected place
+var special: int:         # first melee weapon in the backpack, -1 = none
+	get:
+		var i := bag.find_custom(func(e: Array) -> bool: return e[0] == "weapon")
+		return bag[i][1] if i >= 0 else -1
 var benefits: Array = []  # levels taken in each branch (Balance.BENEFITS)
 var perks := {}           # card index -> copies
 var active := -1          # active ability (card index)
@@ -49,8 +54,6 @@ var cooldown := 0.0
 var _burst := 0              # shots still to fire in the burst
 var _spin := 0.0             # machine gun spin, 0..1
 var reloading := 0.0
-var trap_sel := 0
-var stock: Array[int] = []
 var grab := -1
 var using := false
 var sprinting := false
@@ -91,6 +94,8 @@ var _down_t := 0.0
 const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
 	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
 	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
+var _box := BoxMesh.new()
+var _disc := CylinderMesh.new()
 var _slung := false
 var _stride := 0.0           # distance covered since the last step
 var _raise := 0.0
@@ -157,9 +162,10 @@ func _ready() -> void:
 	add_child(torch)
 	if local:
 		ghost = MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1, 0.04, 1)
-		ghost.mesh = bm
+		_box.size = Vector3(1, 0.04, 1)
+		_disc.height = 0.03
+		_disc.top_radius = 1.0
+		_disc.bottom_radius = 1.0
 		var gm := StandardMaterial3D.new()
 		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -170,12 +176,10 @@ func _ready() -> void:
 
 func refill() -> void:
 	ammo = {0: [mag_of(0), -1], main: Arsenal.full(main, mag_of(main))}
-	special = -1
 	weapon = main
 	reloading = 0.0
-	stock.clear()
-	for t in DB.TRAPS:
-		stock.append(t.start)
+	sel = 0
+	set_bag(Backpack.fresh())
 
 
 ## One rule for all bonuses: cards, character and benefits of the same kind add up, then apply to the base value.
@@ -208,8 +212,25 @@ func _ability(c: Dictionary) -> void:
 	world.rpc_id(1, "sv_ability", Vector2(sin(aim_yaw), cos(aim_yaw)))
 
 
-func trap_count() -> int:
-	return stock.reduce(func(a: int, b: int) -> int: return a + b, 0)
+## The host says what the backpack holds.
+func set_bag(b: Array) -> void:
+	bag = b.duplicate(true)
+	sel = clampi(sel, 0, maxi(0, bag.size() - 1))
+	for i in DB.WEAPONS.size():
+		if DB.WEAPONS[i].has("melee"):
+			var k := Backpack.find(bag, "weapon", i)
+			if k >= 0:
+				ammo[i] = [bag[k][2], 0]
+			else:
+				ammo.erase(i)
+	if not ammo.has(weapon):
+		weapon = main if left_in(main) > 0 else 0
+		cooldown = 0.25
+
+
+## The selected item, [] with an empty backpack.
+func held_item() -> Array:
+	return bag[sel] if sel < bag.size() else []
 
 
 func say(t: String) -> void:
@@ -218,11 +239,10 @@ func say(t: String) -> void:
 
 
 ## The server has confirmed the pick-up.
-func got(k: String, type: int, am: Array) -> void:
-	if k == "trap":
-		stock[type] += 1
-		trap_sel = type
-		say("+1 " + DB.TRAPS[type].name)
+func got(k: String, type: int, _am: Array) -> void:
+	if k != "ammo" and not (k == "weapon" and Arsenal.is_main(type)):
+		var d := Backpack.data([k, type])
+		say("%s%s" % [d.name, ": " + d.tip if d.has("tip") else ""])
 		return
 	if k == "ammo":
 		var dry := left_in(main) <= 0
@@ -232,49 +252,35 @@ func got(k: String, type: int, am: Array) -> void:
 			weapon = main
 			reloading = 0.0
 		return
-	if Arsenal.is_main(type):                              # only in the hit test
-		ammo.erase(main)
-		main = type
-		ammo[type] = Arsenal.full(type, mag_of(type))
-		weapon = type
-		reloading = 0.0
-		if world.server:
-			world.arsenal.begin(peer)
-		say(DB.WEAPONS[type].name)
-		return
-	if type == special:
-		ammo[type][1] += am[0] + am[1]
-		say("Ammo +%d" % (am[0] + am[1]))
-		return
-	if special > 0:
-		ammo.erase(special)
-	special = type
-	ammo[type] = am.duplicate()
+	ammo.erase(main)                                       # another main weapon: only in the hit test
+	main = type
+	ammo[type] = Arsenal.full(type, mag_of(type))
 	weapon = type
 	reloading = 0.0
+	if world.server:
+		world.arsenal.begin(peer)
 	say(DB.WEAPONS[type].name)
 
 
-## Everything is picked up by walking over it if there is room; swapping temporary weapons needs E. True if E was used for this.
+## Everything is picked up by walking over it if there is room; with a full backpack, E swaps it with the selected item. True if E was used for this.
 func _pickup(use: bool) -> bool:
 	var i := world.item_near(pos)
 	if i < 0 or _ask_t > 0.0:
 		return false
 	var it: Dictionary = world.items[i]
-	if it.kind == "trap":
-		if trap_count() >= DB.MAX_TRAPS:
-			return false
-	elif it.kind == "ammo":
+	var swap := false
+	if it.kind == "ammo":
 		if left_in(main) >= Arsenal.most(main):
 			return false
-	elif Arsenal.is_main(it.type):
+	elif it.kind == "weapon" and Arsenal.is_main(it.type):
 		if it.type == main or not use:
 			return false
-	elif special > 0 and it.type != special and not use:
-		return false
+	elif bag.size() >= Backpack.PLACES:
+		if not use:
+			return false
+		swap = true
 	_ask_t = 0.4
-	var swap: bool = it.kind == "weapon" and special > 0 and it.type != special and not Arsenal.is_main(it.type)
-	world.rpc_id(1, "sv_take", i, special if swap else -1, ammo[special] if swap else [])
+	world.rpc_id(1, "sv_take", i, held_item().slice(0, 2) if swap else [])
 	return swap
 
 
@@ -436,27 +442,27 @@ func _human() -> Dictionary:
 		"fire_just": Input.is_action_just_pressed("fire"), "sprint": Input.is_action_pressed("sprint"),
 		"use": Input.is_action_pressed("use"), "use_just": Input.is_action_just_pressed("use"),
 		"rotate": Input.is_action_just_pressed("rotate"), "topple": Input.is_action_just_pressed("topple"),
-		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_released("trap") and _aim_trap, "trap_aim": Input.is_action_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw}
+		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_released("trap") and _aim_trap, "trap_aim": Input.is_action_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw, "far": 5.0}
 	var st := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if st.length() > 0.35:
 		var d: Vector2 = basis2[0] * st.x + basis2[1] * st.y
 		c.aim = atan2(d.x, d.y)
+		c.far = clampf(st.length(), 0.0, 1.0) * Bombs.REACH
 	elif world.mouse_active:
 		var d := world.mouse_ground(1.38) - pos
 		if d.length() > 0.2:
 			c.aim = atan2(d.x, d.y)
+			c.far = (world.mouse_ground(0.0) - pos).length()
 	if Input.is_action_just_pressed("weapon1"):
 		c["weapon"] = main
 	if Input.is_action_just_pressed("weapon2"):
 		c["weapon"] = 0
-	if Input.is_action_just_pressed("weapon3"):
-		c["weapon"] = special
 	if Input.is_action_just_pressed("next_weapon"):
-		c["weapon"] = 0 if weapon != 0 else (main if left_in(main) > 0 else special)
+		c["weapon"] = 0 if weapon == main else main
 	if Input.is_action_just_pressed("ready") and world.phase == World.P.PREP:
 		world.rpc_id(1, "sv_barricaded", not world.ready_set.has(peer))
-	if Input.is_action_just_pressed("next_trap"):
-		next_trap()
+	if Input.is_action_just_pressed("next_trap") and not bag.is_empty():
+		sel = (sel + 1) % bag.size()
 	return c
 
 
@@ -507,9 +513,12 @@ func _local(dt: float) -> void:
 			weapon = 0
 		else:
 			say(DB.WEAPONS[weapon].name + (" is empty" if DB.WEAPONS[weapon].get("mode", "") == "cone" else " broke"))
+			var worn := bag.duplicate(true)
+			var k := Backpack.find(worn, "weapon", weapon)
+			if k >= 0:
+				worn.remove_at(k)
 			ammo.erase(weapon)
-			special = -1
-			weapon = main if left_in(main) > 0 else 0
+			set_bag(worn)
 		cooldown = 0.25
 	if grab < 0 and _pickup(c.use_just):
 		c.use_just = false
@@ -556,7 +565,7 @@ func _local(dt: float) -> void:
 		vel = Vector2.ZERO
 	_ability(c)
 	_shoot(c)
-	_trap(c)
+	_secondary(c)
 
 
 ## Zombies are bodies: you step around them, not through them.
@@ -810,6 +819,10 @@ func _shoot(c: Dictionary) -> void:
 	if cooldown > 0.0 or not (_burst > 0 or (c.fire if w.auto else c.fire_just)):
 		return
 	a[0] -= 1
+	if w.has("melee"):
+		var k := Backpack.find(bag, "weapon", weapon)
+		if k >= 0:
+			bag[k][2] = a[0]
 	var wait: float = w.rate
 	if w.has("burst"):
 		_burst = (_burst if _burst > 0 else int(w.burst)) - 1
@@ -844,13 +857,6 @@ func fired(d: Vector2) -> void:
 		world.fx.kick -= d * k * 0.07
 
 
-func next_trap() -> void:
-	for k in DB.TRAPS.size():
-		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
-		if stock[trap_sel] > 0:
-			return
-
-
 ## Bat and axe stay raised and come down on the swing.
 func _tilt() -> float:
 	return StanceModifier.tilt_of(DB.WEAPONS[weapon].id) * (1.0 - sin(clampf(_swing / 0.28, 0.0, 1.0) * PI))
@@ -860,8 +866,8 @@ func swing() -> void:
 	_swing = 0.28
 
 
-func trap_cell() -> Vector2i:
-	var s := World.trap_size(trap_sel, trap_rot())
+func trap_cell(type: int) -> Vector2i:
+	var s := World.trap_size(type, trap_rot())
 	var p := pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * (0.8 + maxi(s.x, s.y) * 0.17)
 	return Room.cell_of(p - Vector2(s - Vector2i.ONE) * Room.CELL * 0.5)
 
@@ -871,23 +877,60 @@ func trap_rot() -> int:
 	return posmod(roundi(aim_yaw / (PI / 2)), 4)
 
 
-func _trap(c: Dictionary) -> void:
-	if stock[trap_sel] <= 0 and trap_count() > 0:
-		next_trap()
-	var cell := trap_cell()
-	var s := World.trap_size(trap_sel, trap_rot())
-	var good := world.trap_ok(trap_sel, cell, trap_rot()) and stock[trap_sel] > 0
-	_aim_trap = c.get("trap_aim", false) and grab < 0 and stock[trap_sel] > 0      # only visible while held
-	ghost.visible = _aim_trap
-	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
-	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
-	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
-	if c.trap and not good and grab < 0 and stock[trap_sel] > 0:
+## The selected item: held, it shows where it goes; released, a trap is placed, a bomb thrown, a melee weapon taken in hand (or put back).
+func _secondary(c: Dictionary) -> void:
+	var e := held_item()
+	_aim_trap = c.get("trap_aim", false) and grab < 0 and not e.is_empty()
+	ghost.visible = _aim_trap and e[0] != "weapon"
+	if e.is_empty() or grab >= 0:
+		return
+	match e[0]:
+		"trap": _place(c, e[1])
+		"bomb": _throw(c, e[1])
+		"weapon":
+			if c.trap:
+				weapon = e[1] if weapon != e[1] else (main if left_in(main) > 0 else 0)
+				reloading = 0.0
+				_burst = 0
+
+
+func _place(c: Dictionary, type: int) -> void:
+	var cell := trap_cell(type)
+	var s := World.trap_size(type, trap_rot())
+	var good := world.trap_ok(type, cell, trap_rot())
+	if ghost.visible:
+		_show_ghost(_box, Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL), Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL), good)
+	if c.trap and not good:
 		say("It does not fit here")
-	if c.trap and good and grab < 0:
-		stock[trap_sel] -= 1
+	elif c.trap:
+		_use_up()
 		act("place")
-		world.rpc_id(1, "sv_trap", trap_sel, cell, trap_rot())
+		world.rpc_id(1, "sv_trap", type, cell, trap_rot())
+
+
+func _throw(c: Dictionary, type: int) -> void:
+	if not ghost.visible and not c.trap:
+		return
+	var at := world.bombs.reach(pos, pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * float(c.get("far", 5.0)))
+	if ghost.visible:
+		var r: float = DB.BOMBS[type].radius
+		_show_ghost(_disc, Vector3(at.x, 0.05, at.y), Vector3(r, 1, r), at.distance_to(pos) > r)      # red: it would hurt you too
+	if c.trap:
+		_use_up()
+		world.backpack.rpc_id(1, "sv_throw", type, at)
+
+
+## Leaves the backpack at once; the host has the last word (Backpack.cl_bag).
+func _use_up() -> void:
+	bag.remove_at(sel)
+	sel = clampi(sel, 0, maxi(0, bag.size() - 1))
+
+
+func _show_ghost(mesh: Mesh, at: Vector3, size: Vector3, good: bool) -> void:
+	ghost.mesh = mesh
+	ghost.global_position = at
+	ghost.scale = size
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
 
 
 # ---------- shared ----------

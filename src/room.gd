@@ -544,6 +544,19 @@ func compute_flow(targets: Array, on_foot := false) -> void:
 		d += 1
 
 
+## The way to a point for anyone on foot (next cell of every cell), leaving the horde's own untouched: arrays are shared, so it works on new ones.
+func way_to(p: Vector2) -> PackedInt32Array:
+	var d := dist
+	var n := next
+	dist = PackedInt32Array()
+	next = PackedInt32Array()
+	compute_flow([cell_of(p)], true)
+	var out := next
+	dist = d
+	next = n
+	return out
+
+
 func _enter_cost(i: int, on_foot: bool) -> int:
 	if kind[i] == FREE or kind[i] == WALL:      # WALL: only a target standing right on the edge of a wall
 		return 0

@@ -132,10 +132,12 @@ func _process(dt: float) -> void:
 	boss.visible = world.boss > 0.0 and world.phase == World.P.SIEGE
 	boss.value = world.boss * 100.0
 	var count := "%s[/b] / %s" % ["..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1])]
+	if DB.WEAPONS[m.weapon].has("melee"):
+		count = "%d[/b]" % a[0]
 	if m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)):
 		count = "[color=#ff5544]%s[/color]" % count.replace("[/b]", "[/color][/b][color=#ff5544]")
-	right.text = _active(m) + "[right][b]%s  %s\n1 %s   2 Revolver%s\n%s[/right]" % [w.name, count,
-		DB.WEAPONS[m.main].name if m.left_in(m.main) > 0 else "[color=#ff5544]%s: no ammo[/color]" % DB.WEAPONS[m.main].name, "   3 " + DB.WEAPONS[m.special].name if m.special > 0 else "", _traps(m)]
+	right.text = _active(m) + "[right][b]%s  %s\n1 %s   2 Revolver\n%s[/right]" % [w.name, count,
+		DB.WEAPONS[m.main].name if m.left_in(m.main) > 0 else "[color=#ff5544]%s: no ammo[/color]" % DB.WEAPONS[m.main].name, _bag(m)]
 	toast.text = m.msg if m.msg_t > 0.0 else ""
 	toast.modulate.a = clampf(m.msg_t, 0.0, 1.0)
 	hint.text = _hint(m)
@@ -253,14 +255,14 @@ func _help() -> void:
 	t.add_theme_font_size_override("normal_font_size", 19)
 	t.add_theme_font_size_override("bold_font_size", 19)
 	var rows := [["Move  /  run", "WASD  /  Shift", "left stick / press it"], ["Aim  /  shoot", "mouse  /  left button", "right stick / RT"],
-		["Grab furniture, revive, swap weapon", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
-		["Trap: hold, release to place it  /  change type", "G or right button  /  T", "LT / D-pad down"], ["Main weapon  /  revolver  /  found weapon", "1  /  2  /  3  (Tab swaps)", "B"],
+		["Grab furniture, revive, swap item", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
+		["Backpack item: hold, release to use it  /  change item", "G or right button  /  T", "LT / D-pad down"], ["Main weapon  /  revolver", "1  /  2  (Tab swaps)", "B"],
 		["Active ability (from reward cards)", "Space", "D-pad up"], ["Done barricading", "Enter", "D-pad left"], ["Turn the view  /  zoom", "Q and C  /  wheel", "LB and RB"], ["This help  /  menu", "H  /  Esc", "Back / Start"]]
 	var s := "[center][font_size=30]CONTROLS[/font_size][/center]\n\n[table=3]"
 	for r in rows:
 		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
 	s += "[/table]\n\nYour main weapon lasts the whole run: out of ammo, you use the revolver until you find a [b]box[/b]. Bats, axes and extinguishers break.\n"
-	s += "Traps: %d at most in total. Walk over weapons and traps to pick them up.\n" % DB.MAX_TRAPS
+	s += "The backpack has %d places for bombs, traps and melee weapons: walk over them to pick them up. Bombs hurt your team, and you.\n" % Backpack.PLACES
 	s += "Leave only while the square in front of the exit is lit: everyone standing in it for 3 seconds.\n"
 	s += "Copiers and servers explode when shot; an extinguisher takes one shot, and a pile of them hurts more.\n"
 	s += "Zombies walk around furniture, and break through when every way is blocked."
@@ -396,13 +398,17 @@ func _unhandled_input(e: InputEvent) -> void:
 		help.visible = not help.visible
 
 
-func _traps(m: Player) -> String:
-	var s := "Traps %d/%d" % [m.trap_count(), DB.MAX_TRAPS]
-	for i in DB.TRAPS.size():
-		if m.stock[i] <= 0:
+## The three places of the backpack; the selected one is in colour.
+func _bag(m: Player) -> String:
+	var s := PackedStringArray()
+	for i in Backpack.PLACES:
+		if i >= m.bag.size():
+			s.append("[color=#777777]- empty -[/color]")
 			continue
-		s += "\n" + ("[color=#66ddff]> %s x%d[/color]" if i == m.trap_sel else "%s x%d") % [DB.TRAPS[i].name, m.stock[i]]
-	return s
+		var e: Array = m.bag[i]
+		var t: String = Backpack.data(e).name + (" (%d)" % e[2] if e[0] == "weapon" else "")
+		s.append("[color=#66ddff]> G  %s[/color]" % t if i == m.sel else t)
+	return "\n".join(s)
 
 
 func _hint(m: Player) -> String:
@@ -416,14 +422,12 @@ func _hint(m: Player) -> String:
 	var i := world.item_near(m.pos)
 	if i >= 0:
 		var it: Dictionary = world.items[i]
-		if it.kind == "trap" and m.trap_count() >= DB.MAX_TRAPS:
-			return "You already have %d traps" % DB.MAX_TRAPS
 		if it.kind == "ammo" and m.left_in(m.main) >= Arsenal.most(m.main):
 			return "You cannot carry more ammo"
 		if it.kind == "weapon" and Arsenal.is_main(it.type):
 			return "E take %s" % DB.WEAPONS[it.type].name if it.type != m.main else ""
-		if it.kind == "weapon" and m.special > 0 and it.type != m.special:
-			return "E take %s (leave %s)" % [DB.WEAPONS[it.type].name, DB.WEAPONS[m.special].name]
+		if it.kind != "ammo" and m.bag.size() >= Backpack.PLACES:
+			return "E take %s (leave %s)" % [Backpack.data([it.kind, it.type]).name, Backpack.data(m.held_item()).name]
 	if m.hover >= 0 and world.room.furn.has(m.hover):
 		return "E grab" + ("    F topple" if DB.FURN[world.room.furn[m.hover].type].topple and not world.room.furn[m.hover].toppled else "")
 	return "H controls"

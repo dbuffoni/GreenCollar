@@ -140,6 +140,7 @@ func wired(area: Rect2) -> Array[Horde.Z]:
 	for d: Dictionary in pools.values():
 		if d.kind == "wet" and d.pos.distance_to(d.pos.clamp(area.position, area.end)) < d.r:
 			out.append_array(w.horde.in_radius(d.pos, d.r))
+	out.append_array(w.zones.wired(area))
 	return out
 
 
@@ -148,7 +149,7 @@ func slippery(p: Vector2) -> bool:
 	for d: Dictionary in pools.values():
 		if d.kind == "wet" and d.pos.distance_squared_to(p) < d.r * d.r:
 			return true
-	return false
+	return w.zones.slippery(p)
 
 
 @rpc("authority", "call_local", "reliable")

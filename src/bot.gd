@@ -9,6 +9,7 @@ var _next := PackedInt32Array()
 var _goal := Vector2.ZERO
 var _click := 0.0
 var _did := 0
+var _bomb_t := 0.0
 var _shove := 0.0            # time left pushing a piece of furniture out of the way
 var _dir := Vector2.ZERO
 var _still := 0.0
@@ -21,13 +22,7 @@ func _init(pl: Player) -> void:
 
 func _route(to: Vector2) -> void:
 	_goal = to
-	var r := p.world.room
-	var d := r.dist
-	var n := r.next
-	r.compute_flow([Room.cell_of(to)], true)
-	_next = r.next
-	r.dist = d
-	r.next = n
+	_next = p.world.room.way_to(to)
 
 
 func _go() -> Vector2:
@@ -77,7 +72,7 @@ func think(dt: float) -> Dictionary:
 			c.fire_just = _click <= 0.0
 			if c.fire_just:
 				_click = 0.24
-	c["weapon"] = p.special if p.special > 0 and near < 3.0 else (p.main if p.left_in(p.main) > 0 else 0)
+	c["weapon"] = p.special if p.special > 0 and near < 2.2 else (p.main if p.left_in(p.main) > 0 else 0)
 	var to := w.room.start
 	var loot := _want()
 	if loot >= 0 and near > 2.5:
@@ -106,16 +101,41 @@ func think(dt: float) -> Dictionary:
 			_shove = 1.6
 			_still = 0.0
 	c.ability = near < 2.5
+	_bomb_t -= dt
+	if _bomb_t <= 0.0 and tgt != Vector2.INF and near > 2.5:
+		_bomb_t = 0.5
+		_bomb(c)
 	return c
 
 
-## Nearest useful item: ammo below half, a temporary weapon if I have none, traps if I have room.
+## A bomb where at least four of them are close together, and no colleague is.
+func _bomb(c: Dictionary) -> void:
+	var w := p.world
+	var k := p.bag.find_custom(func(e: Array) -> bool: return e[0] == "bomb")
+	if k < 0:
+		return
+	var r: float = DB.BOMBS[p.bag[k][1]].radius
+	var all := w.hview.items.values().filter(func(v: HordeView.V) -> bool: return w.room.inside(Room.cell_of(v.pos)))
+	for v: HordeView.V in all:
+		var d := v.pos.distance_to(p.pos)
+		if d > r + 0.5 and d < Bombs.REACH and all.filter(func(o: HordeView.V) -> bool: return o.pos.distance_to(v.pos) < r).size() >= 4 \
+				and not w.players.values().any(func(o: Player) -> bool: return o.pos.distance_to(v.pos) < r + 0.5) and w.bombs.reach(p.pos, v.pos).distance_to(v.pos) < 0.6:
+			p.sel = k
+			c.aim = atan2(v.pos.x - p.pos.x, v.pos.y - p.pos.y)
+			c.far = d
+			c.trap = true
+			c.fire = false
+			_bomb_t = 2.0
+			return
+
+
+## Nearest useful item: ammo below half, anything else if the backpack has room.
 func _want() -> int:
 	var best := -1
 	var bd := 14.0
 	for i in p.world.items:
 		var it: Dictionary = p.world.items[i]
-		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind == "weapon" and p.special < 0) or (it.kind == "trap" and p.trap_count() < DB.MAX_TRAPS):
+		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind != "ammo" and p.bag.size() < Backpack.PLACES):
 			var d: float = it.pos.distance_to(p.pos)
 			if d < bd:
 				bd = d
@@ -161,7 +181,9 @@ func _prep(c: Dictionary) -> void:
 	c.move = _go() if p.pos.distance_to(front) > 1.2 else Vector2.ZERO
 	c.aim = atan2(front.x - p.pos.x, front.y - p.pos.y)
 	if c.move == Vector2.ZERO and _click <= 0.0:
-		c.trap = true
 		_click = 0.8
 		_did += 1
-		p.next_trap()
+		var k := p.bag.find_custom(func(o: Array) -> bool: return o[0] == "trap")
+		if k >= 0:
+			p.sel = k
+			c.trap = true

@@ -49,12 +49,13 @@ func _initialize() -> void:
 		var kinds := {}
 		for s in 60:
 			var r := Room.new(); r.generate(s, lvl)
-			var n := {"ammo": 0, "trap": 0, "weapon": 0}
+			var n := {"ammo": 0, "trap": 0, "bomb": 0, "weapon": 0}
 			for i in r.items:
 				n[i.kind] += 1
 				if i.kind == "weapon" and not DB.WEAPONS[i.type].has("melee"): bad += 1
 			for k in n: kinds[k] = kinds.get(k, 0) + n[k]
-			if n.ammo != 2 or n.trap + n.weapon < r.rooms.size() - 2 or n.trap + n.weapon > r.rooms.size() - 1: bad += 1
+			var more: int = n.trap + n.weapon + n.bomb
+			if n.ammo != 2 or more < r.rooms.size() - 2 or more > r.rooms.size() - 1: bad += 1
 		ok(bad == 0, "floor %d: two boxes, one secondary item per room, no main weapons %s" % [lvl, kinds])
 	print("counting")
 	main.arm = "pistol"
@@ -69,10 +70,10 @@ func _initialize() -> void:
 	ok(str(p.ammo[p.main]) == "[17, 216]" and same(), "and the same reloads %s %s" % [p.ammo[p.main], w.arsenal.kit[1].ammo])
 	w._new_item("ammo", 0, p.pos, [])
 	var id: int = w.items.keys()[-1]
-	w.sv_take(id, -1, [])
+	w.sv_take(id, [])
 	ok(p.left_in(p.main) == 238 and same() and w.items.is_empty(), "a box never goes above the maximum")
 	w._new_item("ammo", 0, p.pos, [])
-	w.sv_take(w.items.keys()[-1], -1, [])
+	w.sv_take(w.items.keys()[-1], [])
 	ok(w.items.size() == 1 and not p._pickup(false) and same(), "with full pockets it stays on the ground")
 	print("cheating")
 	w.arsenal.kit[1].ammo = [0, 0]

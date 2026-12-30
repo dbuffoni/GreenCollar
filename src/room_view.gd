@@ -468,12 +468,12 @@ func fall_trap(id: int) -> void:
 func add_item(id: int, k: String, type: int, p: Vector2) -> void:
 	var n := Node3D.new()
 	n.position = Vector3(p.x, 0, p.y)
-	var m := prop(DB.WEAPONS[type].id if k == "weapon" else ("ammo" if k == "ammo" else DB.TRAPS[type].id))
+	var m := prop("ammo" if k == "ammo" else Backpack.data([k, type]).id)
 	m.name = "M"
-	m.scale = Vector3.ONE * (1.7 if k == "weapon" else 1.3 if k == "ammo" else (1.4 if DB.TRAPS[type].size.x == 1 else (0.5 if DB.TRAPS[type].size.x == 2 else 0.4)))
+	m.scale = Vector3.ONE * (1.7 if k == "weapon" else 1.3 if k == "ammo" else 1.6 if k == "bomb" else (1.4 if DB.TRAPS[type].size.x == 1 else (0.5 if DB.TRAPS[type].size.x == 2 else 0.4)))
 	m.position.y = 0.75
 	n.add_child(m)
-	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.35, 1.0, 0.45) if k == "ammo" else Color(0.3, 0.85, 1.0)
+	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.35, 1.0, 0.45) if k == "ammo" else Color(1.0, 0.35, 0.2) if k == "bomb" else Color(0.3, 0.85, 1.0)
 	var d := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.30

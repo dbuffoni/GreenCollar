@@ -41,7 +41,6 @@ func _initialize() -> void:
 	for i in DB.WEAPONS.size():
 		p.ammo[i] = [DB.WEAPONS[i].mag, 5]
 		p.weapon = i
-		if i > 0: p.special = i
 		p.set_process(false)
 		p.aim_yaw = 0.0
 		p.body_yaw = p.aim_yaw

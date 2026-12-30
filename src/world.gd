@@ -38,6 +38,9 @@ var view := RoomView.new()
 var hview := HordeView.new()
 var staff := Staff.new()
 var arsenal := Arsenal.new()
+var backpack := Backpack.new()
+var bombs := Bombs.new()
+var zones := Zones.new()
 var main_weapon := 1          # chosen on this computer (Arsenal.mains)
 var fx := Fx.new()
 var horde: Horde
@@ -102,7 +105,13 @@ func _ready() -> void:
 	staff.w = self
 	arsenal.name = "Arsenal"
 	arsenal.w = self
-	for n in [view, hview, fx, cam, staff, arsenal]:
+	backpack.name = "Backpack"
+	backpack.w = self
+	bombs.name = "Bombs"
+	bombs.w = self
+	zones.name = "Zones"
+	zones.w = self
+	for n in [view, hview, fx, cam, staff, arsenal, backpack, bombs, zones]:
 		add_child(n)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
@@ -179,6 +188,7 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
 	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [],      # more than the rank allows: none
 		arm if Arsenal.allowed(arm, their_points) else 1)
 	arsenal.begin(id)
+	backpack.begin(id)
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	for i in room.entries.size():
@@ -188,6 +198,7 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int) -> void:
 		rpc_id(id, "cl_trap", t, traps[t].type, traps[t].c, traps[t].rot)
 	for t in items:
 		rpc_id(id, "cl_item", t, items[t].kind, items[t].type, items[t].pos, items[t].ammo)
+	zones.tell(id)
 	rpc_id(id, "cl_phase", phase, phase_t, exit_open)
 	for q in ready_set:
 		rpc_id(id, "cl_ready", q, true)
@@ -225,6 +236,7 @@ func cl_left(id: int) -> void:
 		players.erase(id)
 	_vit.erase(id)
 	arsenal.kit.erase(id)
+	backpack.bags.erase(id)
 	ready_set.erase(id)
 	offers.erase(id)
 	decks.erase(id)
@@ -244,6 +256,7 @@ func new_room(lvl: int) -> void:
 			decks[q] = Perks.deck()
 		if lvl == 1 or not arsenal.kit.has(q):
 			arsenal.begin(q)
+			backpack.begin(q)
 		v.hp = _max_hp(q) if lvl == 1 else minf(_max_hp(q), maxf(v.hp, 0.0) + 35.0)
 		v.down = false
 		v["self"] = 0.0
@@ -266,7 +279,11 @@ func new_room(lvl: int) -> void:
 			_new_item("weapon", i, room.nearest_free(room.start + Vector2.from_angle(i * TAU / DB.WEAPONS.size() * 2.0) * (1.5 if i % 2 else 2.4)), [])
 		var arm := DB.WEAPONS.find_custom(func(w: Dictionary) -> bool: return w.id == trial)
 		if arm > 0:
-			cl_got.call_deferred("weapon", arm, [DB.WEAPONS[arm].mag, DB.WEAPONS[arm].reserve])
+			if Arsenal.is_main(arm):
+				cl_got.call_deferred("weapon", arm, [])
+			else:
+				backpack.put.call_deferred(1, "weapon", arm, DB.WEAPONS[arm].mag, ["trap", 0])
+				(func() -> void: me().weapon = arm).call_deferred()
 		for type: String in ["canister", "canister", "canister", "canister", "copier", "rack"]:      # and something to blow up
 			for attempt in 60:
 				var c := Room.cell_of(room.start + Vector2.from_angle(horde.rng.randf() * TAU) * horde.rng.randf_range(3.0, 5.5))
@@ -326,6 +343,8 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	_hl = -1
 	hview.clear()
 	staff.clear()
+	bombs.clear()
+	zones.clear()
 	fx.clear()
 	_hot.clear()
 	fx.room = room
@@ -336,7 +355,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	_lights(memo.id == "blackout")
 	for q in players:
 		players[q].teleport(_start_pos(q))
-		if lvl == 1 or players[q].stock.is_empty():      # weapons and traps stay between floors
+		if lvl == 1 or players[q].ammo.is_empty():      # ammo and backpack stay between floors
 			players[q].refill()
 
 
@@ -517,6 +536,8 @@ func _spawner(dt: float) -> void:
 			for k: int in me().ammo:                       # reserve always full; bat and extinguisher do not wear out
 				if DB.WEAPONS[k].reserve > 0: me().ammo[k][1] = DB.WEAPONS[k].reserve
 				elif DB.WEAPONS[k].reserve == 0: me().ammo[k][0] = DB.WEAPONS[k].mag
+			for e: Array in backpack.bags[me().peer]:
+				if e[0] == "weapon": e[2] = DB.WEAPONS[e[1]].mag
 			if horde.list.size() < 16:
 				var t := horde.rng.randi() % DB.ZOMBIES.size()      # half clerks, half everyone else
 				horde.spawn(0 if t == DB.BOSS or horde.rng.randf() < 0.45 else t, horde.rng.randi() % room.entries.size())
@@ -1113,6 +1134,7 @@ func _prop_boom(id: int) -> void:
 
 ## Any explosion sets off what is near it, with a slight delay.
 func _shake_props(p: Vector2, r: float, dmg: float) -> void:
+	zones.ignite(p, r)
 	var here := room
 	for f: Dictionary in room.furn.values():
 		if DB.FURN[f.type].has("boom") and room.area_of(f).get_center().distance_to(p) < r + 0.3:
@@ -1585,8 +1607,6 @@ static func _flight(d: float) -> float:
 
 
 func _new_item(k: String, type: int, p: Vector2, ammo: Array) -> void:
-	if ammo.is_empty() and k == "weapon":
-		ammo = [DB.WEAPONS[type].mag, DB.WEAPONS[type].reserve]
 	_item_id += 1
 	rpc("cl_item", _item_id, k, type, p, ammo)
 
@@ -1606,9 +1626,9 @@ func cl_item(id: int, k: String, type: int, p: Vector2, ammo: Array) -> void:
 	view.add_item(id, k, type, p)
 
 
-## First come, first served; drop = weapon left on the ground in exchange, with its ammo.
+## First come, first served; drop: [kind, type] left on the ground in exchange when the backpack is full.
 @rpc("any_peer", "call_local", "reliable")
-func sv_take(id: int, drop: int, drop_ammo: Array) -> void:
+func sv_take(id: int, drop: Array) -> void:
 	var q := _caller()
 	if not items.has(id) or not players.has(q) or _vit[q].down or players[q].pos.distance_to(items[id].pos) > 2.0:
 		return
@@ -1619,10 +1639,15 @@ func sv_take(id: int, drop: int, drop_ammo: Array) -> void:
 			rpc("cl_item_gone", id)
 			rpc_id(q, "cl_got", "ammo", n, [])
 		return
+	if not Arsenal.is_main(it.type) or it.kind != "weapon":
+		var uses: int = 1 if it.kind != "weapon" else (players[q].mag_of(it.type) if it.ammo.is_empty() else it.ammo[0])
+		var old: Variant = backpack.put(q, it.kind, it.type, uses, drop)
+		if old == null:
+			return
+		if not old.is_empty():
+			_new_item(old[0], old[1], it.pos, [old[2], 0] if old[0] == "weapon" else [])
 	rpc("cl_item_gone", id)
 	rpc_id(q, "cl_got", it.kind, it.type, it.ammo)
-	if drop > 0 and drop < DB.WEAPONS.size() and DB.WEAPONS[drop].has("melee") and it.kind == "weapon" and drop_ammo.size() == 2:
-		_new_item("weapon", drop, it.pos, drop_ammo)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1676,8 +1701,15 @@ func trap_ok(type: int, c: Vector2i, rot := 0) -> bool:
 @rpc("any_peer", "call_local", "reliable")
 func sv_trap(type: int, c: Vector2i, rot: int) -> void:
 	var q := _caller()
-	if type < 0 or type >= DB.TRAPS.size() or rot < 0 or rot > 3 or not players.has(q) or not trap_ok(type, c, rot):
+	if type < 0 or type >= DB.TRAPS.size() or rot < 0 or rot > 3 or not players.has(q) or _vit[q].down:
 		return
+	if not trap_ok(type, c, rot):
+		backpack.send(q)
+	elif backpack.take(q, "trap", type):
+		_put_trap(q, type, c, rot)
+
+
+func _put_trap(q: int, type: int, c: Vector2i, rot: int) -> void:
 	_trap_id += 1
 	if DB.TRAPS[type].kind == "sentry":
 		rpc("cl_turret", _trap_id, (Vector2(c) + Vector2(trap_size(type, rot)) * 0.5) * Room.CELL, q, DB.TRAPS[type].time)
@@ -1794,6 +1826,8 @@ func _ignite(o: Vector2, d: Vector2, reach: float) -> void:
 				if _trap_area(t).has_point(o + d * k):
 					_burn_oil(t)
 					break
+	for k in range(1, int(reach) + 1):
+		zones.ignite(o + d * k, 0.2)
 
 
 func _burn_oil(t: Dictionary) -> void:
@@ -1907,6 +1941,8 @@ func _physics_process(dt: float) -> void:
 	if phase <= P.SIEGE:
 		horde.tick(dt)
 		staff.tick(dt)
+		zones.tick(dt)
+		bombs.tick(dt)
 		_server_traps(dt)
 		_by = ""
 		_server_turrets(dt)

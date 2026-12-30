@@ -31,3 +31,21 @@ Branch `weapons`. The full design, with every number, is the Notion page "Green 
 - **Endless chains.** Every hit knows whether it comes from a gadget; gadget hits never trigger gadgets.
 - **Frame time.** Vortices, pools and spheres go through one shared list with a cap, measured with 220 zombies.
 - **Difficulty.** Starting with a real weapon makes the first floor easier: measured after stages 1 and 4, corrected only in stage 10.
+
+## Measured at the end (one bot alone, leaving at the first exit)
+
+All ten stages are done. The horde still has the numbers approved before the weapons (`base` 5, `per_floor` 1.4).
+
+| Where | Cleared |
+| --- | --- |
+| Floor 1, pistol, submachine gun, pump shotgun | 15 of 16 (7 of 19 after stage 1: since then bombs, and bots no longer upset the paths of the horde) |
+| Floor 4 with three vouchers, all twelve weapons | 25 of 60 |
+| Floor 5, with the CEO | 0 of 25 |
+| Floor 1, pistol, `base` 7 / 8.5 / 10 | 5 of 8 / 2 of 9 / 0 of 10 |
+| `base` 7 and `per_floor` 0.9: floor 1, then floor 4 with the submachine gun | 10 of 16, then 2 of 5 |
+
+On floor 4, out of 5 games each: machine gun and shock gun 4; crossbow and rifle 3; pistol, pump shotgun, nail gun, double-barrel and flamethrower 2; submachine
+gun 1. Out of 10: grenade launcher 1, sniper rifle 0. Few games per weapon: differences of one or two mean nothing. Bots aim at the nearest zombie, so they waste
+weapons that need a line or a crowd.
+
+220 zombies: 4.9 ms per tick, against 4.7 on `main`. In a window, with every kind of patch on the floor, 24.6 ms per frame against 21.4 without.

@@ -73,7 +73,8 @@ func think(dt: float) -> Dictionary:
 			c.fire_just = _click <= 0.0
 			if c.fire_just:
 				_click = 0.24
-	c["weapon"] = p.special if p.special > 0 and near < 2.2 else (p.main if p.left_in(p.main) > 0 else 0)
+	var close: bool = DB.WEAPONS[p.main].has("radius") and near < DB.WEAPONS[p.main].radius + 1.0      # a grenade there would hurt the bot too
+	c["weapon"] = p.special if p.special > 0 and near < 2.2 else (p.main if p.left_in(p.main) > 0 and not close else 0)
 	var to := w.room.start
 	var loot := _want()
 	if loot >= 0 and near > 2.5:

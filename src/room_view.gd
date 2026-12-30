@@ -15,6 +15,8 @@ class Hull:
 const PANE := [Vector2(0.34, 0.80), 0.37, 1.45]      # glass of a door leaf: size, distance from the middle, height
 const WEAR := [0.0, 0.22, 0.50, 0.68, 0.84, 1.0]      # what the glass looks like after each stage: cracks, more cracks, holes, splinters
 
+const TWIN := ["desk", "bookshelf", "partition"]      # these come in two versions of the same size: the number of the piece decides, so everybody sees the same
+
 static var _boxes := {}
 
 static func box_of(type: String) -> AABB:
@@ -280,7 +282,7 @@ var _side_g := []
 
 func add_furn(f: Dictionary) -> void:
 	var n := Node3D.new()
-	var m := prop(f.type)
+	var m := prop(f.type + "_b" if f.type in TWIN and f.id % 2 == 1 else f.type)
 	m.name = "M"
 	n.add_child(m)
 	add_child(n)

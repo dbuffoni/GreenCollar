@@ -17,11 +17,15 @@ PAL = {
     "paper": ((.74, .71, .62), .9, 0, "flat", 0, DARK), "note": ((.86, .67, .10), .9, 0, "flat", 0, DARK), "ink": ((.02, .025, .035), .8, 0, "flat", 0, DARK),
     "brand": ((.05, .36, .17), .55, 0, "flat", 0, DARK), "tape": ((.05, .052, .056), .75, 0, "poly", .3, (.16, .16, .16)), "cloth": ((.42, .37, .28), .95, 0, "poly", .3, (.55, .5, .4)),
     "liquid": ((.050, .017, .006), .10, 0, "flat", 0, DARK), "water": ((.05, .17, .24), .05, 0, "flat", 0, DARK), "slick": ((.005, .005, .008), .05, .3, "flat", 0, DARK),
-    "tan": ((.33, .235, .125), .6, 0, "paint", .45, (.12, .11, .10)), "film": ((.012, .010, .016), .05, .35, "film", 0, DARK), "orange": ((.80, .20, .02), .45, 0, "paint", .4, DARK), "ceramic": ((.55, .22, .10), .22, 0, "poly", .2, (.7, .4, .25)), "led": ((.03, .16, .06), .3, 0, "flat", 0, DARK),
+    "tan": ((.33, .235, .125), .6, 0, "paint", .45, (.12, .11, .10)), "film": ((.012, .010, .016), .05, .35, "film", 0, DARK), "oak_x": ((.40, .235, .115), .5, 0, "wood_x", .35, (.55, .38, .22)), "oak_z": ((.40, .235, .115), .5, 0, "wood_up", .35, (.55, .38, .22)), "dark_x": ((.175, .072, .030), .45, 0, "wood_x", .4, (.34, .19, .10)), "dark_z": ((.175, .072, .030), .45, 0, "wood_up", .4, (.34, .19, .10)),
+    "navy": ((.040, .085, .165), .95, 0, "weave", .2, (.09, .15, .25)), "sky": ((.060, .175, .335), .95, 0, "weave", .2, (.12, .26, .42)), "felt": ((.165, .225, .240), .97, 0, "weave", .15, (.24, .30, .31)), "mustard": ((.50, .27, .035), .95, 0, "weave", .2, (.6, .38, .10)),
+    "soil": ((.035, .020, .012), 1, 0, "poly", 0, DARK), "leaf1": ((.045, .165, .035), .5, 0, "poly", 0, DARK), "leaf2": ((.085, .235, .050), .5, 0, "poly", 0, DARK), "green": ((.045, .16, .05), .6, 0, "poly", .3, (.12, .25, .12)), "maroon": ((.20, .03, .035), .6, 0, "poly", .3, (.3, .12, .1)), "card": ((.36, .225, .12), .85, 0, "poly", .5, (.5, .36, .22)),
+    "enamel": ((.60, .62, .61), .32, 0, "paint", .22, (.30, .31, .31)), "file": ((.245, .275, .29), .5, .1, "paint", .45, (.45, .47, .48)), "terra": ((.60, .59, .55), .6, 0, "poly", .3, (.4, .38, .34)), "tin": ((.20, .22, .24), .45, .5, "metal", .4, (.45, .47, .5)), "orange": ((.80, .20, .02), .45, 0, "paint", .4, DARK), "ceramic": ((.55, .22, .10), .22, 0, "poly", .2, (.7, .4, .25)), "led": ((.03, .16, .06), .3, 0, "flat", 0, DARK),
 }
-GLOW = {"cyan": ((.03, .42, 1), 1.9), "redglow": ((1, .015, .008), 1.7), "green_on": ((.03, .9, .14), 1.4), "flame": ((.04, .25, 1), 2.6), "amber": ((1, .28, .01), 1.5), "lime": ((.10, 1, .12), 1.6), "violet": ((.40, .16, 1), 2.0), "pink": ((1, .06, .25), .5), "screen": ((.08, .42, .36), 1.4)}
+GLOW = {"cyan": ((.03, .42, 1), 1.9), "redglow": ((1, .015, .008), 1.7), "green_on": ((.03, .9, .14), 1.4), "flame": ((.04, .25, 1), 2.6), "amber": ((1, .28, .01), 1.5), "lime": ((.10, 1, .12), 1.6), "violet": ((.40, .16, 1), 2.0), "pink": ((1, .06, .25), .5), "alarm": ((1, .012, .006), 2.4), "way_out": ((.015, .85, .15), 1.8), "night": ((.03, .08, .13), .9), "ui_blue": ((.03, .14, .36), .45), "ui_white": ((.34, .42, .45), .35), "ui_green": ((.04, .36, .16), .45), "desktop": ((.035, .085, .11), .45), "screen": ((.08, .42, .36), 1.4)}
 GLASS = {"glass": (.10, .15, .16, .28), "lens": (.75, .05, .04, .55), "lensblue": (.10, .25, .45, .75), "coat": (.02, .05, .09, .60), "puddle": (.09, .24, .33, .50), "deep": (.03, .12, .20, .45), "shine": (.80, .93, 1, .42), "window": (.10, .22, .26, .30)}
 MATS = {}
+SCALE = [1.0, 2]     # how coarse stains and wear are (1 = held in the hand, 3 = furniture), and the segments of a bevel
 
 
 def _n(t, kind, x=0, y=0, **v):
@@ -74,12 +78,15 @@ def mat(n):
             v = tc
             if stretch:
                 m = _n(t, "ShaderNodeMapping"); m.inputs["Scale"].default_value = stretch; t.links.new(tc, m.inputs[0]); v = m.outputs[0]
-            q = _n(t, "ShaderNodeTexNoise", Scale=scale, Detail=detail); t.links.new(v, q.inputs["Vector"]); return q.outputs["Fac"]
+            q = _n(t, "ShaderNodeTexNoise", Scale=scale / (SCALE[0] ** .5 if kind.startswith("wood") else SCALE[0]), Detail=detail); t.links.new(v, q.inputs["Vector"]); return q.outputs["Fac"]
         big, fine = noise(14), noise(170, 6)
         col = _mix(t, _ramp(t, big, .3, .7), tuple(x * .82 for x in c), tuple(min(1, x * 1.16) for x in c))
         if kind.startswith("wood"):
-            along = kind == "wood_up"; grain = noise(26, 8, (3.2, 3.2, .22) if along else (3.2, .22, 3.2)); veins = noise(95, 5, (3, 3, .10) if along else (3, .10, 3))
-            col = _mix(t, _ramp(t, grain, .38, .64), tuple(x * .42 for x in c), col); col = _mix(t, _math(t, "MULTIPLY", _ramp(t, veins, .52, .66), .45), col, tuple(x * .25 for x in c))
+            along = kind == "wood_up"; grain = cross = kind == "wood_x"; grain = noise(26, 8, (3.2, 3.2, .22) if along else (.22, 3.2, 3.2) if cross else (3.2, .22, 3.2)); veins = noise(95, 5, (3, 3, .10) if along else (.10, 3, 3) if cross else (3, .10, 3))
+            col = _mix(t, _ramp(t, grain, .38, .64), tuple(x * (.42 if SCALE[0] == 1 else .58) for x in c), col); col = _mix(t, _math(t, "MULTIPLY", _ramp(t, veins, .52, .66), .45 if SCALE[0] == 1 else .22), col, tuple(x * .25 for x in c))
+        elif kind == "weave":                      # cloth: threads both ways
+            a, b2 = noise(900, 2, (.2, 1, 1)), noise(900, 2, (1, .2, .2)); w = _math(t, "MULTIPLY", _ramp(t, a, .38, .62), _ramp(t, b2, .38, .62))
+            col = _mix(t, w, tuple(x * .84 for x in c), tuple(min(1, x * 1.16) for x in c))
         elif kind == "film":                       # the colours oil takes on a wet floor
             q = _n(t, "ShaderNodeValToRGB"); t.links.new(_ramp(t, noise(3.2, 3), .32, .68), q.inputs[0]); e = q.color_ramp.elements
             e[0].color = (*c, 1); e[1].position = 1; e[1].color = (*c, 1)
@@ -90,17 +97,17 @@ def mat(n):
         rou = _math(t, "ADD", rough - .09, _math(t, "MULTIPLY", big, .18))
         met = metal
         if wear:
-            geo = _n(t, "ShaderNodeNewGeometry"); bev = _n(t, "ShaderNodeBevel"); bev.samples = 8; bev.inputs["Radius"].default_value = .0022
+            geo = _n(t, "ShaderNodeNewGeometry"); bev = _n(t, "ShaderNodeBevel"); bev.samples = 8; bev.inputs["Radius"].default_value = .0022 * SCALE[0]
             dot = _n(t, "ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"; t.links.new(bev.outputs[0], dot.inputs[0]); t.links.new(geo.outputs["Normal"], dot.inputs[1])
             edge = _ramp(t, _math(t, "SUBTRACT", 1.0, dot.outputs["Value"]), .012, .11)
             spots = _ramp(t, noise(48, 7), .42, .62)
             mask = _math(t, "MULTIPLY", _math(t, "MULTIPLY", edge, spots), wear)
-            scr = _math(t, "MULTIPLY", _ramp(t, noise(60, 3, (1, .06, 5)), .70, .74), wear * .35)      # long scratches
+            scr = _math(t, "MULTIPLY", _ramp(t, noise(60, 3, (1, .06, 5)), .70, .74), wear * (.35 if not kind.startswith("wood") else .12))      # long scratches
             mask = _math(t, "MAXIMUM", mask, scr)
             col = _mix(t, mask, col, under)
             rou = _math(t, "SUBTRACT", rou, _math(t, "MULTIPLY", mask, .12))
             if kind == "paint" and under == STEEL: met = _math(t, "MAXIMUM", mask, metal)
-        ao = _n(t, "ShaderNodeAmbientOcclusion", Distance=.035); ao.samples = 12
+        ao = _n(t, "ShaderNodeAmbientOcclusion", Distance=.035 * SCALE[0]); ao.samples = 12
         dirt = _ramp(t, ao.outputs["AO"], .15, .85)
         col = _mix(t, _math(t, "MULTIPLY", _math(t, "SUBTRACT", 1.0, dirt), .72), col, (.012, .010, .008))
         rou = _math(t, "ADD", rou, _math(t, "MULTIPLY", _math(t, "SUBTRACT", 1.0, dirt), .25))
@@ -116,10 +123,10 @@ def mat(n):
 
 
 # ---------- shapes ----------
-def _done(o, m, bev=0, seg=2):
+def _done(o, m, bev=0, seg=None):
     o.data.materials.clear(); o.data.materials.append(mat(m))
     if bev:
-        b = o.modifiers.new("b", "BEVEL"); b.width = bev; b.segments = seg; b.limit_method = "ANGLE"; b.angle_limit = R(40)
+        b = o.modifiers.new("b", "BEVEL"); b.width = bev; b.segments = seg or SCALE[1]; b.limit_method = "ANGLE"; b.angle_limit = R(40)
     return o
 
 
@@ -160,6 +167,23 @@ def plate(pts, wide, m, bev=.002, r=.004, holes=(), at=(0, 0, 0), axis="X", rot=
     turn = Matrix.Rotation(R(rot[2]), 3, "Z") @ Matrix.Rotation(R(rot[1]), 3, "Y") @ Matrix.Rotation(R(rot[0]), 3, "X")
     o.matrix_world = Matrix.Translation(at) @ (turn @ PLANES[axis]).to_4x4()
     c.materials.append(mat(m))
+    return o
+
+
+def cushion(c, s, m, r=.05, puff=.02, rot=(0, 0, 0), n=6):
+    """Something stuffed: rounded on every side, fuller in the middle."""
+    h = [a / 2 for a in s]; vs, fs = [], []; r = min(r, min(h) * .98)
+    for ax in range(3):
+        for sg in (-1, 1):
+            o = len(vs)
+            for i in range(n + 1):
+                for j in range(n + 1):
+                    u, v = math.sin((i / n - .5) * math.pi) * .5 + (i / n - .5), math.sin((j / n - .5) * math.pi) * .5 + (j / n - .5); q = [0, 0, 0]; q[ax] = sg; q[(ax + 1) % 3] = u; q[(ax + 2) % 3] = v
+                    p = Vector([q[k] * h[k] for k in range(3)]); core = Vector([max(-(h[k] - r), min(h[k] - r, p[k])) for k in range(3)]); d = p - core
+                    p = core + d.normalized() * r if d.length > 1e-9 else p; p[ax] += sg * puff * (1 - u * u) * (1 - v * v) * (1 if s[ax] == min(s) else .35); vs.append(p)
+            for i in range(n):
+                for j in range(n): a, b = o + i * (n + 1) + j, o + (i + 1) * (n + 1) + j; f = (a, b, b + 1, a + 1); fs.append(f if sg > 0 else f[::-1])
+    o = _mesh(vs, fs, m); o.location = c; o.rotation_euler = [R(a) for a in rot]
     return o
 
 

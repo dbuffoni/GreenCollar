@@ -12,7 +12,7 @@ const HIGHS := ["bang_fists", "slam_high", "ram", "shove"]        # against cabi
 const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # against desks, sofas and toppled furniture
 const FACES := ["kick", "bang_claw"]        # sofas, counters and toppled furniture: there is no top within reach of a fist
 const QUEUE := 0.85        # beyond this distance from the door there is no reaching it: wait for a turn
-const DOOR_HALF := 0.05
+const DOOR_HALF := 0.13     # outer face of the door leaves, from the middle of the entrance (RoomView draws them 0.1 back)
 const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # how far the mesh sits inside its cells
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
@@ -46,6 +46,7 @@ class V:
 	var gap := 0.265         # real distance between the centre of the body and what it hits
 	var flat := false        # there is a desk or a table ahead
 	var back := 0.0          # moved back as needed for hands and head to touch the furniture without going in
+	var ready := -INF             # room it is making before the next hit
 	var dead := -1.0
 	var seen := 0.0
 	var flash := 0.0
@@ -242,6 +243,27 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 				Sfx.at2(snd, pos)
 	v.state = state
 	v.seen = time
+
+
+## How far back the body stands for this clip to touch what is in front without going in. Whoever only waits is never drawn closer.
+func _lean(v: V, c: String) -> float:
+	var r: Array = v.body.clips[c]
+	if r.size() <= 5:
+		return 0.0
+	var reach: float = r[5 if v.state == Horde.S.BREAK_LOW else 4] * DB.ZOMBIES[v.type].scale * v.size
+	return clampf(reach - v.gap, 0.0 if c == "idle" else -0.6, 0.9)
+
+
+## Starts a hit only once there is room for it: first a step back, then the blow. Otherwise hands and head go through the door.
+func _strike(v: V, c: String) -> void:
+	var need := _lean(v, c)
+	if v.clip != c and need - v.back > 0.05:
+		v.ready = need
+		if v.clip not in SMASH:
+			_set_clip(v, "idle")
+		return
+	v.ready = -INF
+	_set_clip(v, c)
 
 
 ## Every few seconds it changes its way of hitting, each to its own schedule.
@@ -535,17 +557,17 @@ func _process(dt: float) -> void:
 		var d: Dictionary = DB.ZOMBIES[v.type]
 		var sp := 1.0
 		var lift := 0.0
-		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and Engine.get_process_frames() % 6 == id % 6:
+		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and (v.state == Horde.S.BANG or Engine.get_process_frames() % 6 == id % 6):
 			_facing(v)
 		match v.state:
 			Horde.S.ATTACK: _set_clip(v, v.bite); sp = 2.0
-			Horde.S.BREAK: _set_clip(v, _swap(v, HIGHS, v.high)); sp = 1.75 * v.rate
-			Horde.S.BREAK_LOW: _set_clip(v, _swap(v, LOWS, v.low) if v.flat else _swap(v, FACES, FACES[id % 2])); sp = 1.75 * v.rate
+			Horde.S.BREAK: _strike(v, _swap(v, HIGHS, v.high)); sp = 1.75 * v.rate
+			Horde.S.BREAK_LOW: _strike(v, _swap(v, LOWS, v.low) if v.flat else _swap(v, FACES, FACES[id % 2])); sp = 1.75 * v.rate
 			Horde.S.TRIP: _set_clip(v, "trip"); sp = 2.2
 			Horde.S.TRIP_FALL: _set_clip(v, "trip_fall"); sp = 1.4
 			Horde.S.BANG:                          # alternates hits and waits, each to its own schedule
 				var busy := v.gap < QUEUE and sin(time * (0.4 + v.rate * 0.5) + v.ph) > -0.7
-				_set_clip(v, _swap(v, BANGS, v.bang) if busy else "idle")
+				_strike(v, _swap(v, BANGS, v.bang) if busy else "idle")
 				sp = 1.75 * v.rate
 			Horde.S.ACT, Horde.S.ACT2:
 				var own := "act" if v.state == Horde.S.ACT else "act2"
@@ -589,9 +611,11 @@ func _process(dt: float) -> void:
 			_bleed(v, dt)
 		v.t += dt * sp
 		var lean := 0.0
-		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG] and v.body.clips[v.clip].size() > 5:
-			lean = clampf(v.body.clips[v.clip][5 if v.state == Horde.S.BREAK_LOW else 4] * d.scale * v.size - v.gap, -0.6, 0.9)
+		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG]:
+			lean = maxf(_lean(v, v.clip), v.ready)
 		v.back = lerpf(v.back, lean, 1.0 - exp(-dt * 8.0))
+		if v.state == Horde.S.BANG and v.clip in SMASH:       # it may still be walking up to the door
+			v.back = maxf(v.back, lean - 0.04)
 		v.y = lift
 		_write(v, d.scale * v.size)
 		v.blend = maxf(0.0, v.blend - dt * 6.0)

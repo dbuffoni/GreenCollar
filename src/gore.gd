@@ -14,12 +14,12 @@ const PARTS := {
 	HEAD: [6, 11, 8, 0.10, 0.0], ARM_L: [13, 39, 20, 0.05, 0.05], ARM_R: [41, 67, 48, 0.05, 0.05], FORE_L: [14, 39, 20, 0.045, 0.0], FORE_R: [42, 67, 48, 0.045, 0.0],
 	LEG_L: [68, 72, 70, 0.08, 0.03], LEG_R: [73, 77, 75, 0.08, 0.03], SHIN_L: [69, 72, 70, 0.06, 0.0], SHIN_R: [74, 77, 75, 0.06, 0.0],
 }
-const HOWS := ["", "shot", "heavy", "auto", "pellet", "bat", "homer", "axe", "blast"]
+const HOWS := ["", "shot", "heavy", "auto", "pellet", "bat", "homer", "axe", "blast", "tape"]
 ## Hit -> [chance if it kills, if it does not, weights head/arms/legs, most pieces]
 const CUT := {
 	"shot": [0.24, 0.04, [5, 2, 1], 1], "heavy": [0.60, 0.30, [5, 2, 2], 1], "auto": [0.14, 0.008, [2, 3, 2], 1],
 	"pellet": [0.50, 0.03, [3, 4, 3], 2], "bat": [0.35, 0.10, [5, 2, 1], 1], "homer": [1.0, 0.6, [1, 0, 0], 1],
-	"axe": [0.80, 0.60, [4, 5, 1], 1], "blast": [0.95, 0.30, [2, 3, 4], 3],
+	"axe": [0.80, 0.60, [4, 5, 1], 1], "blast": [0.95, 0.30, [2, 3, 4], 3], "tape": [1.0, 0.6, [0, 0, 1], 2],
 }
 ## Reactions and deaths: the index travels over the network.
 const CLIPS := ["", "hit_left", "hit_right", "hit_chest", "hit_gut", "hit_head", "hit_back", "hit_leg", "hit_blast", "hit_bat_left", "hit_bat_right",
@@ -79,7 +79,7 @@ static func strike(z: Horde.Z, dir: Vector2, by: Dictionary, dead: bool, rng: Ra
 	if absf(side) < 0.06 or h in ["bat", "homer", "axe", "blast"]:
 		side = rng.randf_range(-1.0, 1.0)
 	var right := side > 0.0
-	var odds: float = c[0] if dead else c[1]
+	var odds: float = (c[0] if dead else c[1]) * by.get("cut", 1.0)
 	if h == "pellet" and by.get("near", 0.0) > 3.5:                       # from far away the spread is wide: it only wounds
 		odds *= 0.25
 	if who == "janitor" and not dead and not h in STRONG:

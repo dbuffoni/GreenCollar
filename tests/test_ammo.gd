@@ -75,6 +75,21 @@ func _initialize() -> void:
 	w._new_item("ammo", 0, p.pos, [])
 	w.sv_take(w.items.keys()[-1], [])
 	ok(w.items.size() == 1 and not p._pickup(false) and same(), "with full pockets it stays on the ground")
+	print("crossed messages")
+	w.arsenal.kit[1].ammo = [2, 10]
+	p.ammo[p.main] = [1, 10]                             # it fired, and the host already has it on the floor
+	w._vit[1].down = true
+	w.sv_fire(p.main, p.pos, PackedVector2Array([Vector2(1, 0)]))
+	ok(same(), "a shot fired while falling is spent on both sides")
+	w._vit[1].down = false
+	var full := p.mag_of(p.main)
+	w.arsenal.kit[1].ammo = [3, 50]                      # three rounds given, not yet heard of; the player reloaded from zero and fired twice
+	p.ammo[p.main] = [full - 2 + 3, 50 - full]
+	w.arsenal._gave[1] = w.clock
+	w.arsenal.sv_reloaded(full)
+	for k in 2: w.sv_fire(p.main, p.pos, PackedVector2Array([Vector2(1, 0)]))
+	ok(same() and w.arsenal.kit[1].ammo[0] == full - 2, "a gift that crosses a reload, with shots in between")
+	w.arsenal._gave.clear()
 	print("cheating")
 	w.arsenal.kit[1].ammo = [0, 0]
 	ok(not w.arsenal.spend(1, p.main), "no rounds for the host, no shot")

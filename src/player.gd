@@ -45,6 +45,7 @@ var revealed := -1        # the card just taken
 var swap := false         # it is an ability and there is already one: keep or swap?
 var espresso := 0.0       # the Triple Espresso card; adren is the milder one from kill streaks
 var _dash := 0.0
+var surge := 0.0          # Quarterly Results: seconds without pauses
 var _swing := 0.0           # swing under way: the torso sweeps from right to left
 var _dash_dir := Vector2.ZERO
 var msg := ""
@@ -207,7 +208,10 @@ func left_in(w: int) -> int:
 
 
 func mag_of(w: int) -> int:
-	return ceili(DB.WEAPONS[w].mag * (1.0 + stat("mag")))
+	var base: int = DB.WEAPONS[w].mag
+	if w == main and world and world.gadgets.level(peer, "golden"):
+		base = 4
+	return ceili(base * (1.0 + stat("mag")))
 
 
 func _ability(c: Dictionary) -> void:
@@ -485,6 +489,7 @@ func _local(dt: float) -> void:
 	active_cd -= dt
 	adren -= dt
 	espresso -= dt
+	surge -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
@@ -821,7 +826,7 @@ func slide(_d: Vector2, _dur: float) -> void:
 
 
 func _shoot(c: Dictionary) -> void:
-	var w: Dictionary = DB.WEAPONS[weapon]
+	var w := world.gadgets.handling(self)
 	var a: Array = ammo[weapon]
 	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < mag_of(weapon) and a[1] != 0:
 		reloading = w.reload / (1.0 + stat("reload"))
@@ -855,6 +860,11 @@ func _shoot(c: Dictionary) -> void:
 		var y: float = aim_yaw + deg_to_rad(randf_range(-w.spread, w.spread))
 		dirs.append(Vector2(sin(y), cos(y)))
 	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
+	var back := Vector2(sin(aim_yaw), cos(aim_yaw)) * -1.0
+	if weapon == main and world.gadgets.level(peer, "exit") and vel.length() > 0.5 and vel.normalized().dot(back) > 0.4 and held == 0:
+		_dash_dir = back                               # Early Exit: the recoil throws you away
+		_dash = world.gadgets.num(peer, "exit", "far") / 15.0
+		Sfx.at2("leap", pos, -4.0)
 
 
 ## The shot goes off: flash, casing and recoil (for team-mates too).

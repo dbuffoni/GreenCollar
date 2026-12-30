@@ -6,6 +6,7 @@ const LOW := 10.0            # seconds of fire left below which the counter turn
 const BOXES := 2             # ammo boxes in the rooms of every floor
 
 var w: World
+var _gave := {}              # server: peer -> instant of the last gift
 var kit := {}                # server: peer -> {main, ammo: [magazine, reserve]}
 
 
@@ -82,11 +83,21 @@ func sv_reloaded(n: int) -> void:
 	if not kit.has(q) or not w.players.has(q):
 		return
 	var a: Array = kit[q].ammo
-	if n < 0 or n > a[1] or a[0] + n > maxi(a[0], w.players[q].mag_of(kit[q].main)):
+	var room := maxi(0, w.players[q].mag_of(kit[q].main) - a[0])
+	if w.clock - _gave.get(q, -9.0) < 1.5 and n >= 0 and (n > a[1] or n > room):      # a gift crossed the reload on the way: take what fits
+		var fits := mini(room, a[1])
+		a[0] += fits
+		a[1] -= fits
+		rpc_id(q, "cl_give", fits - n, n - fits)      # a difference here too: shots fired since then are on their way
+		return
+	if n < 0 or n > a[1] or n > room:
 		_refuse(q, "reload of %d" % n)
 		return
 	a[0] += n
 	a[1] -= n
+	var k := w.gadgets.kit(q, kit[q].main)
+	if k:
+		k.reloaded(n)
 
 
 func _refuse(q: int, what: String) -> void:
@@ -103,6 +114,25 @@ func box(q: int) -> int:
 	var n: int = clampi(most(kit[q].main) - a[0] - a[1], 0, DB.WEAPONS[kit[q].main].box)
 	a[1] += n
 	return n
+
+
+## Rounds given or moved by a gadget. Sent as a difference: shots still on their way are not lost or counted twice.
+func give(q: int, mag: int, reserve: int) -> void:
+	var a: Array = kit[q].ammo
+	a[0] += mag
+	a[1] += reserve
+	_gave[q] = w.clock
+	rpc_id(q, "cl_give", mag, reserve)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_give(mag: int, reserve: int) -> void:
+	var p := w.me()
+	if p and p.ammo.has(p.main):
+		p.ammo[p.main][0] += mag
+		p.ammo[p.main][1] += reserve
+		if p.weapon == p.main and p.ammo[p.main][0] >= p.mag_of(p.main):      # full already: no need to go on reloading
+			p.reloading = 0.0
 
 
 ## Bought with a voucher: everything back to the maximum.

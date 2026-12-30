@@ -74,7 +74,106 @@ var owned := {}              # peer -> {gadget id: level}
 var open := {}               # server: peer -> has finished spending
 var late := []               # server: secondary items that did not fit in the backpack: [peer, kind, type], left by the lift on the next floor
 var secs := 0.0              # left to spend, on every computer
+var kits := {}               # server: peer -> Kit, once something is mounted
+var fx := GadgetFx.new()
 var shown := false           # the voucher screen is on, on this computer
+
+
+func _ready() -> void:
+	fx.w = w
+	add_child(fx)
+
+
+## New floor.
+func clear() -> void:
+	fx.clear()
+	for k: Kit in kits.values():
+		k.clear()
+
+
+## The gadgets at work when this weapon shoots; null without any.
+func kit(q: int, wpn: int) -> Kit:
+	return kits.get(q) if w.players.has(q) and wpn == w.players[q].main else null
+
+
+func _mount(q: int) -> void:
+	kits.erase(q)
+	if owned[q].is_empty():
+		return
+	var k: Kit = load("res://src/kits/%s.gd" % DB.WEAPONS[w.players[q].main].id).new()
+	k.w = w
+	k.q = q
+	kits[q] = k
+
+
+func tick(dt: float) -> void:
+	for q: int in kits.keys():
+		if w.players.has(q):
+			kits[q].tick(dt)
+		else:
+			kits[q].clear()
+			kits.erase(q)
+
+
+## Damage of a gadget: with the damage cards, credited to the player, marked so that it sets off nothing else.
+func hurt(q: int, z: Horde.Z, dmg: float, dir: Vector2, kb: float, stun: float, by := {}) -> bool:
+	if z.hp <= 0.0:
+		return false
+	z.by_gadget = true
+	var dead := w.horde.damage(z, dmg * w.bonus(q), dir, kb, stun, by)
+	z.by_gadget = dead
+	if dead:
+		w.credit(q, 1)
+	return dead
+
+
+## The weapon as this player handles it: gadgets that change the trigger, on the shooter's computer.
+func handling(p: Player) -> Dictionary:
+	var d: Dictionary = DB.WEAPONS[p.weapon]
+	if p.weapon != p.main or owned.get(p.peer, {}).is_empty():
+		return d
+	if level(p.peer, "golden"):                       # a tap fires one barrel, holding fires all the others
+		d = d.duplicate()
+		d.auto = true
+		d["burst"] = maxi(1, p.ammo[p.weapon][0]) if p.cooldown > -0.05 else 1
+		d["gap"] = 0.02
+	elif level(p.peer, "mount") and resting(p.pos, Vector2(sin(p.aim_yaw), cos(p.aim_yaw))):
+		d = d.duplicate()
+		d.spread *= 0.2
+	elif p.surge > 0.0:
+		d = d.duplicate()
+		d.rate = d.get("gap", d.rate)
+	return d
+
+
+## Desk Mount: is there low furniture right ahead to lean on? Same answer for the shooter and for the host.
+func resting(p: Vector2, d: Vector2) -> bool:
+	for t: float in [0.45, 0.65, 0.85]:
+		if w.room and w.room.kind_at(p + d * t) == Room.LOW:
+			return true
+	return false
+
+
+## Overtime is over: the barrel starts spinning from scratch.
+@rpc("authority", "call_local", "reliable")
+func cl_unwind() -> void:
+	if w.me():
+		w.me()._spin = 0.0
+		w.me().say("OVERTIME: ten seconds, as per contract")
+
+
+## Four bursts on target: no pauses for a while.
+@rpc("authority", "call_local", "reliable")
+func cl_surge(t: float) -> void:
+	if w.me():
+		w.me().surge = t
+		w.me().say("QUARTERLY RESULTS: no pauses, no ammo used")
+
+
+@rpc("authority", "call_local", "unreliable")
+func cl_show(kind: String, q: int, pts: PackedVector2Array, v: float) -> void:
+	if w.room and not pts.is_empty():
+		fx.show_it(kind, q, pts, v)
 
 
 static func of(weapon: int) -> Array:
@@ -128,6 +227,7 @@ func price(q: int, what: String) -> int:
 func begin(q: int, cleared := 0) -> void:
 	owned[q] = {}
 	vouchers[q] = cleared
+	kits.erase(q)
 	tell(q)
 
 
@@ -186,6 +286,7 @@ func buy(q: int, what: String) -> bool:
 			w.rpc("cl_say", q, "No room for the %s: it will be waiting for you upstairs" % Backpack.data(s).name)
 	else:
 		owned[q][what] = level(q, what) + 1
+		_mount(q)
 		w.arsenal.mounted(q)
 	tell(q)
 	return true

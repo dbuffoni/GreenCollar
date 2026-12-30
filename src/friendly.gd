@@ -36,8 +36,8 @@ static func ahead(w: World, skip: int, o: Vector2, d: Vector2, reach: float, arc
 ## Whom this shot reaches, and how much each one loses (not yet limited). r: what the shot did (Horde.shoot, arc, chain).
 static func shot(w: World, q: int, wpn: Dictionary, o: Vector2, d: Vector2, r: Dictionary, hurt: Dictionary) -> void:
 	match wpn.get("mode", ""):
-		"": for v in between(w, q, o, o + d * r.end): hurt[v] = hurt.get(v, 0.0) + wpn.dmg * SHARE.shot[0]
-		"melee": for v in ahead(w, q, o, d, wpn.range, wpn.arc): hurt[v] = hurt.get(v, 0.0) + wpn.dmg * SHARE.melee[0]
+		"": for v in between(w, q, o, o + d * r.end): hurt[v] = hurt.get(v, 0.0) + wpn.base * SHARE.shot[0]
+		"melee": for v in ahead(w, q, o, d, wpn.range, wpn.arc): hurt[v] = hurt.get(v, 0.0) + wpn.base * SHARE.melee[0]
 		"cone":
 			if wpn.has("burn"):
 				for v in ahead(w, q, o, d, wpn.range, wpn.arc): hurt[v] = BURN * wpn.rate

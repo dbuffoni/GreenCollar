@@ -30,6 +30,9 @@ class Body:
 	var buf := PackedFloat32Array()
 	var n := 0
 
+const OURS := 128            # bit of the state: it fights for us
+
+
 class V:
 	var body: Body
 	var acting := 0.0        # how long it has been doing its special action
@@ -221,6 +224,8 @@ func clear() -> void:
 
 
 func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
+	var ours := state & OURS
+	state &= ~OURS
 	var v: V = items.get(id)
 	if v == null:
 		v = V.new()
@@ -238,7 +243,9 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		if type == 0:
 			v.tint *= SHIRTS[(id * 5 + id / 6) % SHIRTS.size()]
 			v.size = 0.90 + 0.17 * fmod(id * 0.3247, 1.0)
-		v.armed = z.id == "guard"
+		if ours:
+			v.tint = Color(0.35, 1.5, 0.4)
+		v.armed = z.id == "guard" and not ours
 		_gait(id, v)
 		v.bite = _pick(BITES, id / 3)
 		v.bang = _pick(BANGS, id / 5)

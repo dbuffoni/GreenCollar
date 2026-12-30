@@ -566,8 +566,8 @@ func _enter_cost(i: int, on_foot: bool) -> int:
 	return 2500 + int(f.hp * 0.5)
 
 
-## 2D ray: distance covered before a wall or tall furniture (low furniture does not stop shots).
-func ray(o: Vector2, d: Vector2, maxd: float) -> float:
+## 2D ray: distance covered before a wall or tall furniture (low furniture does not stop shots). open: 1 = through furniture, 2 = through inner walls too.
+func ray(o: Vector2, d: Vector2, maxd: float, open := 0) -> float:
 	var t := 0.0
 	while t < maxd:
 		var p := o + d * t
@@ -575,7 +575,7 @@ func ray(o: Vector2, d: Vector2, maxd: float) -> float:
 		if not inside(c):
 			if not _near_open(p):
 				return t
-		elif kind[c.y * w + c.x] >= HIGH:
+		elif kind[c.y * w + c.x] >= HIGH and (open == 0 or open == 1 and kind[c.y * w + c.x] == WALL):
 			return t
 		t += 0.12
 	return maxd

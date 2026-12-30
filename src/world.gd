@@ -60,6 +60,7 @@ var server := false
 var doors := PackedFloat32Array()      # assault each door can still take, in seconds
 var coffee := true              # alone: you get back up once per floor
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
+var flicker := 0.0             # seconds of lights trembling (Blackout)
 var clock := 0.0               # game seconds: unlike the wall clock it follows pauses and speed=
 var _busy := {}                # furniture -> instant it becomes free again
 var until := {}                # the same, as seen by every computer: when its current movement ends
@@ -156,6 +157,9 @@ func _ready() -> void:
 		horde.hurt.connect(func(id: int, clip: String, part: int, how: String, secs: float, d: Vector2) -> void:
 			rpc("cl_hurt", id, Gore.CLIPS.find(clip), part, Gore.HOWS.find(how), secs, d))
 		horde.dropped.connect(_loot)
+		horde.burnt.connect(func(z: Horde.Z) -> void:
+			if gadgets.kits.has(z.green):
+				gadgets.kits[z.green].rise(z))
 		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
 		horde.acted.connect(staff.acted)
 		horde.gripped.connect(func(q: int, id: int) -> void: staff.rpc("cl_held", q, id))
@@ -356,6 +360,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	staff.clear()
 	bombs.clear()
 	zones.clear()
+	gadgets.clear()
 	fx.clear()
 	_hot.clear()
 	fx.room = room
@@ -592,7 +597,7 @@ func _spawner(dt: float) -> void:
 
 
 # ---------- damage ----------
-func _hurt(q: int, dmg: float) -> void:
+func _hurt(q: int, dmg: float, from := Vector2.INF) -> void:
 	if q < 0 and traps.has(-q):
 		traps[-q].hp -= dmg
 		if traps[-q].hp <= 0.0:
@@ -600,6 +605,8 @@ func _hurt(q: int, dmg: float) -> void:
 		return
 	if god or not _vit.has(q) or _vit[q].down:
 		return
+	if from != Vector2.INF and gadgets.kits.has(q):
+		dmg = gadgets.kits[q].guard(dmg, from)
 	var v: Dictionary = _vit[q]
 	v.hp -= dmg
 	if v.hp <= 0.0:
@@ -620,7 +627,9 @@ func _hurt(q: int, dmg: float) -> void:
 func _bitten(q: int, dmg: float, z: Horde.Z) -> void:
 	if players.has(q) and not _vit[q].down and players[q].stat("thorns") > 0.0:
 		horde.damage.call_deferred(z, players[q].stat("thorns"), (z.pos - players[q].pos).normalized(), 5.0, 0.4)
-	_hurt(q, dmg)
+	_hurt(q, dmg, z.pos)
+	if gadgets.kits.has(q):
+		gadgets.kits[q].bitten(z)
 
 
 func _second_coffee(q: int, dt: float) -> void:
@@ -1240,6 +1249,17 @@ func cl_furn_hit(id: int, left: float) -> void:
 		fx.chips(Vector3(at.x, 0.55 if f.toppled or DB.FURN[f.type].h == DB.H.LOW else 1.15, at.y), from - at, DB.FURN[f.type].mat, 4)
 
 
+## Repaired by the Handyman.
+@rpc("authority", "call_local", "unreliable")
+func cl_furn_fixed(id: int, left: float) -> void:
+	if room == null or not room.furn.has(id):
+		return
+	var a := room.area_of(room.furn[id])
+	view.hurt_furn(id, left)
+	fx.puff("sparks", Vector3(a.get_center().x, 0.7, a.get_center().y), Vector3.UP, 0.4)
+	Sfx.at2("hit_wood", a.get_center(), 2.0, 1.2)
+
+
 ## Furniture gives way under the hits: it goes to pieces.
 @rpc("authority", "call_local", "reliable")
 func cl_furn_broken(id: int) -> void:
@@ -1474,7 +1494,9 @@ func _furn_sound(f: Dictionary, top: bool, dur: float) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	var q := _caller()
-	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q) or _vit[q].down or not arsenal.spend(q, wpn):
+	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q) or not arsenal.spend(q, wpn):
+		return
+	if _vit[q].down:                                   # fired before hearing of the fall: the round is gone all the same, or the two counts drift apart
 		return
 	var ends := PackedFloat32Array()
 	var hits := PackedByteArray()
@@ -1483,10 +1505,15 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 	w.pierce += int(pl.stat("pierce"))
 	w.kb *= 1.0 + pl.stat("kb")
 	var kills_now := 0
+	var kit := gadgets.kit(q, wpn)
+	w["base"] = w.dmg                                  # what counts for colleagues: no cards, no gadgets
+	if kit:
+		dirs = kit.prepare(w, o, dirs)
+	var all: Array[Dictionary] = []
 	var pts := PackedVector2Array()
 	var mates := {}
 	for d in dirs:
-		var mul := 1.0 + pl.stat("dmg") + (pl.stat("rage") if _vit[q].hp < 40.0 else 0.0) + (pl.stat("intern") if wpn == 0 else 0.0)
+		var mul := bonus(q) + (pl.stat("intern") if wpn == 0 else 0.0)
 		if horde.rng.randf() < pl.stat("crit"):
 			mul *= 2.5
 		var r: Dictionary
@@ -1512,22 +1539,39 @@ func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array) -> void:
 				r["pts"] = PackedVector2Array([at])
 				var here := room
 				get_tree().create_timer(_flight(o.distance_to(at))).timeout.connect(func() -> void:
-					if room == here:                           # the grenade blows up on arrival
+					if room == here and not (kit and players.has(q) and kit.arrived(w, at, mul, r)):      # the grenade blows up on arrival
 						_blast(at, w.radius, w.dmg * mul, w.kb)
 						Friendly.blast(self, at, w.radius, w.dmg)
 						rpc("cl_boom", at))
 			_: r = horde.shoot(o, d.normalized(), w, mul)
-		if w.get("mode", "") != "blast" and (w.get("mode", "") != "cone" or w.has("burn")):
+		if w.get("mode", "") != "blast" and not w.has("gentle") and (w.get("mode", "") != "cone" or w.has("burn")):
 			_shot_props(o, d.normalized(), r.end + 0.35, w.dmg * mul)
 		Friendly.shot(self, q, w, o, d.normalized(), r, mates)
 		pts.append_array(r.get("pts", PackedVector2Array()))
 		kills_now += r.kills
 		ends.append(r.end)
 		hits.append(r.hits)
+		all.append(r)
+		if kit:
+			kit.landed(w, o, d.normalized(), r)
 	Friendly.settle(self, mates)
 	rpc("cl_shot", q, wpn, o, dirs, ends, hits, pts)
-	if pl.stat("leech") > 0.0:
-		_leech[q] = _leech.get(q, 0) + kills_now
+	if kit:
+		kit.fired(w, o, dirs, all)
+	credit(q, kills_now)
+
+
+## Damage multiplier of a player's cards. Critical hits are up to whoever shoots.
+func bonus(q: int) -> float:
+	var pl: Player = players[q]
+	return 1.0 + pl.stat("dmg") + (pl.stat("rage") if _vit[q].hp < 40.0 else 0.0)
+
+
+## Kills of a player, by weapon or gadget.
+func credit(q: int, n: int) -> void:
+	var pl: Player = players[q]
+	if n > 0 and pl.stat("leech") > 0.0:
+		_leech[q] = _leech.get(q, 0) + n
 		if _leech[q] >= 10:
 			_leech[q] -= 10
 			_heal(q, pl.stat("leech"))
@@ -1966,12 +2010,15 @@ func _physics_process(dt: float) -> void:
 		staff.tick(dt)
 		zones.tick(dt)
 		bombs.tick(dt)
+		gadgets.tick(dt)
 		_server_traps(dt)
 		_by = ""
 		_server_turrets(dt)
 		_server_vitals(dt)
 	for z in horde.list:
 		hview.target(z.id, z.type, z.state, z.yaw, z.pos)
+	for z in horde.allies:
+		hview.target(z.id, z.type, z.state | HordeView.OURS, z.yaw, z.pos)
 	alive_z = horde.list.size()
 	_snap -= dt
 	if _snap <= 0.0 and multiplayer.get_peers().size() > 0:
@@ -2134,6 +2181,10 @@ func _process(dt: float) -> void:
 	Sfx.listen(Vector3(m.pos.x, 0.8, m.pos.y), cam_yaw)
 	_voices(dt, m)
 	_batter(dt)
+	if flicker > 0.0:
+		flicker -= dt
+		var full := 0.07 if memo.get("id", "") == "blackout" else 0.26
+		_env.ambient_light_energy = full * (randf_range(0.1, 1.3) if flicker > 0.0 else 1.0)
 	_smoulder()
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake

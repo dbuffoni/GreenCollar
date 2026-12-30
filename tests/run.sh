@@ -10,6 +10,7 @@ for t in ammo backpack bombs friendly vouchers career cards hero human run arsen
 for g in "junior janitor manager director ceo" "guard developer accountant cleaner clerk"; do
   timeout 60 "$GODOT" --headless --path . -s res://tests/test_staff.gd -- $g >"$D/staff_${g%% *}" 2>&1 & pids+=($!)
 done
+for a in a b c d; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_gadgets.gd -- $a >"$D/gadgets_$a" 2>&1 & pids+=($!); done
 for a in formula spawner quiet exit; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_floor.gd -- $a >"$D/floor_$a" 2>&1 & pids+=($!); done
 for a in a b; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_solid.gd -- $a >"$D/solid_$a" 2>&1 & pids+=($!); done
 for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table canister"; do

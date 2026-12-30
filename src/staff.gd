@@ -89,7 +89,7 @@ func _shot(z: Horde.Z) -> void:
 	if who is Horde.Z:
 		w.horde.damage(who, 40.0, d, 2.5, 0.25, {"how": "shot"})
 	elif who is int:
-		w._hurt(who, DB.ZOMBIES[z.type].dmg)
+		w._hurt(who, DB.ZOMBIES[z.type].dmg, z.pos)
 	else:
 		var fid := w.furn_at(z.pos + d * (reach + 0.1))
 		if fid >= 0:

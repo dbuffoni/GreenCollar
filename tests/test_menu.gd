@@ -23,12 +23,17 @@ func _initialize() -> void:
 	await process_frame
 	Save.off = true
 	await shot("menu")
-	for where in ["team", "handbook", "settings"]:
-		m._go(where); await process_frame
+	for where in ["team", "handbook", "settings", "directory"]:
+		m._go(where); await process_frame; await process_frame
 		ok(m.page != null and not m.menu.visible and root.gui_get_focus_owner() != null, "%s opens, with something selected" % where)
 		await shot(where)
 		await esc()
 		ok(m.page == null and m.menu.visible and root.gui_get_focus_owner() == m.portal.buttons[where], "Esc closes it and goes back to its button")
+	m._go("directory"); var d: Directory = m.page
+	ok(Directory.known(Directory.of("clerk")) and not Directory.known(Directory.of("ceo")) and d.rows.ceo.text == "Classified", "the directory opens floor by floor")
+	d.rows.junior.grab_focus(); d._acts[2].pressed.emit(); await create_timer(0.2).timeout
+	ok(d.stage.body == "z04_junior" and d.stage.clip == "act" and d.stage.t > 0.0, "a colleague shows what only they do")
+	d.rows.ceo.grab_focus(); ok(not d._hold.visible and d._seal.visible, "a closed record shows nobody"); m._shut()
 	m._go("team"); m._join("127.0.0.1")
 	ok(m.page.busy and m.page.alone.disabled, "while it connects there is only Cancel")
 	m.page.enter.pressed.emit(); ok(not m.page.busy and m.page != null and m.multiplayer.multiplayer_peer is OfflineMultiplayerPeer, "cancelled: ready to try again")

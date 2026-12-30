@@ -2,10 +2,10 @@ class_name Perks
 ## Reward cards: field promotions sent by the parent company. cat: index in CATS. rar: 0 common, 1 rare, 2 epic.
 ## mod: adds up copy by copy, together with character and benefits (Player.stat). active: used with Space, one at a time.
 const CATS: Array[Dictionary] = [
-	{"name": "Selection", "desc": "Hit harder", "color": Color(1.0, 0.45, 0.35)},
-	{"name": "Training", "desc": "Furniture and traps", "color": Color(1.0, 0.75, 0.3)},
-	{"name": "Welfare", "desc": "Endure and heal", "color": Color(0.45, 0.9, 0.55)},
-	{"name": "Productivity", "desc": "Pace and risk", "color": Color(0.45, 0.75, 1.0)},
+	{"name": "Selection", "desc": "Hit harder", "color": Color("f0897a")},
+	{"name": "Training", "desc": "Furniture and traps", "color": Color("e7be63")},
+	{"name": "Welfare", "desc": "Endure and heal", "color": Color("76dea4")},
+	{"name": "Productivity", "desc": "Pace and risk", "color": Color("89bcd7")},
 ]
 const LIST: Array[Dictionary] = [
 	{"id": "dmg", "cat": 0, "name": "Keen Eye", "desc": "+15% damage", "rar": 0, "mod": {"dmg": 0.15},

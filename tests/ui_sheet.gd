@@ -1,6 +1,6 @@
 extends SceneTree
 ## Photographs every screen of the interface, to check texts and layout. Needs a window.
-## Usage: $GODOT --path . --windowed --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER [screen ...]
+## Usage: $GODOT --path . --windowed --disable-vsync --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER [screen ...]
 var dir := ""
 var want: PackedStringArray
 var m: Node
@@ -85,7 +85,12 @@ func _more() -> void:
 	if wants("film") and Film.there():
 		m._film(); await wait(9.0); await shot("film"); m._shut()
 	if wants("locker"):
-		m._open_locker(); await wait(0.3); await shot("locker"); m.locker.chosen.emit(m.locker.now); await wait(0.1)
+		m._open_locker(); await wait(0.4); await shot("locker"); m.locker.buttons[DB.weapon("launcher")].grab_focus(); await wait(0.3); await shot("locker_shut")
+		m.locker._finds(); await wait(0.1); m.locker._list.get_child(9).grab_focus(); await wait(0.4); await shot("locker_finds"); m.locker.closed.emit(); await wait(0.1)
+	if wants("directory"):
+		m._go("directory"); await wait(1.0); await shot("directory_new"); m.page.rows.ceo.grab_focus(); await wait(0.2); await shot("directory_shut"); m._shut()
+		Save.best("best_floor", 9); m._go("directory"); m.page.rows.janitor.grab_focus(); await wait(0.1); m.page._acts[2].pressed.emit(); await wait(1.1); await shot("directory")
+		m.page.rows.manager.grab_focus(); m.page._acts[2].pressed.emit(); await wait(1.4); await shot("directory_acid"); m.page.rows.ceo.grab_focus(); await wait(0.5); await shot("directory_ceo"); m._shut()
 	if wants("register"):
 		m._open_register(false); await wait(0.2); await shot("register_new"); m.register.field.text = "Morgan"; m.register._sign()
 		for n in ["Sam from Payroll", "WWWWWWWWWWWWWWWW"]: Save.hire(n); Save.add_points(5200); Save.add("runs", 14); Save.best("best_floor", 6); Save.add("seconds", 40210)

@@ -14,6 +14,7 @@ const VICTIM := {"attack": 0.8, "attack_swipe": 0.8, "attack_bite": 0.72, "act":
 
 static var folder := ""                    # where photos go; empty = Pictures/GreenCollar
 
+var guest := false                         # inside the employee directory: only the scene, without the tools
 var body := "z07_clerk"
 var clip := "idle"
 var t := 0.0                               # animation seconds
@@ -65,15 +66,17 @@ var _toast_t := 0.0
 
 
 func _ready() -> void:
+	_hv.lazy = guest
 	for n in [_hv, _fx, _set, _cam, _ui, _stamp]:
 		add_child(n)
 	_hv.set_process(false)
-	for m: MultiMeshInstance3D in _hv.get_children():
-		m.custom_aabb = AABB(Vector3(-10, -5, -10), Vector3(420, 15, 420))
 	_light()
 	_floor()
 	_panels()
 	_overlay()
+	if guest:
+		_ui.visible = false
+		set_process_unhandled_input(false)
 	pick(body, clip)
 
 
@@ -83,6 +86,12 @@ func _light() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.ssao_enabled = true
+	if guest:                                      # the floor fades into the dark
+		_env.fog_enabled = true
+		_env.fog_mode = Environment.FOG_MODE_DEPTH
+		_env.fog_light_color = Ui.DEEP
+		_env.fog_depth_begin = 6.0
+		_env.fog_depth_end = 13.0
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -99,7 +108,7 @@ func _light() -> void:
 
 ## Studio: bright and even, to judge shapes and textures. Game: the same lights as a real room.
 func _set_light() -> void:
-	_env.background_color = Color(0.012, 0.014, 0.02) if game_light else Color(0.23, 0.25, 0.28)
+	_env.background_color = Ui.DEEP if guest else Color(0.012, 0.014, 0.02) if game_light else Color(0.23, 0.25, 0.28)
 	_env.ambient_light_color = Color(0.42, 0.52, 0.72) if game_light else Color(0.80, 0.86, 1.0)
 	_env.ambient_light_energy = 0.26 if game_light else 0.55
 	_env.tonemap_exposure = 1.25 if game_light else 1.0
@@ -123,7 +132,7 @@ func _floor() -> void:
 	m.shader = load("res://src/floor.gdshader")
 	m.set_shader_parameter("room", Vector2(400, 400))
 	var im := Image.create(1, 1, false, Image.FORMAT_RGBAF)
-	im.fill(DB.THEMES[0].floor * 1.6)
+	im.fill(DB.THEMES[0].floor * (0.45 if guest else 1.6))
 	m.set_shader_parameter("tint", ImageTexture.create_from_image(im))
 	fl.material_override = m
 	add_child(fl)
@@ -156,6 +165,9 @@ func rate() -> float:
 func pick(b: String, c: String) -> void:
 	var fresh := b != body or _what.item_count == 0
 	body = b
+	_hv.need(b)
+	for m: MultiMeshInstance3D in _hv.get_children():
+		m.custom_aabb = AABB(Vector3(-10, -5, -10), Vector3(420, 15, 420))
 	clip = c if c in Catalog.clips(b) else "idle"
 	_v = HordeView.V.new()
 	_v.type = _type()
@@ -337,7 +349,7 @@ func _pool(kind: String, dist: float, from: float) -> void:
 	_events.append([from, func() -> void:
 		Sfx.at("vomit" if kind == "acid" else "splash", p)
 		for i in 3:
-			_fx.puff("drops", p + Vector3(0, 0.3, 0), Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)), 1.0)])
+			if not guest: _fx.puff("drops", p + Vector3(0, 0.3, 0), Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)), 1.0)])
 	_wide = 1.3
 	_look = Vector3(0, 0, dist * 0.45)
 
@@ -422,7 +434,8 @@ func _process(dt: float) -> void:
 			_advance(dt * speed)
 		_draw()
 	_place_cam(dt)
-	Sfx.listen(_aim, _yaw)
+	if not guest:
+		Sfx.listen(_aim, _yaw)
 
 
 func _advance(g: float) -> void:
@@ -486,7 +499,7 @@ func _moment() -> String:
 func _place_cam(dt: float) -> void:
 	var s := _scale()
 	var p := _v.pos if _walked > 0.0 or clip.begins_with("trip") else O
-	var side := 0.0 if _stamp.visible else 1.0
+	var side := 0.0 if _stamp.visible or guest else 1.0
 	_aim = Vector3(p.x, 0.92 * s, p.y) + (_look if not clip.begins_with("trip") else Vector3.ZERO)
 	_lamp.position = Vector3(p.x + 0.8, 2.9, p.y + 1.2)
 	var view := get_viewport().get_visible_rect().size
@@ -504,6 +517,13 @@ func _place_cam(dt: float) -> void:
 	_cam.position = _aim + b.z * away - b.x * off.x - b.y * off.y
 	_cam.position.y = maxf(_cam.position.y, 0.08)
 	_cam.current = true
+
+
+## Turned and zoomed from outside.
+func orbit(turn: float, zoom: float) -> void:
+	_yaw += turn
+	_dist = clampf(_dist + zoom, 0.55, 1.6)
+	_view = -1 if turn != 0.0 else _view
 
 
 func view(i: int) -> void:

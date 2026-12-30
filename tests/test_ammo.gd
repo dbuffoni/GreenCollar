@@ -119,8 +119,12 @@ func _initialize() -> void:
 	main._open_locker()
 	await process_frame
 	var b: Dictionary = main.locker.buttons
-	ok(b.size() == 12 and b.values().filter(func(x: Button) -> bool: return not x.disabled).size() == 5, "the cupboard shows twelve, five open")
+	ok(b.size() == 12 and b.keys().filter(func(i: int) -> bool: return Arsenal.allowed(i, Save.points())).size() == 5, "the cupboard shows twelve, five open")
+	b[DB.weapon("launcher")].grab_focus(); b[DB.weapon("launcher")].pressed.emit()
+	ok(main.locker._shown == DB.weapon("launcher") and main.my_weapon() != DB.weapon("launcher"), "a locked weapon can be looked at, not taken")
 	b[DB.weapon("nailgun")].pressed.emit()
+	main.locker._finds(); ok(main.locker._list.get_children().filter(func(c: Node) -> bool: return c is Button).size() == 4 + DB.TRAPS.size() + DB.BOMBS.size(), "and everything else is in the other drawer")
+	main.locker.closed.emit()
 	await process_frame
 	ok(main.locker == null and main.menu.visible and main.my_weapon() == DB.weapon("nailgun") and "Nail Gun" in main.portal.buttons.locker.text, "the choice is saved")
 	Save.forget()

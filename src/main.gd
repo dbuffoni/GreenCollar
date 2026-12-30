@@ -65,6 +65,8 @@ func _ready() -> void:
 			Engine.time_scale = float(a.substr(6))
 			Engine.physics_ticks_per_second = int(30 * Engine.time_scale)
 			Engine.max_physics_steps_per_frame = 32
+	if mode == "":
+		Showcase.warm()
 	match mode:
 		"solo": _solo()
 		"host": _host()
@@ -183,6 +185,7 @@ func _go(where: String) -> void:
 				_shut()
 				_film())
 			_open(h, where)
+		"directory": _open(Directory.new(), where)
 		"settings":
 			var s := Settings.new()
 			s.detail.connect(_scale3d)
@@ -328,8 +331,8 @@ func _open_locker() -> void:
 	locker = Locker.new()
 	locker.now = my_weapon()
 	cl.add_child(locker)
-	locker.chosen.connect(func(i: int) -> void:
-		Save.set_option("weapon", DB.WEAPONS[i].id)
+	locker.chosen.connect(func(i: int) -> void: Save.set_option("weapon", DB.WEAPONS[i].id))
+	locker.closed.connect(func() -> void:
 		locker.get_parent().queue_free()
 		locker = null
 		_home()
@@ -493,6 +496,10 @@ func _clock_out() -> void:
 	_since = clock
 
 
+func _exit_tree() -> void:
+	Showcase.cool()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_clock_out()
@@ -512,7 +519,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_unpick()
 		get_viewport().set_input_as_handled()
 	elif locker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
-		locker.chosen.emit(locker.now)
+		locker.closed.emit()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("pause") and dev.visible:
 		_dev(false)

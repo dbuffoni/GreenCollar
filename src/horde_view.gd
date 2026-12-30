@@ -113,6 +113,7 @@ var items := {}
 var tris := []
 var corpses: Array[V] = []
 var bodies := {}       # body name -> Body
+var lazy := false            # one body at a time, when needed: the employee directory
 var level := 1
 var sd := 0                      # floor seed
 var now := 0.0                   # phase clock
@@ -125,11 +126,9 @@ var time := 0.0
 
 
 func _ready() -> void:
-	for t in DB.ZOMBIES.size():
-		var n: String = DB.ZOMBIES[t].body
-		if n != "" and not bodies.has(n):
-			var f := "res://assets/characters/staff/" + n
-			bodies[n] = _body(n, load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
+	if not lazy:
+		for d in DB.ZOMBIES:
+			need(d.body)
 	var gun: Mesh = _gun_mesh()
 	_guns = MultiMeshInstance3D.new()
 	_guns.multimesh = MultiMesh.new()
@@ -139,6 +138,13 @@ func _ready() -> void:
 	_guns.multimesh.visible_instance_count = 0
 	_guns.custom_aabb = AREA
 	add_child(_guns)
+
+
+## Loads a body, if it is not there yet.
+func need(n: String) -> void:
+	if n != "" and not bodies.has(n):
+		var f := "res://assets/characters/staff/" + n
+		bodies[n] = _body(n, load(f + ".res"), load(f + "_albedo.png"), load(f + "_normal.png") if ResourceLoader.exists(f + "_normal.png") else null)
 
 
 func _body(name_of: String, b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:

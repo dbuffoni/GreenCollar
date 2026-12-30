@@ -36,7 +36,7 @@ Godot 4.8 (GDScript) + Blender.
 
 Check sheets, saved as pictures:
 
-    $GODOT --path . --windowed --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER             # every screen of the interface
+    $GODOT --path . --windowed --disable-vsync --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER             # every screen of the interface
     $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- sheet.png shotgun boom wreck:desk    # effects
     $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- sheet.png desk sofa                # hands on furniture, with measures
     $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- sheet.png cabinet                 # barricades
@@ -184,11 +184,12 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
-- `arsenal.gd` main weapons and ammo; `locker.gd` their choice in the menu.
+- `arsenal.gd` main weapons and ammo; `locker.gd` the catalogue and their choice in the menu.
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
-- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`,
+- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `directory.gd`
+  (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage),
   `break.gd` pause, `film.gd`. A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
   Font: Lato, SIL Open Font License (`assets/fonts/OFL.txt`).
 

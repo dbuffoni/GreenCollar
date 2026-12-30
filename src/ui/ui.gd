@@ -46,13 +46,16 @@ static func _make() -> Theme:
 	var ring := box(Color.TRANSPARENT, PAPER, 3, 0)          # where the keyboard or the gamepad is
 	ring.draw_center = false
 	ring.set_expand_margin_all(4)
-	for d: Array in [["Button", RAISED, Color("55809b"), PAPER], ["Primary", GREEN, GREEN, INK], ["Danger", Color("5a2a35"), RED, PAPER]]:
+	for d: Array in [["Button", RAISED, Color("55809b"), PAPER], ["Primary", GREEN, GREEN, INK], ["Danger", Color("5a2a35"), RED, PAPER], ["Row", RAISED, Color("55809b"), PAPER], ["RowOn", GREEN, GREEN, INK]]:
 		var id: String = d[0]
 		if id != "Button":
 			t.set_type_variation(id, "Button")
 		var fill: Color = d[1]
-		for st: Array in [["normal", fill, d[2]], ["hover", fill.lightened(0.13), GREEN if id == "Button" else d[2]], ["pressed", fill.darkened(0.2), d[2]], ["disabled", Color(PANEL, 0.35), Color(LINE, 0.5)]]:
+		for st: Array in [["normal", fill, d[2]], ["hover", fill.lightened(0.13), GREEN if id in ["Button", "Row"] else d[2]], ["pressed", fill.darkened(0.2), d[2]], ["disabled", Color(PANEL, 0.35), Color(LINE, 0.5)]]:
 			var sb := box(st[1], st[2], 1, 10)
+			if id.begins_with("Row"):                    # long lists
+				sb.content_margin_top = 4
+				sb.content_margin_bottom = 4
 			sb.content_margin_left = 18
 			sb.content_margin_right = 18
 			t.set_stylebox(st[0], id, sb)
@@ -61,7 +64,7 @@ static func _make() -> Theme:
 			t.set_color(c, id, d[3])
 		t.set_color("font_disabled_color", id, Color(MUTED, 0.5))
 		t.set_font("font", id, bold())
-		t.set_font_size("font_size", id, 21)
+		t.set_font_size("font_size", id, 19 if id.begins_with("Row") else 21)
 	t.set_stylebox("normal", "LineEdit", box(DEEP, LINE, 1, 10))
 	t.set_stylebox("focus", "LineEdit", ring)
 	t.set_color("font_color", "LineEdit", PAPER)
@@ -152,6 +155,38 @@ static func panel(to: Node, title := "", paper := false) -> VBoxContainer:
 	if title != "":
 		label(v, title, 26, INK if paper else PAPER, true)
 	return v
+
+
+## A name, a figure and a bar underneath. part: from 0 to 1.
+static func meter(to: Node, what: String, figure: String, part: float, col_of := GREEN) -> void:
+	var v := col(to, 5)
+	var h := row(v, 8)
+	label(h, what, 18, MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if figure != "":
+		label(h, figure, 19, PAPER, true)
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size.y = 6
+	b.value = clampf(part, 0.03, 1.0) * 100.0
+	if col_of != GREEN:
+		b.add_theme_stylebox_override("fill", box(col_of, Color.TRANSPARENT, 0, 0))
+	v.add_child(b)
+
+
+## The drawing of a gadget: k = its place among the four of that weapon.
+static func icon(to: Node, weapon: int, k: int, px: float, tint: Color) -> TextureRect:
+	var a := AtlasTexture.new()
+	a.atlas = load("res://assets/gadgets.png")
+	a.region = Gadgets.icon(weapon, k)
+	var t := TextureRect.new()
+	t.texture = a
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(px, px)
+	t.modulate = tint
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	to.add_child(t)
+	return t
 
 
 static func gap(to: Node) -> Control:

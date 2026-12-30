@@ -13,6 +13,8 @@ const LOWS := ["bang_claw", "slam_low", "reach_over", "kick"]        # against d
 const FACES := ["kick", "bang_claw"]        # sofas, counters and toppled furniture: there is no top within reach of a fist
 const QUEUE := 0.85        # beyond this distance from the door there is no reaching it: wait for a turn
 const DOOR_HALF := 0.13     # outer face of the door leaves, from the middle of the entrance (RoomView draws them 0.1 back)
+const JAMB := 0.10           # the steel frame sticks out this much further than the leaves
+const HALF := {"idle": 0.46, "bang_shoulder": 0.44, "ram": 0.44}      # half width of whatever touches first; fists: 0.30
 const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # how far the mesh sits inside its cells
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
@@ -47,6 +49,8 @@ class V:
 	var flat := false        # there is a desk or a table ahead
 	var back := 0.0          # moved back as needed for hands and head to touch the furniture without going in
 	var ready := -INF             # room it is making before the next hit
+	var was := "idle"        # clip it is blending away from
+	var aside := 0.0         # how far from the middle of the door, sideways
 	var dead := -1.0
 	var seen := 0.0
 	var flash := 0.0
@@ -136,11 +140,12 @@ func _ready() -> void:
 
 func _body(name_of: String, b: HordeBody, albedo: Texture2D, normal: Texture2D) -> Body:
 	var o := Body.new()
-	o.clips = b.clips
+	o.clips = b.clips.duplicate(true)
 	o.hand = b.hand
 	o.rest = b.rest
 	if not b.rest.is_empty():
 		o.pose = b.bones.get_image()
+		_measure_idle(o, b)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/horde.gdshader")
 	mat.set_shader_parameter("albedo_tex", albedo)
@@ -166,6 +171,19 @@ func _body(name_of: String, b: HordeBody, albedo: Texture2D, normal: Texture2D) 
 	o.buf.resize(CAP * 20)
 	tris.append(b.mesh.surface_get_array_index_len(0) / 3)
 	return o
+
+
+## Whoever waits holds its hands out in front: how far, so that they do not end up inside the door.
+func _measure_idle(o: Body, b: HordeBody) -> void:
+	var pts := HordePose.sample(b.shadow, true)
+	var r: Array = o.clips.idle
+	for f in range(r[0], r[0] + int(r[1] * 30.0), 4):
+		var ms: Array[Transform3D] = []
+		for i in b.rest.size():
+			var q := [o.pose.get_pixel(i * 3, f), o.pose.get_pixel(i * 3 + 1, f), o.pose.get_pixel(i * 3 + 2, f)]
+			ms.append(Transform3D(Vector3(q[0].r, q[1].r, q[2].r), Vector3(q[0].g, q[1].g, q[2].g), Vector3(q[0].b, q[1].b, q[2].b), Vector3(q[0].a, q[1].a, q[2].a)))
+		r[4] = maxf(r[4], HordePose.front(pts, ms))
+		r[5] = maxf(r[5], HordePose.front(pts, ms, 0.0, 0.85))
 
 
 ## The guards' pistol: a single mesh, drawn in each one's hand.
@@ -251,6 +269,9 @@ func _lean(v: V, c: String) -> float:
 	if r.size() <= 5:
 		return 0.0
 	var reach: float = r[5 if v.state == Horde.S.BREAK_LOW else 4] * DB.ZOMBIES[v.type].scale * v.size
+	if v.state == Horde.S.BANG:                    # too far to one side: it meets the frame before the leaves
+		var edge: float = 0.75 - HALF.get(c, 0.30) * DB.ZOMBIES[v.type].scale * v.size
+		reach += JAMB * smoothstep(edge - 0.06, edge + 0.02, v.aside)
 	return clampf(reach - v.gap, 0.0 if c == "idle" else -0.6, 0.9)
 
 
@@ -284,6 +305,7 @@ func _facing(v: V) -> void:
 			var deep: float = -r.dot(e.dir)
 			if deep > -0.3 and absf(r.cross(e.dir)) < 1.6 and deep < best:
 				best = deep
+				v.aside = absf(r.cross(e.dir))
 				v.gap = deep - DOOR_HALF
 		return
 	var d := Vector2(sin(v.yaw), cos(v.yaw))
@@ -526,6 +548,7 @@ func _frame(v: V) -> float:
 func _set_clip(v: V, c: String) -> void:
 	if v.clip != c:
 		v.prev = _frame(v)
+		v.was = v.clip
 		v.blend = 1.0
 		v.clip = c
 		if c.begins_with("trip"):
@@ -613,9 +636,11 @@ func _process(dt: float) -> void:
 		var lean := 0.0
 		if v.state in [Horde.S.BREAK, Horde.S.BREAK_LOW, Horde.S.BANG]:
 			lean = maxf(_lean(v, v.clip), v.ready)
+			if v.blend > 0.01:                                # half way between two poses the hands are still where the old one had them
+				lean = maxf(lean, _lean(v, v.was))
 		v.back = lerpf(v.back, lean, 1.0 - exp(-dt * 8.0))
-		if v.state == Horde.S.BANG and v.clip in SMASH:       # it may still be walking up to the door
-			v.back = maxf(v.back, lean - 0.04)
+		if v.state == Horde.S.BANG:                           # it may still be walking up to the door
+			v.back = maxf(v.back, lean - 0.01)
 		v.y = lift
 		_write(v, d.scale * v.size)
 		v.blend = maxf(0.0, v.blend - dt * 6.0)

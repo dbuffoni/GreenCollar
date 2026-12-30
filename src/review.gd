@@ -247,7 +247,9 @@ func _stage() -> void:
 	if clip in ["bang_fists", "bang_shoulder", "ram"]:
 		var d := Node3D.new()
 		d.add_child(RoomView.prop("door_frame"))
-		d.add_child(RoomView.prop("door"))
+		var leaf := RoomView.prop("door")
+		RoomView.panes(leaf)
+		d.add_child(leaf)
 		_against(d, 0.06, 4)
 		_events.append([0.3, func() -> void: Sfx.at("door_bang", here)])
 	elif clip in ["slam_high", "shove"]:

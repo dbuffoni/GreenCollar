@@ -56,7 +56,7 @@ var sprinting := false
 var hover := -1
 var stats := {"shots": 0, "moves": 0}
 var _next_push := 0.0
-var _alt := false
+var _turn_t := 0.0                  # a turn asked for while the furniture is still moving waits this long
 var _tpos := Vector2.ZERO
 var _tree: AnimationTree
 var _aim: AimModifier
@@ -482,10 +482,12 @@ func _local(dt: float) -> void:
 		elif hover >= 0:
 			_take(hover)
 	if grab >= 0 and _topple_t <= 0.0:
-		_push(c.move)
 		if c.rotate:
-			world.rpc_id(1, "sv_rotate", grab)
-			act("spin")
+			_turn_t = 0.45
+		if _turn_t > 0.0:
+			_turn(dt)
+		else:
+			_push(c.move)
 	if _topple_t > 0.0:                                    # the shove starts, then the furniture falls
 		_topple_t -= dt
 		if _topple_t <= 0.0:
@@ -538,6 +540,7 @@ func _take(id: int) -> bool:
 		return false
 	_hold = h
 	grab = id
+	_turn_t = 0.0
 	var f: Dictionary = world.room.furn[id]
 	if f.type == "chair":                                  # chairs are held by the back
 		var rot := Room.DIRS.find(Vector2i(-h.n))
@@ -576,7 +579,7 @@ func _hold_for(id: int, from: Vector2) -> Dictionary:
 			var score := (mid + rel).distance_to(from) + absf(k - want) * 0.2
 			if score < bs and world.room.fits(mid + rel, R - 0.015) and not world.room.walled(from, mid + rel):
 				bs = score
-				best = {"id": id, "n": n, "rel": rel, "face": skin.face(n), "lat": k, "t": 0.16, "dist": dist}
+				best = {"id": id, "n": n, "rel": rel, "face": skin.face(n), "lat": k, "t": 0.10, "dist": dist}
 	return best
 
 
@@ -696,21 +699,53 @@ func _far() -> Dictionary:
 	return _cache.get_or_add(hero, {})
 
 
-## Push: one-cell steps requested from the server. Diagonally it alternates the two axes, so it follows the screen.
+func _turn(dt: float) -> void:
+	_turn_t -= dt
+	if _turn_t > -dt and world.clock >= world.until.get(grab, 0.0) + 0.01:
+		_turn_t = 0.0
+		if world.room.rotated_cell(grab).x < 0:
+			say("No room to turn it here")
+		else:
+			world.rpc_id(1, "sv_rotate", grab)
+			act("spin")
+
+
+## Push: one-cell steps requested from the server, each just before the previous one ends. Blocked diagonally, it slides along the obstacle;
+## blocked by a wall right next to a doorway, it slips into the doorway.
 func _push(mv: Vector2) -> void:
 	var now := world.clock
-	if mv.length() < 0.4 or now < _next_push:
+	if mv.length() < 0.4 or now < _next_push or now < world.until.get(grab, 0.0) - World.LEAD + 0.005:
 		return
 	var a := Vector2i(int(signf(mv.x)), 0)
 	var b := Vector2i(0, int(signf(mv.y)))
-	var opts: Array[Vector2i] = []
-	if absf(mv.x) > 0.35: opts.append(a)
-	if absf(mv.y) > 0.35: opts.append(b)
-	if opts.size() == 2 and _alt:
-		opts.reverse()
-	_alt = not _alt
-	_next_push = now + 0.06
+	if absf(mv.y) > absf(mv.x):
+		var swap := a
+		a = b
+		b = swap
+	var opts: Array[Vector2i] = [a]
+	if minf(absf(mv.x), absf(mv.y)) > maxf(absf(mv.x), absf(mv.y)) * 0.41:       # within 22 degrees of an axis: straight
+		opts = [a + b, a, b]
+	elif _at_wall(a):
+		opts.append_array([a + Vector2i(a.y, a.x), a - Vector2i(a.y, a.x)])
+	_next_push = now + 0.04
 	world.rpc_id(1, "sv_push", grab, opts)
+
+
+## Only walls ahead of the furniture, no other furniture: there may be a doorway one cell to the side.
+func _at_wall(d: Vector2i) -> bool:
+	var room := world.room
+	var r := room.rect_of(room.furn[grab])
+	var hit := false
+	for y in range(r.position.y + d.y, r.end.y + d.y):
+		for x in range(r.position.x + d.x, r.end.x + d.x):
+			var c := Vector2i(x, y)
+			if not room.inside(c):
+				return false
+			var i := room.idx(c)
+			if room.owner_id[i] >= 0 and room.owner_id[i] != grab:
+				return false
+			hit = hit or room.kind[i] == Room.WALL
+	return hit
 
 
 ## The server accepted the push: the position follows the furniture (_follow).
@@ -877,7 +912,7 @@ func _animate(dt: float) -> void:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
 		_settle = 0.3
-	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 1.8) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 3.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
 	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper

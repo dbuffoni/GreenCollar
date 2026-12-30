@@ -15,6 +15,7 @@ for a in a b; do timeout 60 "$GODOT" --headless --path . -s res://tests/test_sol
 for g in "desk chair cabinet" "bookshelf copier sofa" "plant partition rack" "counter fridge table canister"; do
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- x $g >"$D/hold_${g// /_}" 2>&1 & pids+=($!)
 done
+timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/test_push.gd >"$D/push" 2>&1 & pids+=($!)
 rc=0; for p in "${pids[@]}"; do wait "$p" || rc=1; done; pids=()
 for h in P01 P02 P03 P04; do                                   # every character: weapons, furniture, feet
   timeout 60 "$GODOT" --headless --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=$h >"$D/stance_$h" 2>&1 & pids+=($!)

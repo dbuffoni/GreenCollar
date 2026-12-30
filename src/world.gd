@@ -56,6 +56,8 @@ var coffee := true              # alone: you get back up once per floor
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var clock := 0.0               # game seconds: unlike the wall clock it follows pauses and speed=
 var _busy := {}                # furniture -> instant it becomes free again
+var until := {}                # the same, as seen by every computer: when its current movement ends
+const LEAD := 0.08             # the next push is accepted this early, so that one cell runs into the next without stopping
 var _spawn := 0.0
 var _wave := 0.4                # pace of arrivals: below 1 calm, above 1 a wave
 var _wave_t := 0.0
@@ -292,6 +294,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	turrets.clear()
 	boss = -1.0
 	_busy.clear()
+	until.clear()
 	kills = 0
 	points = 0.0
 	_points_sent = 0.0
@@ -1244,8 +1247,8 @@ func _caller() -> int:
 	return s if s != 0 else 1
 
 
-func _may(id: int, q: int) -> bool:
-	if not room.furn.has(id) or not players.has(q) or _vit[q].down or clock < _busy.get(id, 0):
+func _may(id: int, q: int, early := 0.0) -> bool:
+	if not room.furn.has(id) or not players.has(q) or _vit[q].down or clock < _busy.get(id, 0) - early:
 		return false
 	var r := room.rect_of(room.furn[id])
 	return Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL).grow(1.3).has_point(players[q].pos)
@@ -1254,19 +1257,26 @@ func _may(id: int, q: int) -> bool:
 @rpc("any_peer", "call_local", "reliable")
 func sv_push(id: int, opts: Array[Vector2i]) -> void:
 	var q := _caller()
-	if not _may(id, q):
+	if not _may(id, q, LEAD) or opts.size() > 5:
 		return
 	var movers := PackedInt32Array([q])
 	for o in players:
 		if o != q and players[o].grab == id and not _vit[o].down:
 			movers.append(o)
 	var f: Dictionary = room.furn[id]
+	var at: Vector3 = view.furn[id].position
+	var rest := room.area_of(f).get_center() - Vector2(at.x, at.z)      # what is left of the previous step: the pushers are not there yet either
+	if clock >= _busy.get(id, 0.0) or rest.length() > Room.CELL:
+		rest = Vector2.ZERO
 	for d in opts:
-		if absi(d.x) + absi(d.y) != 1 or not room.can_place(id, f.type, f.c + d, f.rot, f.toppled):
+		if d == Vector2i.ZERO or maxi(absi(d.x), absi(d.y)) != 1 or not room.can_place(id, f.type, f.c + d, f.rot, f.toppled):
 			continue
-		if not _clear_of_players(id, f.type, f.c + d, f.rot, f.toppled, movers, Vector2(d) * Room.CELL) or not horde.make_way(id, f.c + d, f.rot, f.toppled, Vector2(d)):
+		if d.x and d.y and not room.can_place(id, f.type, f.c + Vector2i(d.x, 0), f.rot, f.toppled) and not room.can_place(id, f.type, f.c + Vector2i(0, d.y), f.rot, f.toppled):
+			continue                                       # it would cut through a corner
+		if not _clear_of_players(id, f.type, f.c + d, f.rot, f.toppled, movers, rest + Vector2(d) * Room.CELL) or not horde.make_way(id, f.c + d, f.rot, f.toppled, Vector2(d)):
 			continue
-		var dur: float = DB.FURN[f.type].push / pow(movers.size(), 0.8) / (1.0 + players[q].stat("push"))
+		var dur: float = DB.FURN[f.type].push * Vector2(d).length() / pow(movers.size(), 0.8) / (1.0 + players[q].stat("push"))
+		dur += maxf(0.0, _busy.get(id, 0.0) - clock)
 		_busy[id] = clock + dur
 		rpc("cl_furn", id, f.c + d, f.rot, f.toppled, dur, movers, Vector2(d) * Room.CELL)
 		_shove(id)
@@ -1341,8 +1351,8 @@ func sv_rotate(id: int) -> void:
 			return
 	if not horde.make_way(id, c, (f.rot + 1) % 4, f.toppled, Vector2.ZERO):
 		return
-	_busy[id] = clock + 0.35
-	rpc("cl_furn", id, c, (f.rot + 1) % 4, f.toppled, 0.3, PackedInt32Array(), Vector2.ZERO)
+	_busy[id] = clock + 0.22
+	rpc("cl_furn", id, c, (f.rot + 1) % 4, f.toppled, 0.2, PackedInt32Array(), Vector2.ZERO)
 	_shove(id)
 
 
@@ -1378,6 +1388,7 @@ func cl_furn(id: int, c: Vector2i, rot: int, top: bool, dur: float, movers: Pack
 	if not room.furn.has(id):
 		return
 	_furn_sound(room.furn[id], top, dur)
+	until[id] = clock + dur
 	room.set_furn(id, c, rot, top)
 	_note_state()
 	view.place_furn(room.furn[id], dur)
@@ -1977,6 +1988,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam.size = minf(18.0, cam.size + 1.0)
 
 
+## The glass of closed doors suffers from whoever is really hitting it, much faster once the siege has begun.
+func _batter(dt: float) -> void:
+	if phase >= P.CLEAR or view == null:
+		return
+	var busy := PackedInt32Array()
+	busy.resize(room.entries.size())
+	for v: HordeView.V in hview.items.values():
+		if v.state == Horde.S.BANG and v.clip in HordeView.SMASH:
+			var near := 0
+			for i in room.entries.size():
+				if v.pos.distance_squared_to(room.entries[i].pos) < v.pos.distance_squared_to(room.entries[near].pos):
+					near = i
+			busy[near] += 1
+	for i in busy.size():
+		if busy[i] > 0:
+			view.batter(i, dt * minf(busy[i], 3.0) / DB.GLASS_TIME * (3.0 if phase == P.SIEGE else 1.0), fx)
+
+
 ## Groans, hits on doors, horde murmur, decoy phones and heartbeat: they come from what is visible, on every computer independently.
 func _voices(dt: float, m: Player) -> void:
 	if phase >= P.CLEAR:
@@ -2024,6 +2053,7 @@ func _process(dt: float) -> void:
 	cam.set_meta("f", focus)
 	Sfx.listen(Vector3(m.pos.x, 0.8, m.pos.y), cam_yaw)
 	_voices(dt, m)
+	_batter(dt)
 	_smoulder()
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
 	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake

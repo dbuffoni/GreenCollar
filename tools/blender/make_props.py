@@ -126,7 +126,11 @@ def partition(): # 3x1, h 1.5
 # ---------- entrances (1.5 m wide) ----------
 def door():      # double door; the frame is separate
     for s in (-1, 1):
-        box((s * .37, 0, 1.05), (.72, .06, 2.08), "wood2", .01); box((s * .37, -.035, 1.45), (.34, .02, .8), "grey", .01)
+        x = s * .37                                  # a real opening for the glass, which the game adds (RoomView.PANE)
+        box((x, 0, .53), (.72, .06, 1.04), "wood2", .004); box((x, 0, 1.97), (.72, .06, .24), "wood2", .004)
+        for k in (-1, 1):
+            box((x + k * .265, 0, 1.45), (.19, .06, .8), "wood2", .004); box((x + k * .18, 0, 1.45), (.02, .08, .84), "grey", .004)
+            box((x, 0, 1.45 + k * .41), (.38, .08, .02), "grey", .004)
         cyl((s * .07, -.07, 1.0), .018, .3, "steel")
 
 def door_frame():

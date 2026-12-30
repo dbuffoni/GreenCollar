@@ -85,6 +85,12 @@ cleared and are lost if the team falls. They build a career of seven ranks; ever
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
 faster but weaker zombies, wet floor...). Team kills close together build a streak: rewards at 10, 25, 50 and 90. None of them ever adds cards.
 
+**Doors wear out.** Whoever waits outside cracks the glass of a closed door, then knocks it out piece by piece (`DB.GLASS_TIME`, `glass.gdshader`). For show only:
+the door itself holds exactly as long as before.
+
+**Moving furniture.** One cell at a time on the server, but each step is accepted just before the previous one ends (`World.LEAD`), so it runs without stopping.
+Diagonals are real steps, a piece pushed against a wall next to a doorway slips into it, and a turn asked for while it moves waits for the end of the step.
+
 **Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times
 longer. They walk around furniture while there is another way, otherwise they break it; chairs and plants get trampled, with a stumble.
 
@@ -164,6 +170,7 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 
 ## Assets from AssetPipeline
+- **Breaking glass** (`assets/sfx/gc_own`): `$KPY -I tools/make_glass.py assets/sfx/gc_own`, synthesised, no samples.
 - **Furniture, weapons, traps:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
 - **Animations** start in `work/gc_infected` and `work/gc_marine` (Kimodo): choose the sample in `animations/selection.json` and import it with
   `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` makes the check sheet. Approved packages are never touched.

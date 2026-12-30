@@ -49,6 +49,7 @@ const MATS := {      # splinter colours by material
 	"plastic": [Color(0.12, 0.13, 0.16), Color(0.7, 0.72, 0.74), Color(0.1, 0.16, 0.32)],
 	"cloth": [Color(0.12, 0.2, 0.42), Color(0.72, 0.68, 0.55), Color(0.3, 0.2, 0.13)],
 	"clay": [Color(0.55, 0.56, 0.6), Color(0.11, 0.07, 0.04), Color(0.12, 0.3, 0.1)],
+	"glass": [Color(0.55, 0.70, 0.74), Color(0.75, 0.86, 0.88), Color(0.36, 0.48, 0.52)],
 	"wall": [Color(0.55, 0.56, 0.56), Color(0.4, 0.42, 0.43)],
 }
 
@@ -585,6 +586,14 @@ func wreck(f: Dictionary, area: Rect2) -> void:
 	if f.type in ["rack", "copier"]:
 		puff("volts", c, Vector3.UP, 1.0)
 	shake = maxf(shake, 0.05 if d.has("light") else 0.16)
+
+
+## Pieces of a pane falling into the room.
+func glass(p: Vector3, dir: Vector2, size: Vector2, n: int) -> void:
+	var d := Vector3(dir.x, 0, dir.y)
+	var side := Vector3(-d.z, 0, d.x)
+	for i in n:
+		debris.add(p + side * randf_range(-0.5, 0.5) * size.x + Vector3(0, randf_range(-0.5, 0.5) * size.y, 0) + d * 0.06, d * randf_range(0.3, 1.6) + _rnd() * 0.4, Vector3(randf_range(0.02, 0.09), 0.006, randf_range(0.02, 0.07)), MATS.glass.pick_random(), 14.0)
 
 
 func door_burst(p: Vector3, dir: Vector2) -> void:

@@ -12,6 +12,9 @@ class Hull:
 	func face(n: Vector2) -> float:
 		return absf(n.x) * half.x + absf(n.y) * half.y
 
+const PANE := [Vector2(0.34, 0.80), 0.37, 1.45]      # glass of a door leaf: size, distance from the middle, height
+const WEAR := [0.0, 0.22, 0.50, 0.68, 0.84, 1.0]      # what the glass looks like after each stage: cracks, more cracks, holes, splinters
+
 static var _boxes := {}
 
 static func box_of(type: String) -> AABB:
@@ -124,6 +127,7 @@ func build(r: Room) -> void:
 		node.add_child(prop("exit_frame" if is_exit else e.type + "_frame"))
 		var leaf := prop("door" if is_exit else e.type)
 		node.add_child(leaf)
+		var glass := panes(leaf) if e.type in ["door", "exit"] else []
 		var l := OmniLight3D.new()
 		l.light_color = Color(0.2, 1, 0.4) if is_exit else Color(1, 0.15, 0.08)
 		l.light_energy = 1.4
@@ -142,7 +146,7 @@ func build(r: Room) -> void:
 			sign3d.modulate = Color(0.45, 1.0, 0.6)
 			sign3d.position = Vector3(0, 2.32, 0.16)
 			node.add_child(sign3d)
-		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "bang": 0.0, "open": false})
+		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "glass": glass, "wear": 0.0, "open": false})
 	for f in r.furn.values():
 		add_furn(f)
 	for i in r.rooms.size():
@@ -269,6 +273,8 @@ func place_furn(f: Dictionary, dur: float) -> void:
 	var pos := Vector3(mid.x, 0, mid.y)
 	var yaw: float = f.rot * PI / 2
 	var m: Node3D = n.get_node("M")
+	if n.has_meta("tw") and n.get_meta("tw").is_valid():      # the previous movement may still be ending: this one takes over
+		n.get_meta("tw").kill()
 	var mt := Transform3D.IDENTITY
 	if f.toppled:
 		var d: Dictionary = DB.FURN[f.type]
@@ -279,6 +285,7 @@ func place_furn(f: Dictionary, dur: float) -> void:
 		m.transform = mt
 		return
 	var tw := create_tween().set_parallel()
+	n.set_meta("tw", tw)
 	tw.tween_property(n, "position", pos, dur)
 	tw.tween_property(n, "rotation:y", n.rotation.y + angle_difference(n.rotation.y, yaw), dur)
 	tw.tween_property(m, "transform", mt, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -349,11 +356,51 @@ func highlight(id: int, on: bool) -> void:
 		mi.material_overlay = m
 
 
+## Glass in the openings of a door model.
+static func panes(leaf: Node3D) -> Array:
+	var out := []
+	for s: float in [-1.0, 1.0]:
+		var q := QuadMesh.new()
+		q.size = PANE[0]
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://src/glass.gdshader")
+		m.set_shader_parameter("size", PANE[0])
+		m.set_shader_parameter("seed", randf() * 20.0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(s * PANE[1], PANE[2], 0)
+		leaf.add_child(mi)
+		out.append({"mat": m, "node": mi, "stage": 0, "late": randf_range(0.0, 0.25)})
+	return out
+
+
+## Blows on a closed door wear its glass out: 0 whole, 1 gone. Every computer does it on its own, it is only for show.
+func batter(i: int, amount: float, fx: Fx = null) -> void:
+	var e := entry_nodes[i]
+	if e.open or e.wear >= 1.0:
+		return
+	e.wear = minf(1.0, e.wear + amount)
+	for g: Dictionary in e.glass:                      # one leaf lasts a little longer than the other
+		var k: float = 1.0 if e.wear >= 1.0 else maxf(0.0, e.wear - g.late * (1.0 - e.wear))
+		var stage := int(k * (WEAR.size() - 1) + 0.0001)
+		if stage <= g.stage:
+			continue
+		g.stage = stage
+		g.mat.set_shader_parameter("wear", WEAR[stage])
+		var p: Vector3 = g.node.global_position
+		Sfx.at("glass_break" if stage >= 3 else "glass_crack", p)
+		if fx and stage >= 3:
+			fx.glass(p, room.entries[i].dir, PANE[0], 9)
+
+
 ## The door gives way: it falls into the room if there is space, otherwise it breaks against the furniture propping it.
 func open_entry(i: int, fx: Fx = null) -> void:
 	var e := entry_nodes[i]
 	if e.open:
 		return
+	batter(i, 1.0, fx)
 	e.open = true
 	var leaf: Node3D = e.leaf
 	var en: Dictionary = room.entries[i]

@@ -3,6 +3,7 @@ extends RefCounted
 ## A floor of the building as pure data: rooms, grid, furniture, entrances, items and path field. No nodes: identical on every peer from the same seed.
 
 const CELL := 0.5
+const TURNS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]
 enum { FREE, LOW, HIGH, WALL }          # WALL: inner wall, cannot be broken
 const MIN_ROOM := 13
 const DIRS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
@@ -350,8 +351,9 @@ func rotated_cell(id: int) -> Vector2i:
 	var a := footprint(f.type, f.rot, f.toppled)
 	var b := Vector2i(a.y, a.x)
 	var base: Vector2i = f.c + Vector2i(floori((a.x - b.x) / 2.0), floori((a.y - b.y) / 2.0))
-	for o in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
-		if can_place(id, f.type, base + o, (f.rot + 1) % 4, f.toppled):
+	var mid := area_of(f).get_center()
+	for o: Vector2i in TURNS:                             # next to a wall or to other furniture it shifts as much as it needs
+		if can_place(id, f.type, base + o, (f.rot + 1) % 4, f.toppled) and not walled(mid, (Vector2(base + o) + Vector2(b) * 0.5) * CELL):
 			return base + o
 	return Vector2i(-1, -1)
 

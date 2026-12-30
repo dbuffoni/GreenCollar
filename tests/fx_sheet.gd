@@ -40,7 +40,7 @@ func _initialize() -> void:
 		w.phase_t = 0.0
 		w.fx.clear(); w.horde.list.clear(); w.hview.clear()
 		p.teleport(o); p.aim_yaw = PI / 2
-		p.stock.fill(0); w.cam.size = 6.0; w.cam_target = 0.35; w.cam_yaw = 0.35
+		p.bag.clear(); w.cam.size = 6.0; w.cam_target = 0.35; w.cam_yaw = 0.35
 		var wi := -1
 		for i in DB.WEAPONS.size():
 			if DB.WEAPONS[i].id == id: wi = i

@@ -1,7 +1,8 @@
 class_name Profile
 extends Control
-## Career: character, points, rank and permanent benefits. Opens from the main menu only, so nothing changes during a run.
+## Personnel file: name, points, rank, record of service and permanent benefits. Opens from the main menu only, so nothing changes during a run.
 signal closed
+signal register(rename: bool)      # to the staff register: another name, or another person
 
 var levels: Array = []         # one array of three buttons for each branch
 var back: Button
@@ -22,13 +23,13 @@ func _ready() -> void:
 	v.custom_minimum_size.x = 1240
 	v.add_theme_constant_override("separation", 12)
 	c.add_child(v)
-	_label(v, "PERSONNEL FILE", 44, Color(1.0, 0.36, 0.28))
+	label(v, "PERSONNEL FILE", 26, Color(1.0, 0.36, 0.28))
+	label(v, Save.name_of() if Save.name_of() != "" else "No name", 44, Color.WHITE)
 	var hero: Dictionary = DB.HEROES[DB.hero_of(str(Save.option("character", "")))]
-	_label(v, "%s  -  %s" % [hero.name, hero.desc], 22, Color(0.8, 0.85, 0.95))
-	_label(v, "%s  -  Advantage: %s" % [hero.code, hero.perk], 17, Color(0.6, 0.66, 0.75))
+	label(v, "On duty as %s, %s  -  Advantage: %s" % [hero.name, hero.desc.to_lower(), hero.perk.to_lower()], 17, Color(0.6, 0.66, 0.75))
 	var total := Save.points()
 	var r := Balance.rank(total)
-	_label(v, Balance.RANKS[r][1].to_upper(), 34, Color(1.0, 0.92, 0.7))
+	label(v, Balance.RANKS[r][1].to_upper(), 34, Color(1.0, 0.92, 0.7))
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 14
@@ -38,11 +39,12 @@ func _ready() -> void:
 		var from: int = Balance.RANKS[r][0]
 		var to: int = Balance.RANKS[r + 1][0]
 		bar.value = 100.0 * (total - from) / (to - from)
-		_label(v, "%s points   -   %s more to become %s" % [Balance.num(total), Balance.num(to - total), Balance.RANKS[r + 1][1]], 19, Color.WHITE)
+		label(v, "%s points   -   %s more to become %s" % [Balance.num(total), Balance.num(to - total), Balance.RANKS[r + 1][1]], 19, Color.WHITE)
 	else:
 		bar.value = 100.0
-		_label(v, "%s points   -   There is nobody above you" % Balance.num(total), 19, Color.WHITE)
-	_spare = _label(v, "", 20, Color(1.0, 0.8, 0.35))
+		label(v, "%s points   -   There is nobody above you" % Balance.num(total), 19, Color.WHITE)
+	_service(v)
+	_spare = label(v, "", 20, Color(1.0, 0.8, 0.35))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	v.add_child(row)
@@ -51,23 +53,48 @@ func _ready() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 8)
 		row.add_child(col)
-		_label(col, Balance.BENEFITS[i].name.to_upper(), 22, Perks.CATS[i].color)
+		label(col, Balance.BENEFITS[i].name.to_upper(), 22, Perks.CATS[i].color)
 		var line := []
 		for l in 3:
-			line.append(_button(col, "", _take.bind(i, l), 74))
+			line.append(button(col, "", _take.bind(i, l), 74))
 		levels.append(line)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 18)
 	v.add_child(foot)
-	reset = _button(foot, "Redistribute benefits (free)", func() -> void:
+	reset = button(foot, "Redistribute benefits", func() -> void:
 		Save.set_benefits([0, 0, 0, 0])
 		_show(), 50)
-	back = _button(foot, "Back to menu", closed.emit, 50)
+	button(foot, "Change name", register.emit.bind(true), 50)
+	button(foot, "Change person", register.emit.bind(false), 50)
+	back = button(foot, "Back to menu", closed.emit, 50)
 	_show()
 	back.grab_focus()
 
 
-func _label(to: Control, text: String, size_px: int, col: Color) -> Label:
+## What they have done so far, in two rows of figures.
+func _service(v: Control) -> void:
+	var since := Save._int(Save.read("who", "since", 0))
+	var hero := Save.favourite(DB.HEROES.map(func(h: Dictionary) -> String: return h.id))
+	var arm := Save.favourite(DB.WEAPONS.map(func(w: Dictionary) -> String: return w.id))
+	var facts := [["Hired on", Time.get_date_string_from_unix_time(since) if since > 0 else "Nobody knows"], ["Time on duty", Save.hours(Save.num("seconds"))],
+		["Runs", Balance.num(Save.num("runs"))], ["Floors cleared", Balance.num(Save.num("floors"))], ["Best floor", str(Save.num("best_floor"))],
+		["Zombies, with the team", Balance.num(Save.num("zombies"))], ["Best streak", Balance.num(Save.num("best_streak"))], ["Roof reached", Balance.num(Save.num("escapes"))],
+		["Usual character", DB.HEROES[DB.hero_of(hero)].name if hero != "" else "None yet"], ["Usual weapon", DB.WEAPONS[DB.weapon(arm)].name if arm != "" else "None yet"]]
+	var g := GridContainer.new()
+	g.columns = 5
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for f: Array in facts:
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override("separation", -2)
+		g.add_child(c)
+		label(c, f[1], 21, Color.WHITE)
+		label(c, f[0], 14, Color(0.55, 0.6, 0.7))
+
+
+static func label(to: Control, text: String, size_px: int, col: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -77,7 +104,7 @@ func _label(to: Control, text: String, size_px: int, col: Color) -> Label:
 	return l
 
 
-func _button(to: Control, text: String, f: Callable, tall: float) -> Button:
+static func button(to: Control, text: String, f: Callable, tall: float) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size.y = tall

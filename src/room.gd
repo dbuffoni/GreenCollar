@@ -72,12 +72,13 @@ func _layout(rng: RandomNumberGenerator) -> void:
 		themes.append(th[i % th.size()])
 		id = _furnish(rng, id, rooms[i], DB.THEMES[themes[i]])
 	start = nearest_free(Vector2(rooms[order[1]].get_center()) * CELL)
-	# items: a weapon in almost every room, traps here and there
-	for i in rooms.size():
-		if i != order[1]:
-			_item(rng, rooms[i], "weapon", DB.random_of(DB.WEAPONS, rng, level, 1))
-		if rng.randf() < 0.7:
-			_item(rng, rooms[i], "trap", DB.random_of(DB.TRAPS, rng, level))
+	# items: something secondary in every room but the first, and ammo in two of them
+	var away := order.filter(func(i: int) -> bool: return i != order[1])
+	for i: int in away:
+		var s := DB.secondary(rng, level)
+		_item(rng, rooms[i], s[0], s[1])
+	for k in Arsenal.BOXES:
+		_item(rng, rooms[away[k % away.size()]], "ammo", 0)
 
 
 func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle would not use the floor seed
@@ -314,6 +315,41 @@ func can_place(id: int, type: String, c: Vector2i, rot: int, toppled: bool) -> b
 	return true
 
 
+## Everything that moves if this furniture takes one step: itself and, one after the other, whatever is in the way. Empty if a wall stops it.
+func train(id: int, d: Vector2i) -> Array[int]:
+	var all: Array[int] = [id]
+	var k := 0
+	while k < all.size():
+		var r := rect_of(furn[all[k]])
+		k += 1
+		for y in range(r.position.y + d.y, r.end.y + d.y):
+			for x in range(r.position.x + d.x, r.end.x + d.x):
+				var c := Vector2i(x, y)
+				if not inside(c) or reserved[idx(c)]:
+					return []
+				var i := idx(c)
+				if kind[i] != FREE and owner_id[i] < 0:
+					return []
+				if owner_id[i] >= 0 and not all.has(owner_id[i]):
+					all.append(owner_id[i])
+	if d.x and d.y:                                       # diagonally it must not cut through a corner
+		for e: Vector2i in [Vector2i(d.x, 0), Vector2i(0, d.y)]:
+			var part := train(id, e)
+			if not part.is_empty() and part.all(func(o: int) -> bool: return all.has(o)):
+				return all
+		return []
+	return all
+
+
+## Moves several pieces together: first they all leave their cells, then they all take the new ones.
+func shift(ids: Array[int], d: Vector2i) -> void:
+	for id in ids:
+		_stamp(furn[id], false)
+	for id in ids:
+		furn[id].c += d
+		_stamp(furn[id], true)
+
+
 func _stamp(f: Dictionary, on: bool) -> void:
 	var r := rect_of(f)
 	var k := FREE
@@ -543,6 +579,19 @@ func compute_flow(targets: Array, on_foot := false) -> void:
 		d += 1
 
 
+## The way to a point for anyone on foot (next cell of every cell), leaving the horde's own untouched: arrays are shared, so it works on new ones.
+func way_to(p: Vector2) -> PackedInt32Array:
+	var d := dist
+	var n := next
+	dist = PackedInt32Array()
+	next = PackedInt32Array()
+	compute_flow([cell_of(p)], true)
+	var out := next
+	dist = d
+	next = n
+	return out
+
+
 func _enter_cost(i: int, on_foot: bool) -> int:
 	if kind[i] == FREE or kind[i] == WALL:      # WALL: only a target standing right on the edge of a wall
 		return 0
@@ -552,8 +601,8 @@ func _enter_cost(i: int, on_foot: bool) -> int:
 	return 2500 + int(f.hp * 0.5)
 
 
-## 2D ray: distance covered before a wall or tall furniture (low furniture does not stop shots).
-func ray(o: Vector2, d: Vector2, maxd: float) -> float:
+## 2D ray: distance covered before a wall or tall furniture (low furniture does not stop shots). open: 1 = through furniture, 2 = through inner walls too.
+func ray(o: Vector2, d: Vector2, maxd: float, open := 0) -> float:
 	var t := 0.0
 	while t < maxd:
 		var p := o + d * t
@@ -561,7 +610,7 @@ func ray(o: Vector2, d: Vector2, maxd: float) -> float:
 		if not inside(c):
 			if not _near_open(p):
 				return t
-		elif kind[c.y * w + c.x] >= HIGH:
+		elif kind[c.y * w + c.x] >= HIGH and (open == 0 or open == 1 and kind[c.y * w + c.x] == WALL):
 			return t
 		t += 0.12
 	return maxd

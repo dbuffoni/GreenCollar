@@ -15,7 +15,7 @@ func _initialize() -> void:
 	var w: World = main.world
 	var p := w.me()
 	w.god = true
-	p.bot = null; p.stock.fill(0)
+	p.bot = null; p.bag.clear()
 	main.get_viewport().scaling_3d_scale = 1.0
 	var sheet := Image.create(W * 5, H * (args.size() - 1), false, Image.FORMAT_RGB8)
 	for row in args.size() - 1:

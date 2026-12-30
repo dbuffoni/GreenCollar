@@ -33,7 +33,7 @@ func _initialize() -> void:
 		reset()
 		var d: Dictionary = DB.WEAPONS[i]
 		var z := zed(o + Vector2(1.4, 0)); var z2 := zed(o + Vector2(1.6, 0.35))
-		p.ammo[i] = [d.mag, d.reserve]; p.weapon = i; p.special = maxi(i, 1) ; p.cooldown = 0.0
+		p.ammo[i] = [d.mag, d.reserve]; p.weapon = i; p.cooldown = 0.0
 		for k in 4:
 			var dirs := PackedVector2Array()
 			for j in d.pellets: dirs.append(Vector2(1, 0).rotated(deg_to_rad(randf_range(-d.spread, d.spread))))
@@ -45,7 +45,7 @@ func _initialize() -> void:
 		reset()
 		var d: Dictionary = DB.TRAPS[i]
 		var c := Room.cell_of(o)
-		w.sv_trap(i, c, 0)
+		w._put_trap(1, i, c, 0)
 		await process_frame
 		var mid := (Vector2(c) + Vector2(World.trap_size(i, 0)) * 0.5) * Room.CELL
 		for t in w.traps.values(): t.cd = 0.0
@@ -61,13 +61,13 @@ func _initialize() -> void:
 		p.teleport(o)
 	reset()
 	var c := Room.cell_of(o)
-	w.sv_trap(2, c, 0); w.sv_trap(0, c + Vector2i(2, 0), 0)
+	w._put_trap(1, 2, c, 0); w._put_trap(1, 0, c + Vector2i(2, 0), 0)
 	var far := zed((Vector2(c) + Vector2(0.3, 2.7)) * Room.CELL); var near := zed((Vector2(c) + Vector2(3, 1)) * Room.CELL)
 	for t in w.traps.values(): t.cd = 0.0
 	await create_timer(0.4).timeout
 	ok(w.traps.size() == 2 and far.hp < 500.0, "water + electricity: the shock runs through the puddle")
 	reset()
-	w.sv_trap(3, c + Vector2i(2, 0), 0); await process_frame
+	w._put_trap(1, 3, c + Vector2i(2, 0), 0); await process_frame
 	w.sv_fire(10, o + Vector2(0, 0.7), PackedVector2Array([Vector2(1, 0)]))
 	var on := zed((Vector2(c) + Vector2(3.5, 1.5)) * Room.CELL)
 	await create_timer(0.5).timeout

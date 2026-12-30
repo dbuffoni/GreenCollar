@@ -9,7 +9,7 @@ const MEMOS: Array[Dictionary] = [
 		"text": "You may leave early today! Anyone who feels the urge is asked to have another coffee."},
 	{"id": "wet", "name": "Freshly Mopped Floor", "desc": "Zombies keep slipping", "lvl": 2,
 		"text": "Caution, slippery floor. Injuries after death are not covered."},
-	{"id": "stock", "name": "Warehouse Clearance", "desc": "More weapons and traps, but a denser horde", "lvl": 2, "spawn": 1.3,
+	{"id": "stock", "name": "Warehouse Clearance", "desc": "More ammo and traps, but a denser horde", "lvl": 2, "spawn": 1.3,
 		"text": "Everything must go. You too, if possible before midnight."},
 	{"id": "gas", "name": "Spoiled Canteen", "desc": "One zombie in six explodes when it dies", "lvl": 3,
 		"text": "The dish of the day has been withdrawn. Anyone who already ate it should stay away from colleagues."},

@@ -316,7 +316,31 @@ def table():      # 5x2, meeting table
     for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.8, -.24, 4)): box((x, y, .762), (.21, .29, .008), "paper", 0, (0, 0, r))
     cyl((-.4, .22, .81), .036, .1, "white"); box((-.75, .22, .77), (.33, .23, .018), "black", .004); box((-.75, .345, .87), (.33, .02, .21), "black", .004, (-14, 0, 0))
 
-ALL = [rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
+def ammo():      # a box of stationery that rattles: rounds for every main weapon
+    box((0, 0, .11), (.34, .22, .20), "oak", .012); box((0, 0, .215), (.36, .24, .03), "green", .008)
+    box((0, -.112, .11), (.20, .006, .10), "paper", 0); box((0, -.117, .11), (.12, .004, .02), "red", 0)
+    for x in (-.10, -.05, 0, .05, .10): cyl((x, .02, .25), .016, .07, "yellow", r2=.010)
+
+def phone():     # desk telephone, handset on top
+    box((0, 0, .035), (.24, .26, .07), "red", .02); box((0, -.03, .075), (.13, .13, .02), "paper", .004)
+    for x in (-.04, 0, .04):
+        for y in (-.07, -.03, .01): box((x, y, .088), (.024, .024, .012), "black", .003)
+    box((0, .085, .10), (.30, .05, .04), "black", .015); box((-.13, .085, .085), (.05, .07, .05), "black", .015); box((.13, .085, .085), (.05, .07, .05), "black", .015)
+    box((0, -.115, .078), (.03, .015, .012), "redglow", 0)
+
+def coffee():    # glass jug, full
+    cyl((0, 0, .10), .10, .18, "wood2", r2=.085); cyl((0, 0, .20), .087, .03, "black", r2=.07); cyl((0, 0, .225), .05, .025, "black")
+    cyl((0, 0, .015), .104, .03, "steel"); box((0, .13, .12), (.03, .03, .16), "black", .01); box((0, .105, .19), (.03, .06, .025), "black", .008); box((0, .105, .05), (.03, .06, .025), "black", .008)
+
+def soda():      # a can that has been shaken all morning
+    cyl((0, 0, .11), .062, .19, "red"); cyl((0, 0, .212), .062, .015, "steel", r2=.05); cyl((0, 0, .008), .05, .016, "steel", r2=.062)
+    cyl((0, 0, .11), .0635, .045, "paper"); box((0, .012, .222), (.018, .036, .006), "steel", 0)
+
+def toner():     # printer cartridge with a fuse nobody asked for
+    box((0, 0, .06), (.36, .13, .11), "black", .015); cyl((0, -.05, .05), .035, .33, "grey", "X"); box((0, .02, .118), (.16, .07, .01), "paper", 0)
+    box((-.165, 0, .07), (.03, .14, .13), "blue", .008); cyl((.12, .02, .15), .008, .08, "yellow"); cyl((.12, .02, .195), .012, .015, "redglow")
+
+ALL = [ammo, phone, coffee, soda, toner, rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
        water, oil, tacks, tripwire, copybomb, vending, fan, sentry, decoy, laser, turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
 os.makedirs(OUT, exist_ok=True)
 for f in ALL:

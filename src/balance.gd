@@ -21,6 +21,10 @@ const PICK_SECS := 30.0          # in a team, a card is drawn at random for whoe
 
 const ENDING_SECS := 12.0        # how long the final screen stays before a new run
 
+# ---------- furniture ----------
+const HAUL := 1.2                # how much faster furniture moves than the times in DB.FURN
+const HAUL_MORE := 0.8           # speed left for every further piece shoved along
+
 # ---------- horde ----------
 ## A gentle first floor, and 19 arrivals at the start of floor 10. Bots alone clear floor 1 about one time in three; people should do better.
 ## Arrivals every 10 s = (base + per_floor * floor + s * per_sec) * team;  alive together = min(alive * arrivals, MAX_ALIVE).

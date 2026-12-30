@@ -18,10 +18,17 @@ var pause: Control
 var dev: Control
 var review: Review
 var picker: Picker
+var locker: Locker
+var arm := ""                  # main weapon from the command line, for tests; empty = the one chosen in the menu
+var _arm: Button
 var profile: Profile
+var register: Register
+var _name: Button
+var _since := 0.0              # when this game started, for the time on duty
 var tale: Control
 var _next := Callable()        # what the story was delaying
 var _file: Button
+var _play: Button
 const STORY := """The parent company, Overmore Inc., ships a modified coffee to one of its branches. It is meant to make employees want to stay in the office and work 24 hours a day. The project is called Project Evergreen, and it works too well: the employees work themselves to death, and then carry on as zombies.
 
 Head office knows what happened. At night it sends in up to four HR interns, hired and shipped out without even time to change clothes. It is a suicide mission: climb the building and clean it up before the union finds out. If they are discovered, the company will deny ever sending them."""
@@ -51,6 +58,7 @@ func _ready() -> void:
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
 		elif a.begins_with("hero="): hero = a.substr(5)
+		elif a.begins_with("weapon="): arm = a.substr(7)
 		elif a.begins_with("port="): port = int(a.substr(5))
 		elif a.begins_with("tune="): Balance.tune(a.substr(5))
 		elif a.begins_with("floor="): first = int(a.substr(6))
@@ -226,8 +234,10 @@ func _menu() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v: Control = o[1]
 	v.custom_minimum_size.x = 620
+	_name = _button(v, "", _open_register.bind(false))
 	record = _text(v, 17)
-	_button(v, "Play alone", func() -> void: _tell(_solo)).grab_focus()
+	_play = _button(v, "Play alone", func() -> void: _tell(_solo))
+	_play.grab_focus()
 	_button(v, "Host a game (up to 4)", func() -> void: _tell(_host))
 	ip = LineEdit.new()
 	ip.text = Save.option("address", "127.0.0.1")
@@ -239,11 +249,11 @@ func _menu() -> void:
 	_button(v, "Join a game", func() -> void: _tell(func() -> void: _join(ip.text.strip_edges())))
 	var line := _row(v)
 	_who = _button(line, "", _pick)
-	_file = _button(line, "Profile and career", _open_profile)
+	_arm = _button(line, "", _open_locker)
+	_file = _button(v, "Profile and career", _open_profile)
 	line = _row(v)
 	_button(line, "The story", func() -> void: _tell(Callable(), true))
 	_button(line, "Developer mode", func() -> void: _dev(true))
-	_who_text()
 	_options(v)
 	_button(v, "Quit", get_tree().quit)
 	status = _text(v, 18)
@@ -277,11 +287,18 @@ func _menu() -> void:
 	_options(p[1])
 	_button(p[1], "Back to menu", func() -> void: _back("Press H during a game for the controls"))
 	_home()
+	_welcome()
+
+
+## The first time it asks for a name; with several people, who is playing. Somebody alone goes straight to the menu.
+func _welcome() -> void:
+	if not Save.off and (Save.people().size() != 1 or Save.name_of() == ""):
+		_open_register(false)
 
 
 ## Shows the story: before the first run of all, or whenever asked from the menu. Then goes on with "next".
 func _tell(next: Callable, again := false) -> void:
-	if not again and (Save.off or Save.option("story_seen", false)):
+	if not again and not Save.due("story"):
 		next.call()
 		return
 	_next = next
@@ -291,7 +308,7 @@ func _tell(next: Callable, again := false) -> void:
 
 
 func _told() -> void:
-	Save.set_option("story_seen", true)
+	Save.mark("story")
 	tale.visible = false
 	menu.visible = true
 	_play_button().grab_focus()
@@ -301,12 +318,14 @@ func _told() -> void:
 
 
 func _play_button() -> Button:
-	return menu.find_children("*", "Button", true, false)[0]
+	return _play
 
 
 ## The menu again, with what may have changed.
 func _home() -> void:
 	record.text = Save.summary()
+	_name.text = "On duty: %s" % (Save.name_of() if Save.name_of() != "" else "nobody in particular")
+	_who_text()
 	var n := Profile.spare()
 	_file.text = "Profile and career" + ("  (%d to choose)" % n if n > 0 else "")
 
@@ -321,6 +340,9 @@ func _open_profile() -> void:
 	profile = Profile.new()
 	cl.add_child(profile)
 	profile.closed.connect(_close_profile)
+	profile.register.connect(func(rename: bool) -> void:
+		_close_profile()
+		_open_register(rename))
 
 
 func _close_profile() -> void:
@@ -329,6 +351,30 @@ func _close_profile() -> void:
 	menu.visible = true
 	_home()
 	_file.grab_focus()
+
+
+## The staff register: who is playing. rename: straight to the name of who is already on duty.
+func _open_register(rename: bool) -> void:
+	if register or world:
+		return
+	menu.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	register = Register.new()
+	cl.add_child(register)
+	if rename:
+		register.ask(Save.active())
+	register.done.connect(_close_register)
+	register.hired.connect(_close_register)
+
+
+func _close_register() -> void:
+	register.get_parent().queue_free()
+	register = null
+	menu.visible = true
+	_home()
+	_play_button().grab_focus()
 
 
 ## Character choice: it is saved and applies alone and online.
@@ -355,8 +401,37 @@ func _unpick() -> void:
 	_who.grab_focus()
 
 
+## Main weapon choice: like the character, it is saved and applies alone and online.
+func _open_locker() -> void:
+	if locker or world:
+		return
+	menu.visible = false
+	var cl := CanvasLayer.new()
+	cl.layer = 6
+	add_child(cl)
+	locker = Locker.new()
+	locker.now = my_weapon()
+	cl.add_child(locker)
+	locker.chosen.connect(func(i: int) -> void:
+		Save.set_option("weapon", DB.WEAPONS[i].id)
+		locker.get_parent().queue_free()
+		locker = null
+		_who_text()
+		menu.visible = true
+		_arm.grab_focus())
+
+
+func my_weapon() -> int:
+	if arm != "":
+		return maxi(1, DB.weapon(arm))
+	if bot:                                        # bots try all the ones they have unlocked
+		return Arsenal.mains().filter(func(i: int) -> bool: return Arsenal.allowed(i, Save.points())).pick_random()
+	return Arsenal.pick(str(Save.option("weapon", "")), Save.points())
+
+
 func _who_text() -> void:
 	_who.text = "Character: %s" % DB.HEROES[my_hero()].name
+	_arm.text = "Weapon: %s" % DB.WEAPONS[my_weapon()].name
 
 
 func my_hero() -> int:
@@ -443,6 +518,9 @@ func _start() -> void:
 	world.name = "World"
 	world.bot_mode = bot
 	world.hero = my_hero()
+	world.badge = Save.name_of()
+	_since = clock
+	world.main_weapon = my_weapon()
 	world.total = Save.points()
 	world.benefits = Save.benefits()
 	world.bench = bench
@@ -465,6 +543,7 @@ func _start() -> void:
 func _back(msg: String) -> void:
 	_pause(false)
 	if world:
+		_clock_out()
 		world.queue_free()
 		world = null
 		get_node("Hud").queue_free()
@@ -474,8 +553,24 @@ func _back(msg: String) -> void:
 	status.text = msg
 
 
+## Time on duty, also for games left halfway. The hit test is not work.
+func _clock_out() -> void:
+	if world and trial == "" and bench == 0:
+		Save.add("seconds", int(clock - _since))
+		Save.write()
+	_since = clock
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_clock_out()
+
+
 func _unhandled_input(e: InputEvent) -> void:
-	if profile and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+	if register and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		register.leave()
+		get_viewport().set_input_as_handled()
+	elif profile and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_close_profile()
 		get_viewport().set_input_as_handled()
 	elif tale.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
@@ -483,6 +578,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_unpick()
+		get_viewport().set_input_as_handled()
+	elif locker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		locker.chosen.emit(locker.now)
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("pause") and dev.visible:
 		_dev(false)

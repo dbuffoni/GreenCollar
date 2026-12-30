@@ -36,32 +36,53 @@ func _initialize() -> void:
 		if p.pos.distance_to(a) > 0.3: break
 	ok(p.pos.distance_to(a) > 0.3, "WASD moves")
 	p.teleport(w.room.nearest_free(Vector2(3, 3)))
-	ok(p.weapon == 0 and p.special < 0 and p.trap_count() <= 3, "you start with the revolver")
-	w._new_item("weapon", 3, p.pos, [])
-	await create_timer(0.3).timeout
-	ok(p.weapon == 3, "a weapon is picked up by walking over it")
-	await hold(KEY_1, 0.05)
-	ok(p.weapon == 0, "1 goes back to the revolver")
+	for i in w.items.keys(): w.cl_item_gone(i)
+	ok(p.weapon == p.main and p.main == DB.weapon("pistol") and p.bag.size() == 2, "you start with the main weapon in hand")
 	await hold(KEY_2, 0.05)
-	ok(p.weapon == 3, "2 takes the picked up weapon again")
-	await create_timer(0.5).timeout
-	w._new_item("weapon", 2, p.pos, [])
-	await create_timer(0.2).timeout
-	ok(p.weapon == 3, "another weapon is not picked up by itself")
+	ok(p.weapon == 0, "2 takes the revolver")
+	await hold(KEY_1, 0.05)
+	ok(p.weapon == p.main, "1 goes back to the main weapon")
+	await hold(KEY_TAB, 0.05)
+	ok(p.weapon == 0, "Tab swaps")
+	var bat := DB.weapon("bat")
+	var axe := DB.weapon("axe")
+	w._new_item("weapon", bat, p.pos, [])
+	await create_timer(0.3).timeout
+	ok(p.weapon == 0 and p.bag.size() == 3, "a bat goes into the backpack by walking over it")
+	await create_timer(0.4).timeout
+	w._new_item("weapon", axe, p.pos, [])
+	await create_timer(0.3).timeout
+	ok(p.bag.size() == 3 and p.bag[2][1] == bat, "with a full backpack an axe stays on the ground")
+	await hold(KEY_T, 0.05); await hold(KEY_T, 0.05)
+	ok(p.sel == 2, "T changes the selected item")
 	await hold(KEY_E, 0.05); await create_timer(0.2).timeout
-	ok(p.weapon == 2 and w.items.values().any(func(i): return i.kind == "weapon" and i.type == 3 and i.pos.distance_to(p.pos) < 1), "E swaps and leaves the other one on the ground")
+	ok(p.bag[2][1] == axe and w.items.values().any(func(i): return i.kind == "weapon" and i.type == bat and i.pos.distance_to(p.pos) < 1), "E swaps it with the selected one, left on the ground")
+	await hold(KEY_G, 0.1)
+	ok(p.weapon == axe, "G takes the axe in hand")
 	var spot := p.pos
-	p.teleport(w.room.nearest_free(w.room.start + Vector2(2, 2)))          # far from other weapons on the ground
-	p.ammo[2] = [1, 0]
+	p.teleport(w.room.nearest_free(w.room.start + Vector2(2, 2)))          # far from what is on the ground
+	p.ammo[axe] = [1, 0]; w.backpack.bags[1][2][2] = 1
 	await create_timer(0.3).timeout
 	click(MOUSE_BUTTON_LEFT, true); await create_timer(0.1).timeout; click(MOUSE_BUTTON_LEFT, false)
 	await create_timer(0.1).timeout
-	ok(p.weapon == 0 and p.special < 0, "out of ammo you go back to the revolver")
+	ok(p.weapon == p.main and p.special < 0, "it breaks, and the main weapon comes back")
 	p.teleport(spot); await create_timer(0.5).timeout
-	ok(p.weapon == 3, "and you can pick up again")
+	ok(p.special == bat, "and you can pick up again")
+	await hold(KEY_1, 0.05)
+	p.ammo[p.main] = [1, 0]; w.arsenal.kit[1].ammo = [1, 0]
+	await create_timer(0.4).timeout
+	click(MOUSE_BUTTON_LEFT, true); await create_timer(0.1).timeout; click(MOUSE_BUTTON_LEFT, false)
+	await create_timer(0.1).timeout
+	ok(p.weapon == 0 and p.ammo.has(p.main), "out of ammo you use the revolver, and the main weapon is not lost")
+	await hold(KEY_1, 0.05)
+	ok(p.weapon == 0, "it cannot be taken without ammo")
+	w._new_item("ammo", 0, p.pos, [])
+	await create_timer(0.6).timeout
+	ok(p.weapon == p.main and p.left_in(p.main) == 50, "a box puts it back in hand (%d rounds)" % p.left_in(p.main))
 	for i in 5:
 		w._new_item("trap", 1, p.pos, []); await create_timer(0.5).timeout
-	ok(p.trap_count() == 3, "never more than 3 traps")
+	ok(p.bag.size() == 3, "never more than 3 items")
+	p.sel = 1
 	var hud: Hud = main.get_node("Hud")
 	await hold(KEY_H, 0.05)
 	ok(hud.help.visible, "H opens the help")
@@ -76,11 +97,11 @@ func _initialize() -> void:
 	ok(w.cam_target != y, "C rotates the view")
 	ok(not p.ghost.visible, "no frame on the ground until it is needed")
 	key(KEY_G, true); await create_timer(0.1).timeout
-	var had := p.trap_count()
+	var had := p.bag.size()
 	var from := p.ghost.global_position
 	ok(p.ghost.visible and w.traps.is_empty(), "G held: you see where it will go, still nothing on the ground")
 	p.teleport(w.room.nearest_free(p.pos + Vector2(1.5, 1.5))); await process_frame; await process_frame
-	ok(p.ghost.global_position != from and p.trap_count() == had, "and you can move while holding it")
+	ok(p.ghost.global_position != from and p.bag.size() == had, "and you can move while holding it")
 	key(KEY_G, false); await create_timer(0.1).timeout
 	ok(not p.ghost.visible, "on release the frame disappears")
 	var placed := false                             # trap: find a free point in front of the player
@@ -93,7 +114,9 @@ func _initialize() -> void:
 	for i in w.room.furn.keys():                    # furniture: stand next to it, facing it
 		var r := w.room.rect_of(w.room.furn[i])
 		var mid := (Vector2(r.position) + Vector2(r.size) * 0.5) * Room.CELL
-		p.teleport(w.room.nearest_free(mid)); await process_frame; await process_frame
+		p.teleport(w.room.nearest_free(mid))
+		w.mouse_active = false                      # the camera is still catching up: the mouse would turn the aim away
+		p.aim_yaw = atan2(mid.x - p.pos.x, mid.y - p.pos.y); await process_frame; await process_frame
 		if p.hover >= 0 and not p._hold_for(p.hover, p.pos).is_empty(): break
 	if p.hover >= 0:
 		await hold(KEY_E, 0.05)

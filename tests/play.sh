@@ -12,5 +12,5 @@ for n in 1 2 3 4; do
 done
 for i in 1 2; do G solo bot leave=9999 speed=6 quit=$((290 + i * 15)) >"$D/solo$i" 2>&1 & done
 wait
-for f in "$D"/*; do echo "== $(basename "$f")"; grep -E 'OUTCOME|REPORT|SYNC|ERROR|at:' "$f" | sort | uniq -c | head -12; done
-! grep -qE 'SCRIPT ERROR|failed=[1-9]' "$D"/* && [ "$(grep -l 'SYNC ok=[1-9]' "$D"/host* | wc -l)" = 4 ] && grep -q 'OUTCOME' "$D"/host* && echo 'GAMES OK' || { echo 'GAMES FAILED'; exit 1; }
+for f in "$D"/*; do echo "== $(basename "$f")"; grep -E 'OUTCOME|REPORT|SYNC|ERROR|REFUSED|at:' "$f" | sort | uniq -c | head -12; done
+! grep -qE 'SCRIPT ERROR|failed=[1-9]|AMMO REFUSED' "$D"/* && [ "$(grep -l 'SYNC ok=[1-9]' "$D"/host* | wc -l)" = 4 ] && grep -q 'OUTCOME' "$D"/host* && echo 'GAMES OK' || { echo 'GAMES FAILED'; exit 1; }

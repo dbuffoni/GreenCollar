@@ -38,6 +38,8 @@ func _initialize() -> void:
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
 	hud._pick(0); await wait(0.2)
 	ok(p.offer.is_empty() and not p.swap and p.revealed >= 0 and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
+	ok(w.gadgets.shown and w.gadgets.vouchers[1] == 1, "then the voucher screen")
+	w.gadgets.sv_done()
 	await wait(2.4)
 	ok(w.level == 2 and w.phase == World.P.PREP, "on to floor 2")
 	for i in Perks.LIST.size():                          # the active abilities, one by one

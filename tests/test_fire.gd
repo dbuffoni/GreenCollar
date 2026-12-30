@@ -48,6 +48,7 @@ func _initialize() -> void:
 			z.pos = p.pos + Vector2.RIGHT.rotated((k - 2) * 0.12) * 0.9
 			out.append(z)
 		return out
+	w.backpack.put(1, "weapon", bat, 20, [])
 	ring.call(0)
 	w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]))
 	ok(w.horde.list.is_empty(), "bat: one swing floors five walkers on floor 6")

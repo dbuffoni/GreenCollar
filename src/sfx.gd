@@ -1,7 +1,7 @@
 class_name Sfx
 extends Node3D
 ## Game sounds. Sfx.at() at a point, Sfx.ui() without a position, Sfx.hold() continuous: lasts while somebody keeps calling it.
-## A sound missing from assets/sfx is simply silent. Sounds come from AssetPipeline (build_sfx.py), gc_own from tools/make_glass.py, see README.
+## A sound missing from assets/sfx is simply silent. Sounds come from AssetPipeline (build_sfx.py), gc_own from tools/make_sounds.py, see README.
 const GROUPS := ["gc_weapons", "gc_zombies", "gc_world", "gc_staff", "gc_own"]
 const VOICES := 40
 ## sound -> [volume in dB, shortest gap between two starts in s, voices at once]. The others: DEFAULT.
@@ -19,6 +19,7 @@ const MIX := {
 	"step": [-17.0, 0.1, 4], "pickup": [-8.0, 0.1, 2], "place": [-7.0, 0.1, 2], "tacks": [-9.0, 0.15, 2], "splash": [-12.0, 0.2, 2],
 	"shock": [-4.0, 0.15, 3], "blades": [-6.0, 0.2, 2], "laser": [-7.0, 0.12, 3], "decoy": [-3.0, 0.5, 2], "hurt": [-4.0, 0.4, 2],
 	"retch": [-1.0, 0.3, 2], "vomit": [0.0, 0.1, 2], "leap": [-4.0, 0.15, 3], "sabotage": [-3.0, 0.3, 2], "cut": [0.0, 0.1, 2], "grab": [1.0, 0.1, 2], "lift": [0.0, 0.1, 2],
+	"ring": [2.0, 0.3, 2], "soda": [0.0, 0.1, 2], "sticky": [-14.0, 0.09, 2], "beam": [-5.0, 0.2, 1], "stamp": [2.0, 0.1, 2], "suck": [1.0, 0.1, 2], "rise": [-3.0, 0.1, 3],
 	"click": [-8.0, 0.03, 2], "card": [-6.0, 0.03, 2], "alarm": [-5.0, 1.0, 1], "elevator": [-6.0, 1.0, 1], "exit": [-3.0, 1.0, 1],
 }
 ## Continuous sounds, in dB. The same ones that are .ogg in the package.
@@ -126,6 +127,10 @@ static func at2(n: String, p: Vector2, db := 0.0, pitch := 1.0) -> void:
 static func later(t: float, n: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if me:
 		me.get_tree().create_timer(t, false).timeout.connect(func() -> void: at(n, p, db, pitch))
+
+
+static func has(n: String) -> bool:
+	return me != null and me.stream(n) != null
 
 
 func _ok(n: String) -> bool:

@@ -54,7 +54,7 @@ func _initialize() -> void:
 	for i in 25: w.cl_died(60000, Vector2.RIGHT)
 	await process_frame
 	ok(w.goal_done(), "30 in a row: objective reached")
-	ok(w.items.size() == before + 1, "streak of 50: supplies arrive")
+	ok(w.items.size() == before + 2 and w.items.values().any(func(i: Dictionary) -> bool: return i.kind == "ammo"), "streak of 50: a box of ammo and something secondary")
 	for i in 40: w.cl_died(60000, Vector2.RIGHT)
 	await create_timer(0.1).timeout
 	w.combo_t = 0.05

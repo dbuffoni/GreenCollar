@@ -113,6 +113,12 @@ func _ready() -> void:
 	_make("fireball", 5, 60, 0.6, _fire_mat, 1.25, [0.5, 1.5], 180.0, [1.0, 6.5], Vector3(0, 2.5, 0), 4.5, [Color(1.0, 0.5, 0.15, 1.0), Color(0.7, 0.13, 0.02, 0.9), Color(0.08, 0.06, 0.06, 0.0)])
 	_make("pillar", 5, 30, 2.6, smoke, 1.3, [0.5, 1.8], 55.0, [0.8, 3.6], Vector3(0, 1.2, 0), 1.6, [Color(0.09, 0.085, 0.08, 0.0), Color(0.05, 0.047, 0.045, 0.9), Color(0.09, 0.09, 0.09, 0.0)])
 	_make("embers", 5, 40, 1.1, spark, Vector3(0.018, 0.07, 0.018), [0.4, 1.0], 80.0, [4.0, 13.0], Vector3(0, -9, 0), 0.8, [Color(1, 0.85, 0.5), Color(1, 0.25, 0.03)])
+	var fizz := StandardMaterial3D.new()
+	fizz.albedo_color = Color(0.72, 0.50, 0.28)
+	fizz.roughness = 0.2
+	_make("fizz", 12, 20, 0.7, fizz, Vector3(0.03, 0.06, 0.03), [0.4, 1.0], 28.0, [2.0, 7.0], Vector3(0, -10, 0), 0.5, [])
+	_make("toner", 26, 8, 1.7, smoke, 0.85, [0.5, 1.5], 80.0, [0.1, 0.7], Vector3(0, 0.1, 0), 0.6, [Color(0.02, 0.02, 0.03, 0.0), Color(0.03, 0.03, 0.04, 0.75), Color(0.05, 0.05, 0.06, 0.0)])
+	_make("flames", 24, 7, 0.6, _fire_mat, 0.5, [0.7, 1.2], 20.0, [0.6, 1.8], Vector3(0, 1.8, 0), 0.8, [Color(1.0, 0.55, 0.15, 0.9), Color(0.9, 0.2, 0.03, 0.8), Color(0.1, 0.07, 0.06, 0.0)])
 	_make("volts", 10, 16, 0.28, _volt_mat(), Vector3(0.012, 0.13, 0.012), [0.4, 1.0], 180.0, [2.0, 7.0], Vector3(0, -8, 0), 1.0, [])
 	_setup_light()
 	_stains = _quads("res://src/stain.gdshader", 200, false)
@@ -620,17 +626,20 @@ func _rnd() -> Vector3:
 
 # ---------- continuous jets ----------
 ## Flamethrower (hot) or extinguisher: one jet per player, alive while shots keep coming. reach: free space ahead.
-func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float) -> void:
-	var k := key * 2 + int(hot)
+func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float, green := false) -> void:
+	var k := key * 3 + int(hot) + int(green)
 	if not _streams.has(k):
 		var p: GPUParticles3D
 		if hot:
-			p = _emitter(240, 0.55, _fire_mat, 0.75, [0.16, 1.8], 6.0, [7.5, 9.5], Vector3(0, 2.2, 0), 1.5, [Color(0.55, 0.6, 1.0, 0.8), Color(1.0, 0.42, 0.09, 1.0), Color(0.8, 0.17, 0.02, 0.9), Color(0.09, 0.07, 0.07, 0.0)])
+			var tones := [Color(0.55, 0.6, 1.0, 0.8), Color(1.0, 0.42, 0.09, 1.0), Color(0.8, 0.17, 0.02, 0.9), Color(0.09, 0.07, 0.07, 0.0)]
+			if green:                                  # modified coffee
+				tones = [Color(0.7, 1.0, 0.8, 0.8), Color(0.12, 1.0, 0.22, 1.0), Color(0.03, 0.6, 0.12, 0.9), Color(0.05, 0.08, 0.05, 0.0)]
+			p = _emitter(240, 0.55, _fire_mat, 0.75, [0.16, 1.8], 6.0, [7.5, 9.5], Vector3(0, 2.2, 0), 1.5, tones)
 		else:
 			p = _emitter(260, 0.95, _pool.smoke[0].draw_pass_1.material, 0.8, [0.2, 2.0], 9.0, [6.0, 8.0], Vector3(0, -0.4, 0), 6.0, [Color(0.72, 0.75, 0.78, 0.9), Color(0.62, 0.65, 0.68, 0.6), Color(0.85, 0.88, 0.92, 0.0)])
 		add_child(p)
 		var l := OmniLight3D.new()
-		l.light_color = Color(1, 0.5, 0.15)
+		l.light_color = Color(0.2, 1.0, 0.3) if green else Color(1, 0.5, 0.15)
 		l.omni_range = 7.0
 		l.visible = false
 		add_child(l)

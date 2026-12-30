@@ -5,6 +5,7 @@ extends RefCounted
 signal hurt(id: int, clip: String, part: int, how: String, secs: float, dir: Vector2)      # reaction to the hit and lost parts (Gore)
 signal died(id: int, dir: Vector2)
 signal dropped(pos: Vector2)
+signal burnt(z: Z)                        # it was the fire that killed it, a green one
 signal exploded(pos: Vector2, radius: float)
 signal acted(z: Z, what: String)              # special action: "begin", "hit", "shot", "empty", "rage", "cancel"
 signal gripped(peer: int, id: int)            # id 0: free
@@ -16,6 +17,7 @@ enum S { BANG, ENTER, CHASE, ATTACK, BREAK, STUN, SHOCKED, FALLEN,    # SHOCKED 
 	BREAK_LOW, TRIP, TRIP_FALL,
 	ACT, ACT2 }                                       # low furniture; trips and recovers; trips and falls; own action; second action
 const RADIUS := Room.BODY
+const DRAG := 16.0           # how fast a push dies out: v² / (2 * DRAG) metres
 const MAX := Balance.MAX_ALIVE
 
 class Z:
@@ -63,6 +65,12 @@ class Z:
 	var trip_cd := 0.0
 	var look := 0.0                # next look at the bodies on the floor
 	var go := Vector2.ZERO         # momentum while tripping
+	var mark := 0.0                # extra damage taken from everyone (Highlighter)
+	var mark_t := 0.0
+	var pin := 0.0                 # seconds still fixed to the floor: it bites, but does not move, and the others have to go round it
+	var green := 0                 # who set it alight with green flames; for an ally, whose it is
+	var foe: Z = null              # allies only
+	var by_gadget := false         # the damage being dealt, or that killed it, comes from a gadget: it sets off nothing else
 
 var room: Room
 var list: Array[Z] = []
@@ -77,6 +85,9 @@ var roster: Array[int] = [0]      # types on duty (Shift.roster)
 var memo := {}                 # the floor's memo (Shift)
 var gear := {}                 # placed traps: id -> centre (for the Developer)
 var slick: Array[Vector3] = [] # wet floors: x, y, radius
+var lures := {}                # id -> {pos, r, next}: a phone is ringing there (Bombs)
+var pinned: Array[Z] = []
+var allies: Array[Z] = []      # converted by Project Evergreen: out of the list, so nothing counts, aims at or shoots them
 var focus := 0                 # the "fired" player: the horde follows only them
 var focus_t := 0.0
 var _next_id := 1
@@ -94,6 +105,9 @@ func setup(r: Room, level: int) -> void:
 	bodies.clear()
 	gear.clear()
 	slick.clear()
+	lures.clear()
+	pinned.clear()
+	allies.clear()
 	focus_t = 0.0
 	hold = false
 	hp_scale = Balance.hp_scale(level)
@@ -149,12 +163,28 @@ func tick(dt: float) -> void:
 			_hash[k].append(z)
 		else:
 			_hash[k] = [z]
+	pinned = list.filter(func(o: Z) -> bool: return o.pin > 0.0)
 	for z: Z in list.duplicate():                      # a guard can kill while we iterate
 		if z.hp > 0.0:
 			_step(z, dt)
 	for z in list.filter(func(o: Z) -> bool: return o.burn > 0.0):
 		z.burn -= dt
-		damage(z, 22.0 * dt, Vector2.ZERO, 0.0)
+		if damage(z, 22.0 * dt, Vector2.ZERO, 0.0) and z.green:
+			burnt.emit(z)
+
+
+## Gets up where this one fell, for player q.
+func ally(z: Z, q: int) -> Z:
+	var a := Z.new()
+	a.id = _next_id
+	_next_id = _next_id % 60000 + 1
+	a.type = z.type
+	a.pos = z.pos
+	a.yaw = z.yaw
+	a.green = q
+	a.state = S.CHASE
+	allies.append(a)
+	return a
 
 
 func _step(z: Z, dt: float) -> void:
@@ -163,6 +193,8 @@ func _step(z: Z, dt: float) -> void:
 	z.trip_cd -= dt
 	z.look -= dt
 	z.react -= dt
+	z.mark_t -= dt
+	z.pin -= dt
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
 		var depth: float = (z.pos - e.pos).dot(e.dir)
@@ -200,7 +232,7 @@ func _step(z: Z, dt: float) -> void:
 		z.go = z.go.move_toward(Vector2.ZERO, dt * (3.5 if z.state == S.TRIP_FALL else 1.2))
 	else:
 		z.act_cd -= dt
-		if z.act > 0.0 or (z.act_cd <= 0.0 and _special(z)):
+		if z.act > 0.0 or (z.act_cd <= 0.0 and z.pin <= 0.0 and _special(z)):
 			_acting(z, dt)
 			return
 		want = _stagger(z, _think(z), dt)
@@ -251,6 +283,33 @@ func _seen(z: Z, near: float, far: float) -> int:
 			far = d
 			best = p
 	return best
+
+
+## They are hurt like the others, but nobody pins them down, draws them in or talks them round.
+static func steady(z: Z) -> bool:
+	return DB.ZOMBIES[z.type].id in ["ceo", "janitor"]
+
+
+## Whoever is within r walks towards p, around furniture and walls.
+func lure(id: int, p: Vector2, r: float) -> void:
+	lures[id] = {"pos": p, "r": r, "next": room.way_to(p)}
+
+
+func _lured(z: Z) -> Variant:
+	for l: Dictionary in lures.values():
+		if z.pos.distance_to(l.pos) > l.r or steady(z):
+			continue
+		if z.pos.distance_to(l.pos) < 0.7:
+			z.yaw = lerp_angle(z.yaw, atan2(l.pos.x - z.pos.x, l.pos.y - z.pos.y), 0.2)
+			return Vector2.ZERO
+		var c := Room.cell_of(z.pos)
+		var j: int = l.next[room.idx(c)] if room.inside(c) else -1
+		if j < 0:
+			return (l.pos - z.pos).limit_length(1.0) * z.speed
+		if room.kind[j] != Room.FREE:
+			return _obstacle(z, j)
+		return (Room.center(Vector2i(j % room.w, j / room.w)) - z.pos).normalized() * z.speed
+	return null
 
 
 func _trap_near(z: Z) -> int:
@@ -480,6 +539,10 @@ func _think(z: Z) -> Vector2:
 		z.yaw = atan2(d.x, d.y)
 		return Vector2.ZERO
 	z.state = S.CHASE
+	if not lures.is_empty():
+		var there: Variant = _lured(z)
+		if there != null:
+			return there
 	var trap := _trap_near(z)
 	if trap != 0:
 		return (gear[trap] - z.pos).normalized() * z.speed
@@ -616,26 +679,42 @@ func _trip_on_bodies(z: Z) -> void:
 ## Furniture is about to take this space: whoever is there gets pushed away. False if there is no room (nothing moves).
 func make_way(id: int, c: Vector2i, rot: int, toppled: bool, d: Vector2) -> bool:
 	var f: Dictionary = room.furn[id]
-	var r := Rect2i(c, Room.footprint(f.type, rot, toppled))
-	var area := Rect2(Vector2(r.position) * Room.CELL, Vector2(r.size) * Room.CELL)
 	var old := [f.c, f.rot, f.toppled]
+	return _part([Rect2i(c, Room.footprint(f.type, rot, toppled))], d, room.set_furn.bind(id, c, rot, toppled), room.set_furn.bind(id, old[0], old[1], old[2]))
+
+
+## The same for several pieces that take one step together.
+func make_way_all(ids: Array[int], d: Vector2i) -> bool:
+	var rects: Array[Rect2i] = []
+	for id in ids:
+		var r := room.rect_of(room.furn[id])
+		r.position += d
+		rects.append(r)
+	return _part(rects, Vector2(d), room.shift.bind(ids, d), room.shift.bind(ids, -d))
+
+
+func _part(rects: Array[Rect2i], d: Vector2, place: Callable, back: Callable) -> bool:
 	var moved := []
 	for z in list:
-		if z.entry < 0 and not leaping(z) and z.pos.distance_squared_to(z.pos.clamp(area.position, area.end)) < RADIUS * RADIUS:
-			moved.append(z)
+		if z.entry >= 0 or leaping(z):
+			continue
+		for r in rects:
+			if z.pos.distance_squared_to(z.pos.clamp(Vector2(r.position) * Room.CELL, Vector2(r.end) * Room.CELL)) < RADIUS * RADIUS:
+				moved.append(z)
+				break
 	if moved.is_empty():
 		return true
 	if moved.size() > 5:                                 # the crush resists the push
 		return false
-	room.set_furn(id, c, rot, toppled)
+	place.call()
 	var to := []
 	for z: Z in moved:
 		var q := room.settle(z.pos + d * 0.1, RADIUS)
 		if not room.fits(q, RADIUS - 0.01) or room.walled(z.pos, q) or q.distance_to(z.pos) > 1.2:
-			room.set_furn(id, old[0], old[1], old[2])
+			back.call()
 			return false
 		to.append(q)
-	room.set_furn(id, old[0], old[1], old[2])
+	back.call()
 	for i in moved.size():
 		moved[i].pos = to[i]
 		moved[i].stun = maxf(moved[i].stun, 0.3)
@@ -668,7 +747,10 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		var m := d.length()
 		if m < 0.62 and m > 0.001 and p > 0:
 			v += d / m * (0.62 - m) * 14.0
-	z.kb = z.kb.move_toward(Vector2.ZERO, dt * 16.0)
+	z.kb = z.kb.move_toward(Vector2.ZERO, dt * DRAG)
+	if z.pin > 0.0:
+		z.kb = Vector2.ZERO
+		return
 	var step := v * dt
 	if z.entry >= 0:
 		var e := room.entries[z.entry]
@@ -685,11 +767,17 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		z.pos = e.pos + e.dir * depth + lat * clampf(r.dot(lat), -0.5, 0.5)
 		return
 	z.pos = room.slide(z.pos, step)
+	for o in pinned:
+		var d := z.pos - o.pos
+		if o != z and d.length_squared() < 0.36:
+			z.pos = room.slide(z.pos, (d.normalized() if d != Vector2.ZERO else Vector2.RIGHT) * (0.6 - d.length()))
 
 
 func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) -> bool:
 	if z.hp <= 0.0:
 		return false
+	if z.mark_t > 0.0:
+		dmg *= 1.0 + z.mark
 	z.hp -= dmg
 	var heavy: float = DB.ZOMBIES[z.type].get("kb", 1.0)
 	z.kb += dir * kb * heavy
@@ -745,6 +833,7 @@ func effects(z: Z, src: Dictionary) -> void:
 func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	var kills := 0
 	var hits := 0
+	var who := []
 	for z in in_radius(o, wpn.range):
 		var r := z.pos - o
 		var l := r.length()
@@ -754,9 +843,11 @@ func arc(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 			continue
 		hits += 1
 		effects(z, wpn)
-		if damage(z, wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn)}):
+		var dead := damage(z, wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn)})
+		who.append([z, dead, l])
+		if dead:
 			kills += 1
-	return {"end": minf(wpn.range, room.ray(o, d, wpn.range)), "hits": hits, "kills": kills, "pts": PackedVector2Array()}
+	return {"end": minf(wpn.range, room.ray(o, d, wpn.range)), "hits": hits, "kills": kills, "pts": PackedVector2Array(), "who": who}
 
 
 ## Lightning: takes the first on the line of fire (wide tolerance) and jumps to its neighbours.
@@ -772,11 +863,14 @@ func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 	var pts := PackedVector2Array()
 	var done := {}
 	var kills := 0
+	var who := []
 	while cur and done.size() < wpn.jumps:
 		done[cur.id] = true
 		pts.append(cur.pos)
 		effects(cur, wpn)
-		if damage(cur, wpn.dmg * mul, d, 0.0, wpn.stun):
+		var dead := damage(cur, wpn.dmg * mul, d, 0.0, wpn.stun)
+		who.append([cur, dead, cur.pos.distance_to(o)])
+		if dead:
 			kills += 1
 		var nxt: Z = null
 		var nd := 3.0
@@ -786,12 +880,13 @@ func chain(o: Vector2, d: Vector2, wpn: Dictionary, mul: float) -> Dictionary:
 				nd = q
 				nxt = z
 		cur = nxt
-	return {"end": bt if pts.size() > 0 else reach, "hits": 0, "kills": kills, "pts": pts}
+	return {"end": bt if pts.size() > 0 else reach, "hits": 0, "kills": kills, "pts": pts, "who": who}
 
 
-## Instant hit: returns {"end": distance, "hits": n, "kills": n}.
+## Instant hit: returns {"end": distance, "hits": n, "kills": n, "who": [[zombie, killed, distance], ...]}.
+## punch: whoever is closer than this does not slow the bullet down. cut: how much more often pieces come off.
 func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionary:
-	var reach := room.ray(o, d, wpn.range)
+	var reach := room.ray(o, d, wpn.range, wpn.get("open", 0))
 	var found: Array = []
 	for z in list:
 		var r := z.pos - o
@@ -801,16 +896,22 @@ func shoot(o: Vector2, d: Vector2, wpn: Dictionary, dmg_mul := 1.0) -> Dictionar
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	var kills := 0
 	var hits := 0
+	var held := 0
+	var who := []
 	for f in found:
-		var mul := pow(0.75, hits) * dmg_mul
+		var mul := pow(0.75, held) * dmg_mul
 		effects(f[1], wpn)
-		if damage(f[1], wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn) if dmg_mul > 0.0 else "", "near": f[0], "off": -(f[1].pos - o).cross(d)}):
+		var dead := damage(f[1], wpn.dmg * mul, d, wpn.kb, wpn.get("stun", 0.0), {"how": Gore.how(wpn) if dmg_mul > 0.0 else "", "near": f[0], "off": -(f[1].pos - o).cross(d), "cut": wpn.get("cut", 1.0)})
+		who.append([f[1], dead, f[0]])
+		if dead:
 			kills += 1
 		hits += 1
-		if hits > wpn.pierce:
+		if f[0] > wpn.get("punch", 0.0):
+			held += 1
+		if held > wpn.pierce:
 			reach = f[0]
 			break
-	return {"end": reach, "hits": hits, "kills": kills}
+	return {"end": reach, "hits": hits, "kills": kills, "who": who}
 
 
 func in_radius(p: Vector2, r: float) -> Array[Z]:
@@ -850,15 +951,16 @@ func in_rect(r: Rect2) -> Array[Z]:
 func snapshots() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = []
 	var i := 0
-	while i < list.size():
-		var n := mini(130, list.size() - i)
+	var all := list + allies
+	while i < all.size():
+		var n := mini(130, all.size() - i)
 		var b := PackedByteArray()
 		b.resize(n * 9)
 		for k in n:
-			var z := list[i + k]
+			var z := all[i + k]
 			b.encode_u16(k * 9, z.id)
 			b.encode_u8(k * 9 + 2, z.type)
-			b.encode_u8(k * 9 + 3, z.state)
+			b.encode_u8(k * 9 + 3, z.state | (HordeView.OURS if i + k >= list.size() else 0))
 			b.encode_u8(k * 9 + 4, int(fposmod(z.yaw, TAU) / TAU * 255.0))
 			b.encode_s16(k * 9 + 5, int(z.pos.x * 500.0))
 			b.encode_s16(k * 9 + 7, int(z.pos.y * 500.0))

@@ -89,7 +89,7 @@ func _shot(z: Horde.Z) -> void:
 	if who is Horde.Z:
 		w.horde.damage(who, 40.0, d, 2.5, 0.25, {"how": "shot"})
 	elif who is int:
-		w._hurt(who, DB.ZOMBIES[z.type].dmg)
+		w._hurt(who, DB.ZOMBIES[z.type].dmg, z.pos)
 	else:
 		var fid := w.furn_at(z.pos + d * (reach + 0.1))
 		if fid >= 0:
@@ -140,6 +140,7 @@ func wired(area: Rect2) -> Array[Horde.Z]:
 	for d: Dictionary in pools.values():
 		if d.kind == "wet" and d.pos.distance_to(d.pos.clamp(area.position, area.end)) < d.r:
 			out.append_array(w.horde.in_radius(d.pos, d.r))
+	out.append_array(w.zones.wired(area))
 	return out
 
 
@@ -148,7 +149,7 @@ func slippery(p: Vector2) -> bool:
 	for d: Dictionary in pools.values():
 		if d.kind == "wet" and d.pos.distance_squared_to(p) < d.r * d.r:
 			return true
-	return false
+	return w.zones.slippery(p)
 
 
 @rpc("authority", "call_local", "reliable")

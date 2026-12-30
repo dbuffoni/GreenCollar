@@ -14,7 +14,7 @@ const FACES := ["kick", "bang_claw"]        # sofas, counters and toppled furnit
 const QUEUE := 0.85        # beyond this distance from the door there is no reaching it: wait for a turn
 const DOOR_HALF := 0.13     # outer face of the door leaves, from the middle of the entrance (RoomView draws them 0.1 back)
 const JAMB := 0.10           # the steel frame sticks out this much further than the leaves
-const HALF := {"idle": 0.46, "bang_shoulder": 0.44, "ram": 0.44}      # half width of whatever touches first; fists: 0.30
+const HALF := {"idle": 0.46, "bang_shoulder": 0.44, "ram": 0.44}      # half width of whatever touches first; fists: 0.38
 const INSET := {"desk": 0.04, "sofa": 0.05, "copier": 0.10, "rack": 0.08, "fridge": 0.09, "table": 0.03}      # how far the mesh sits inside its cells
 const DEATHS := ["death", "death_back", "death_crumple", "death_spin"]
 
@@ -29,6 +29,9 @@ class Body:
 	var shadow: MultiMeshInstance3D
 	var buf := PackedFloat32Array()
 	var n := 0
+
+const OURS := 128            # bit of the state: it fights for us
+
 
 class V:
 	var body: Body
@@ -221,6 +224,8 @@ func clear() -> void:
 
 
 func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
+	var ours := state & OURS
+	state &= ~OURS
 	var v: V = items.get(id)
 	if v == null:
 		v = V.new()
@@ -238,7 +243,9 @@ func target(id: int, type: int, state: int, yaw: float, pos: Vector2) -> void:
 		if type == 0:
 			v.tint *= SHIRTS[(id * 5 + id / 6) % SHIRTS.size()]
 			v.size = 0.90 + 0.17 * fmod(id * 0.3247, 1.0)
-		v.armed = z.id == "guard"
+		if ours:
+			v.tint = Color(0.35, 1.5, 0.4)
+		v.armed = z.id == "guard" and not ours
 		_gait(id, v)
 		v.bite = _pick(BITES, id / 3)
 		v.bang = _pick(BANGS, id / 5)
@@ -270,7 +277,7 @@ func _lean(v: V, c: String) -> float:
 		return 0.0
 	var reach: float = r[5 if v.state == Horde.S.BREAK_LOW else 4] * DB.ZOMBIES[v.type].scale * v.size
 	if v.state == Horde.S.BANG:                    # too far to one side: it meets the frame before the leaves
-		var edge: float = 0.75 - HALF.get(c, 0.30) * DB.ZOMBIES[v.type].scale * v.size
+		var edge: float = 0.75 - HALF.get(c, 0.38) * DB.ZOMBIES[v.type].scale * v.size
 		reach += JAMB * smoothstep(edge - 0.06, edge + 0.02, v.aside)
 	return clampf(reach - v.gap, 0.0 if c == "idle" else -0.6, 0.9)
 
@@ -532,6 +539,16 @@ func _bleed(v: V, dt: float) -> void:
 		if v.trail <= 0.0:
 			v.trail = 0.35
 			fx.stain(v.pos, randf_range(0.25, 0.45))
+
+
+## Distance of the first zombie on a line of fire, INF if there is none.
+func nearest_ahead(o: Vector2, d: Vector2) -> float:
+	var best := INF
+	for v: V in items.values():
+		var t := (v.pos - o).dot(d)
+		if t > 0.0 and t < best and absf((v.pos - o).cross(d)) < 0.36:
+			best = t
+	return best
 
 
 func flash_at(p: Vector2) -> void:

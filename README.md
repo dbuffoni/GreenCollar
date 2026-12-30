@@ -16,7 +16,7 @@ Ten floors of 4-5 rooms, ten zombie characters, 16 weapons, dismemberment, and a
   cloud services. If an asset is needed, describe it: look, movement, length, speed.
 - Do not invent functions, values or assets: start from `src/balance.gd`, `src/db.gd` and `CATALOG.md` (generated, never edited by hand). Use codes for
   characters and animations, for example `Z07.A40`. `assets/` is not needed in the Claude project: ask for a picture instead.
-- **Decided:** start with the revolver; at most 3 traps; one new zombie type per floor; hordes never in unison; weapons that feel very different and a very
+- **Decided:** one main weapon per run, chosen before it, plus the revolver; at most 3 traps; one new zombie type per floor; hordes never in unison; weapons that feel very different and a very
   strong bat; the Security Guard shoots at random; the CEO loses pieces only when he dies. If a proposal contradicts this, say so.
 - **Limits:** the server decides everything online; up to 220 zombies alive, with baked poses and no individual skeletons.
 - The repository is public: never commit passwords, tokens or personal data.
@@ -29,6 +29,7 @@ Godot 4.8 (GDScript) + Blender.
     tests/run.sh                         # all the tests without graphics, in parallel
     tests/play.sh ; tests/four.sh        # network games played by bots: pairs, and four players
     tests/balance.sh 1 1 1 10            # difficulty: players, floor, seconds of siege before leaving, games
+    tests/balance.sh 1 5 1 10 "" sniper  # the same with a weapon; from floor 2 on bots start with the vouchers of the floors below
     tests/balance.sh 1 1 1 10 base:7,alive:2.5      # the same with other horde numbers, without touching the files
     $GODOT --path . -- solo hero=P02     # start with that character
     $GODOT --path . --disable-vsync -- solo bot bench=100 quit=26     # measure the frame rate
@@ -40,6 +41,7 @@ Check sheets, saved as pictures:
     $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- sheet.png desk sofa                # hands on furniture, with measures
     $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- sheet.png cabinet                 # barricades
     $GODOT --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=P03 sheet.png               # weapons in a character's hands
+    $GODOT --windowed --disable-vsync --resolution 1280x720 --path . -s res://tests/gadget_sheet.gd -- FOLDER forms|effects   # gadgets
     $GODOT --path . -s res://tests/gallery.gd -- picture.png                                          # weapons and traps
 
 | action | keyboard and mouse | gamepad |
@@ -48,8 +50,8 @@ Check sheets, saved as pictures:
 | grab furniture, revive, swap weapon | E | see H in the game |
 | rotate furniture held, or reload | R | |
 | topple a cabinet or a bookshelf | F | |
-| trap: hold to see where it goes, release to place it / change type | G or right button / T | |
-| revolver / picked up weapon, view, zoom | 1 / 2, Q and C, wheel | |
+| bomb, trap or melee weapon of the backpack: hold to aim, release to use it / change item | G or right button / T | left trigger / D-pad down |
+| main weapon / revolver, view, zoom | 1 / 2 (Tab toggles), Q and C, wheel | B |
 | active ability / choose a card | Space / 1-3 | |
 | done barricading | Enter | D-pad left |
 | help, pause | H, Esc | Back, Start |
@@ -82,6 +84,12 @@ gets one at random. Cards last for one run.
 **Points and career.** Kills are worth points for the whole team; the floor objective adds 20%. Points are divided among the players when the floor is
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
+**Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
+start asks for a name; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
+`Save.newcomer()` is true until somebody has finished a run or cleared a floor. What must be shown once (story, training, cutscenes) goes in `Save.ONCE`: ask
+with `Save.due(id)`, then `Save.mark(id)`, whether it was watched or skipped.
+
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
 faster but weaker zombies, wet floor...). Team kills close together build a streak: rewards at 10, 25, 50 and 90. None of them ever adds cards.
 
@@ -89,12 +97,20 @@ faster but weaker zombies, wet floor...). Team kills close together build a stre
 the door itself holds exactly as long as before.
 
 **Moving furniture.** One cell at a time on the server, but each step is accepted just before the previous one ends (`World.LEAD`), so it runs without stopping.
+Furniture shoves whatever furniture it meets, in a row or branching out (`Room.train`); a wall, a player in the way or a piece somebody else is moving
+stops the whole row. The pace is `Balance.HAUL`, 20% above the times in `DB.FURN`, and every further piece takes 20% off (`HAUL_MORE`).
+Feet really step (`step_modifier.gd`): the one on the floor stays where it landed, at any speed and in any direction (`tests/test_skate.gd`).
 Diagonals are real steps, a piece pushed against a wall next to a doorway slips into it, and a turn asked for while it moves waits for the end of the step.
 
 **Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times
 longer. They walk around furniture while there is another way, otherwise they break it; chairs and plants get trampled, with a stumble.
 
-**Weapons and traps.** The revolver has infinite ammo; one other weapon can be carried, swapped with E and thrown away when empty. Every weapon has its
+**Weapons and traps.** The main weapon is chosen before the run among those the career has unlocked, and stays for the whole run;
+the revolver has infinite ammo and takes over when the other is empty, until an ammo box is found (two per floor, one kind for every weapon). The host counts the rounds
+(`arsenal.gd`), players predict them. The backpack (`backpack.gd`)
+has three places for bombs, traps and what breaks (bat, axe, extinguisher). Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`).
+Every floor cleared pays a stationery voucher (`shop.gd`): gadgets for the main weapon (`gadgets.gd`, all 48 in one table; `src/kits/` has one file per weapon with what they do, on the host only; `gadget_fx.gd` and
+`final_form.gd` what is seen), their second level, the final form, or a refill. What a gadget does never triggers another gadget. Every weapon has its
 own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
 third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
 
@@ -166,11 +182,14 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
+- `arsenal.gd` main weapons and ammo; `locker.gd` their choice in the menu.
+- `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
 
 ## Assets from AssetPipeline
-- **Breaking glass** (`assets/sfx/gc_own`): `$KPY -I tools/make_glass.py assets/sfx/gc_own`, synthesised, no samples.
+- **Breaking glass and office equipment** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.
+- **Gadget icons** (`assets/gadgets.png`): `$KPY -I tools/make_icons.py assets/gadgets.png`, one white drawing per gadget, coloured by the interface.
 - **Furniture, weapons, traps:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
 - **Animations** start in `work/gc_infected` and `work/gc_marine` (Kimodo): choose the sample in `animations/selection.json` and import it with
   `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` makes the check sheet. Approved packages are never touched.

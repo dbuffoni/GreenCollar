@@ -28,7 +28,13 @@ var down := false
 var revive := 0.0
 var weapon := 0
 var ammo := {}            # weapon index -> [magazine, reserve]
-var special := -1         # picked up weapon (one only); -1 = just the revolver
+var main := 1             # weapon chosen for the whole run (Arsenal)
+var bag: Array = []       # what the backpack holds (Backpack): [kind, type, uses]
+var sel := 0              # selected place
+var special: int:         # first melee weapon in the backpack, -1 = none
+	get:
+		var i := bag.find_custom(func(e: Array) -> bool: return e[0] == "weapon")
+		return bag[i][1] if i >= 0 else -1
 var benefits: Array = []  # levels taken in each branch (Balance.BENEFITS)
 var perks := {}           # card index -> copies
 var active := -1          # active ability (card index)
@@ -39,6 +45,7 @@ var revealed := -1        # the card just taken
 var swap := false         # it is an ability and there is already one: keep or swap?
 var espresso := 0.0       # the Triple Espresso card; adren is the milder one from kill streaks
 var _dash := 0.0
+var surge := 0.0          # Quarterly Results: seconds without pauses
 var _swing := 0.0           # swing under way: the torso sweeps from right to left
 var _dash_dir := Vector2.ZERO
 var msg := ""
@@ -48,8 +55,6 @@ var cooldown := 0.0
 var _burst := 0              # shots still to fire in the burst
 var _spin := 0.0             # machine gun spin, 0..1
 var reloading := 0.0
-var trap_sel := 0
-var stock: Array[int] = []
 var grab := -1
 var using := false
 var sprinting := false
@@ -62,9 +67,14 @@ var _tree: AnimationTree
 var _aim: AimModifier
 var _model: Node3D
 var _gun: Node3D
+var _form := false        # the weapon in hand shows its final form
 var _gun_id := -1
 var _fingers: Node                  # fingers closed on the weapon
 var _hands: GripModifier
+var _feet: StepModifier
+var badge := ""                     # the name of whoever is playing; empty = the number of the intern
+var _pace := Vector2.ZERO           # speed of the body along with the furniture
+var _beat := 0                      # steps already heard while moving furniture
 var _stance: StanceModifier
 var _left: SkeletonModifier3D
 var _hold := {}                     # grip: {id, n (normal of the face), rel (from the furniture's centre), t}
@@ -90,6 +100,9 @@ var _down_t := 0.0
 const ACTS := {"death": ["death", 1.8, 0.0], "down_idle": ["x/down_idle", 1.0, 0.0], "get_up": ["x/get_up", 2.4, 1.1],
 	"place": ["x/place_trap", 2.8, 0.9], "revive": ["x/revive", 1.0, 0.0], "dodge": ["x/dodge", 3.6, 0.5],
 	"topple": ["x/topple", 1.7, 0.95], "spin": ["x/spin", 1.8, 0.5]}
+var line: MeshInstance3D       # red, only while a colleague is in the way of the shot
+var _box := BoxMesh.new()
+var _disc := CylinderMesh.new()
 var _slung := false
 var _stride := 0.0           # distance covered since the last step
 var _raise := 0.0
@@ -120,6 +133,8 @@ func _ready() -> void:
 	_stance = StanceModifier.new()
 	_stance.socket = _aim.socket
 	sk.add_child(_stance)
+	_feet = StepModifier.new()
+	sk.add_child(_feet)
 	_hands = GripModifier.new()
 	sk.add_child(_hands)
 	_left = Props.Grip.new()                               # fingers of the left hand, which supports long weapons
@@ -156,25 +171,35 @@ func _ready() -> void:
 	add_child(torch)
 	if local:
 		ghost = MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1, 0.04, 1)
-		ghost.mesh = bm
+		_box.size = Vector3(1, 0.04, 1)
+		_disc.height = 0.03
+		_disc.top_radius = 1.0
+		_disc.bottom_radius = 1.0
 		var gm := StandardMaterial3D.new()
 		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		ghost.material_override = gm
 		ghost.top_level = true
 		add_child(ghost)
+		line = MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(0.05, 0.02, 1.0)
+		line.mesh = lm
+		var red: StandardMaterial3D = gm.duplicate()
+		red.albedo_color = Color(1.0, 0.08, 0.04, 0.75)
+		line.material_override = red
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		line.top_level = true
+		line.visible = false
+		add_child(line)
 
 
 func refill() -> void:
-	ammo = {0: [DB.WEAPONS[0].mag, -1]}
-	special = -1
-	weapon = 0
+	ammo = {0: [mag_of(0), -1], main: Arsenal.full(main, mag_of(main))}
+	weapon = main
 	reloading = 0.0
-	stock.clear()
-	for t in DB.TRAPS:
-		stock.append(t.start)
+	sel = 0
+	set_bag(Backpack.fresh())
 
 
 ## One rule for all bonuses: cards, character and benefits of the same kind add up, then apply to the base value.
@@ -185,8 +210,15 @@ func stat(k: String) -> float:
 	return s
 
 
+func left_in(w: int) -> int:
+	return ammo[w][0] + ammo[w][1] if ammo.has(w) else 0
+
+
 func mag_of(w: int) -> int:
-	return ceili(DB.WEAPONS[w].mag * (1.0 + stat("mag")))
+	var base: int = DB.WEAPONS[w].mag
+	if w == main and world and world.gadgets.level(peer, "golden"):
+		base = 4
+	return ceili(base * (1.0 + stat("mag")))
 
 
 func _ability(c: Dictionary) -> void:
@@ -203,8 +235,25 @@ func _ability(c: Dictionary) -> void:
 	world.rpc_id(1, "sv_ability", Vector2(sin(aim_yaw), cos(aim_yaw)))
 
 
-func trap_count() -> int:
-	return stock.reduce(func(a: int, b: int) -> int: return a + b, 0)
+## The host says what the backpack holds.
+func set_bag(b: Array) -> void:
+	bag = b.duplicate(true)
+	sel = clampi(sel, 0, maxi(0, bag.size() - 1))
+	for i in DB.WEAPONS.size():
+		if DB.WEAPONS[i].has("melee"):
+			var k := Backpack.find(bag, "weapon", i)
+			if k >= 0:
+				ammo[i] = [bag[k][2], 0]
+			else:
+				ammo.erase(i)
+	if not ammo.has(weapon):
+		weapon = main if left_in(main) > 0 else 0
+		cooldown = 0.25
+
+
+## The selected item, [] with an empty backpack.
+func held_item() -> Array:
+	return bag[sel] if sel < bag.size() else []
 
 
 func say(t: String) -> void:
@@ -213,39 +262,48 @@ func say(t: String) -> void:
 
 
 ## The server has confirmed the pick-up.
-func got(k: String, type: int, am: Array) -> void:
-	if k == "trap":
-		stock[type] += 1
-		trap_sel = type
-		say("+1 " + DB.TRAPS[type].name)
+func got(k: String, type: int, _am: Array) -> void:
+	if k != "ammo" and not (k == "weapon" and Arsenal.is_main(type)):
+		var d := Backpack.data([k, type])
+		say("%s%s" % [d.name, ": " + d.tip if d.has("tip") else ""])
 		return
-	if type == special:
-		ammo[type][1] += am[0] + am[1]
-		say("Ammo +%d" % (am[0] + am[1]))
+	if k == "ammo":
+		var dry := left_in(main) <= 0
+		ammo[main][1] += type
+		say("%s: ammo +%d" % [DB.WEAPONS[main].name, type])
+		if dry and weapon == 0:
+			weapon = main
+			reloading = 0.0
 		return
-	if special > 0:
-		ammo.erase(special)
-	special = type
-	ammo[type] = am.duplicate()
+	ammo.erase(main)                                       # another main weapon: only in the hit test
+	main = type
+	ammo[type] = Arsenal.full(type, mag_of(type))
 	weapon = type
 	reloading = 0.0
+	if world.server:
+		world.arsenal.begin(peer)
 	say(DB.WEAPONS[type].name)
 
 
-## Traps, ammo and the first weapon are picked up by walking over them; swapping weapons needs E. True if E was used for this.
+## Everything is picked up by walking over it if there is room; with a full backpack, E swaps it with the selected item. True if E was used for this.
 func _pickup(use: bool) -> bool:
 	var i := world.item_near(pos)
 	if i < 0 or _ask_t > 0.0:
 		return false
 	var it: Dictionary = world.items[i]
-	if it.kind == "trap":
-		if trap_count() >= DB.MAX_TRAPS:
+	var swap := false
+	if it.kind == "ammo":
+		if left_in(main) >= Arsenal.most(main):
 			return false
-	elif special > 0 and it.type != special and not use:
-		return false
+	elif it.kind == "weapon" and Arsenal.is_main(it.type):
+		if it.type == main or not use:
+			return false
+	elif bag.size() >= Backpack.PLACES:
+		if not use:
+			return false
+		swap = true
 	_ask_t = 0.4
-	var swap: bool = it.kind == "weapon" and special > 0 and it.type != special
-	world.rpc_id(1, "sv_take", i, special if swap else -1, ammo[special] if swap else [])
+	world.rpc_id(1, "sv_take", i, held_item().slice(0, 2) if swap else [])
 	return swap
 
 
@@ -407,25 +465,27 @@ func _human() -> Dictionary:
 		"fire_just": Input.is_action_just_pressed("fire"), "sprint": Input.is_action_pressed("sprint"),
 		"use": Input.is_action_pressed("use"), "use_just": Input.is_action_just_pressed("use"),
 		"rotate": Input.is_action_just_pressed("rotate"), "topple": Input.is_action_just_pressed("topple"),
-		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_released("trap") and _aim_trap, "trap_aim": Input.is_action_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw}
+		"reload": Input.is_action_just_pressed("reload"), "trap": Input.is_action_just_released("trap") and _aim_trap, "trap_aim": Input.is_action_pressed("trap"), "ability": Input.is_action_just_pressed("ability"), "aim": aim_yaw, "far": 5.0}
 	var st := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if st.length() > 0.35:
 		var d: Vector2 = basis2[0] * st.x + basis2[1] * st.y
 		c.aim = atan2(d.x, d.y)
+		c.far = clampf(st.length(), 0.0, 1.0) * Bombs.REACH
 	elif world.mouse_active:
 		var d := world.mouse_ground(1.38) - pos
 		if d.length() > 0.2:
 			c.aim = atan2(d.x, d.y)
+			c.far = (world.mouse_ground(0.0) - pos).length()
 	if Input.is_action_just_pressed("weapon1"):
-		c["weapon"] = 0
+		c["weapon"] = main
 	if Input.is_action_just_pressed("weapon2"):
-		c["weapon"] = special
+		c["weapon"] = 0
 	if Input.is_action_just_pressed("next_weapon"):
-		c["weapon"] = special if weapon == 0 else 0
+		c["weapon"] = 0 if weapon == main else main
 	if Input.is_action_just_pressed("ready") and world.phase == World.P.PREP:
 		world.rpc_id(1, "sv_barricaded", not world.ready_set.has(peer))
-	if Input.is_action_just_pressed("next_trap"):
-		next_trap()
+	if Input.is_action_just_pressed("next_trap") and not bag.is_empty():
+		sel = (sel + 1) % bag.size()
 	return c
 
 
@@ -436,22 +496,29 @@ func _local(dt: float) -> void:
 	active_cd -= dt
 	adren -= dt
 	espresso -= dt
+	surge -= dt
 	var c: Dictionary = bot.think(dt) if bot else _human()
 	if down or world.phase >= World.P.CLEAR:
 		grab = -1
 		vel = Vector2.ZERO
 		using = false
 		ghost.visible = false
+		line.visible = false
 		if bot and not offer.is_empty():
 			world.rpc_id(1, "sv_pick", randi() % offer.size())
 			offer = Perks.NONE
 		elif bot and swap:
 			world.rpc_id(1, "sv_swap", randf() < 0.5)
 			swap = false
+		elif bot and world.phase == World.P.CLEAR and world.gadgets.shown:
+			bot.shop(dt)
 		return
 	aim_yaw = c.aim
 	using = c.use
-	if c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
+	if c.has("weapon") and c.weapon == main and left_in(main) <= 0:
+		if weapon != main:
+			say("%s: out of ammo, find a box" % DB.WEAPONS[main].name)
+	elif c.has("weapon") and c.weapon >= 0 and c.weapon != weapon and ammo.has(c.weapon):
 		weapon = c.weapon
 		reloading = 0.0
 		_burst = 0
@@ -465,11 +532,20 @@ func _local(dt: float) -> void:
 				need = mini(need, a[1])
 				a[1] -= need
 			a[0] += need
-	if weapon > 0 and reloading <= 0.0 and ammo[weapon][0] + ammo[weapon][1] <= 0:      # empty: thrown away
-		say(DB.WEAPONS[weapon].name + " is empty: back to the revolver")
-		ammo.erase(weapon)
-		special = -1
-		weapon = 0
+			if weapon == main:
+				world.arsenal.rpc_id(1, "sv_reloaded", need)
+	if weapon > 0 and reloading <= 0.0 and left_in(weapon) <= 0:      # empty: the main weapon waits for a box, the others are thrown away
+		if weapon == main:
+			say(DB.WEAPONS[main].name + " is empty: back to the revolver")
+			weapon = 0
+		else:
+			say(DB.WEAPONS[weapon].name + (" is empty" if DB.WEAPONS[weapon].get("mode", "") == "cone" else " broke"))
+			var worn := bag.duplicate(true)
+			var k := Backpack.find(worn, "weapon", weapon)
+			if k >= 0:
+				worn.remove_at(k)
+			ammo.erase(weapon)
+			set_bag(worn)
 		cooldown = 0.25
 	if grab < 0 and _pickup(c.use_just):
 		c.use_just = false
@@ -483,7 +559,7 @@ func _local(dt: float) -> void:
 			_take(hover)
 	if grab >= 0 and _topple_t <= 0.0:
 		if c.rotate:
-			_turn_t = 0.45
+			_turn_t = maxf(0.45, world.until.get(grab, 0.0) - world.clock + 0.1)      # a long row takes its time
 		if _turn_t > 0.0:
 			_turn(dt)
 		else:
@@ -499,6 +575,8 @@ func _local(dt: float) -> void:
 	sprinting = c.sprint and c.move.length() > 0.3 and grab < 0 and not c.fire
 	if grab < 0:
 		var sp := (SPRINT if sprinting else SPEED) * (1.0 + stat("speed")) * (1.25 if maxf(adren, espresso) > 0.0 else 1.0)
+		if cooldown > -0.1:                                   # still shooting
+			sp *= DB.WEAPONS[weapon].get("walk", 1.0)
 		var go := _around_zombies(c.move * sp, dt)
 		vel = vel.lerp(go, 1.0 - pow(Staff.SLOPE, dt * 2.2)) if world.staff.slippery(pos) else go      # wet floor is slippery
 		if held != 0:
@@ -514,7 +592,8 @@ func _local(dt: float) -> void:
 		vel = Vector2.ZERO
 	_ability(c)
 	_shoot(c)
-	_trap(c)
+	_secondary(c)
+	_warn()
 
 
 ## Zombies are bodies: you step around them, not through them.
@@ -602,6 +681,7 @@ func _stand_off(clip: String) -> Vector2:
 func _follow(dt: float) -> void:
 	if grab < 0 or _hold.is_empty() or not world.view.furn.has(grab):
 		_moving = 0.0
+		_pace = Vector2.ZERO
 		return
 	var c: Vector3 = world.view.furn[grab].position
 	var to: Vector2 = Vector2(c.x, c.z) + _hold.rel
@@ -610,6 +690,7 @@ func _follow(dt: float) -> void:
 		pos = pos.lerp(to, clampf(dt / _hold.t, 0.0, 1.0))
 		_hold.t -= dt
 		vel = Vector2.ZERO
+		_pace = Vector2.ZERO
 		return
 	pos = to
 	if step.length() > 0.0005:
@@ -617,11 +698,12 @@ func _follow(dt: float) -> void:
 		var side: float = step.dot(_hold.n)
 		if absf(side) > step.length() * 0.5:
 			_push_dir = -1.0 if side > 0.0 else 1.0
-		vel = vel.lerp(step / maxf(dt, 0.001), 0.25)
+		_pace = _pace.lerp(step / maxf(dt, 0.001), 1.0 - exp(-dt * 20.0))
 	else:
 		_moving -= dt
 		if _moving <= 0.0:
-			vel = Vector2.ZERO
+			_pace = Vector2.ZERO
+	vel = _pace                                           # its own memory: the controls set vel to zero while holding furniture
 
 
 ## This furniture's own push or pull animation.
@@ -754,7 +836,7 @@ func slide(_d: Vector2, _dur: float) -> void:
 
 
 func _shoot(c: Dictionary) -> void:
-	var w: Dictionary = DB.WEAPONS[weapon]
+	var w := world.gadgets.handling(self)
 	var a: Array = ammo[weapon]
 	if (c.reload or a[0] == 0) and reloading <= 0.0 and a[0] < mag_of(weapon) and a[1] != 0:
 		reloading = w.reload / (1.0 + stat("reload"))
@@ -768,6 +850,10 @@ func _shoot(c: Dictionary) -> void:
 	if cooldown > 0.0 or not (_burst > 0 or (c.fire if w.auto else c.fire_just)):
 		return
 	a[0] -= 1
+	if w.has("melee"):
+		var k := Backpack.find(bag, "weapon", weapon)
+		if k >= 0:
+			bag[k][2] = a[0]
 	var wait: float = w.rate
 	if w.has("burst"):
 		_burst = (_burst if _burst > 0 else int(w.burst)) - 1
@@ -784,6 +870,11 @@ func _shoot(c: Dictionary) -> void:
 		var y: float = aim_yaw + deg_to_rad(randf_range(-w.spread, w.spread))
 		dirs.append(Vector2(sin(y), cos(y)))
 	world.rpc_id(1, "sv_fire", weapon, pos, dirs)
+	var back := Vector2(sin(aim_yaw), cos(aim_yaw)) * -1.0
+	if weapon == main and world.gadgets.level(peer, "exit") and vel.length() > 0.5 and vel.normalized().dot(back) > 0.4 and held == 0:
+		_dash_dir = back                               # Early Exit: the recoil throws you away
+		_dash = world.gadgets.num(peer, "exit", "far") / 15.0
+		Sfx.at2("leap", pos, -4.0)
 
 
 ## The shot goes off: flash, casing and recoil (for team-mates too).
@@ -802,13 +893,6 @@ func fired(d: Vector2) -> void:
 		world.fx.kick -= d * k * 0.07
 
 
-func next_trap() -> void:
-	for k in DB.TRAPS.size():
-		trap_sel = (trap_sel + 1) % DB.TRAPS.size()
-		if stock[trap_sel] > 0:
-			return
-
-
 ## Bat and axe stay raised and come down on the swing.
 func _tilt() -> float:
 	return StanceModifier.tilt_of(DB.WEAPONS[weapon].id) * (1.0 - sin(clampf(_swing / 0.28, 0.0, 1.0) * PI))
@@ -818,8 +902,8 @@ func swing() -> void:
 	_swing = 0.28
 
 
-func trap_cell() -> Vector2i:
-	var s := World.trap_size(trap_sel, trap_rot())
+func trap_cell(type: int) -> Vector2i:
+	var s := World.trap_size(type, trap_rot())
 	var p := pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * (0.8 + maxi(s.x, s.y) * 0.17)
 	return Room.cell_of(p - Vector2(s - Vector2i.ONE) * Room.CELL * 0.5)
 
@@ -829,23 +913,92 @@ func trap_rot() -> int:
 	return posmod(roundi(aim_yaw / (PI / 2)), 4)
 
 
-func _trap(c: Dictionary) -> void:
-	if stock[trap_sel] <= 0 and trap_count() > 0:
-		next_trap()
-	var cell := trap_cell()
-	var s := World.trap_size(trap_sel, trap_rot())
-	var good := world.trap_ok(trap_sel, cell, trap_rot()) and stock[trap_sel] > 0
-	_aim_trap = c.get("trap_aim", false) and grab < 0 and stock[trap_sel] > 0      # only visible while held
-	ghost.visible = _aim_trap
-	ghost.global_position = Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL)
-	ghost.scale = Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL)
-	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
-	if c.trap and not good and grab < 0 and stock[trap_sel] > 0:
+## Colleagues this shot would hurt.
+func in_the_way() -> Array[int]:
+	if world.players.size() < 2:
+		return []
+	var w: Dictionary = DB.WEAPONS[weapon]
+	var d := Vector2(sin(aim_yaw), cos(aim_yaw))
+	if w.has("arc"):
+		if w.get("mode", "") == "cone" and not w.has("burn"):      # foam hurts nobody. Not a one-line "[] if": that loses the type
+			return []
+		return Friendly.ahead(world, peer, pos, d, w.range, w.arc)
+	var wide := Friendly.HALF + tan(deg_to_rad(float(w.spread))) * 2.0
+	var out: Array[int] = []
+	for q in Friendly.between(world, peer, pos, pos + d * world.room.ray(pos, d, w.range), wide):
+		if world.hview.nearest_ahead(pos, d) > world.players[q].pos.distance_to(pos) or int(w.pierce) > 0:      # a zombie in between takes it
+			out.append(q)
+	return out
+
+
+func _warn() -> void:
+	var who: Array[int] = []
+	if grab < 0:
+		who = in_the_way()
+	line.visible = not who.is_empty()
+	if who.is_empty():
+		return
+	var far := 0.0
+	for q: int in who:
+		far = maxf(far, world.players[q].pos.distance_to(pos))
+	var d := Vector2(sin(aim_yaw), cos(aim_yaw))
+	line.global_transform = Transform3D(Basis(Vector3.UP, aim_yaw).scaled_local(Vector3(1, 1, far)), Vector3(pos.x + d.x * far * 0.5, 0.06, pos.y + d.y * far * 0.5))
+
+
+## The selected item: held, it shows where it goes; released, a trap is placed, a bomb thrown, a melee weapon taken in hand (or put back).
+func _secondary(c: Dictionary) -> void:
+	var e := held_item()
+	_aim_trap = c.get("trap_aim", false) and grab < 0 and not e.is_empty()
+	ghost.visible = _aim_trap and e[0] != "weapon"
+	if e.is_empty() or grab >= 0:
+		return
+	match e[0]:
+		"trap": _place(c, e[1])
+		"bomb": _throw(c, e[1])
+		"weapon":
+			if c.trap:
+				weapon = e[1] if weapon != e[1] else (main if left_in(main) > 0 else 0)
+				reloading = 0.0
+				_burst = 0
+
+
+func _place(c: Dictionary, type: int) -> void:
+	var cell := trap_cell(type)
+	var s := World.trap_size(type, trap_rot())
+	var good := world.trap_ok(type, cell, trap_rot())
+	if ghost.visible:
+		_show_ghost(_box, Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL), Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL), good)
+	if c.trap and not good:
 		say("It does not fit here")
-	if c.trap and good and grab < 0:
-		stock[trap_sel] -= 1
+	elif c.trap:
+		_use_up()
 		act("place")
-		world.rpc_id(1, "sv_trap", trap_sel, cell, trap_rot())
+		world.rpc_id(1, "sv_trap", type, cell, trap_rot())
+
+
+func _throw(c: Dictionary, type: int) -> void:
+	if not ghost.visible and not c.trap:
+		return
+	var at := world.bombs.reach(pos, pos + Vector2(sin(aim_yaw), cos(aim_yaw)) * float(c.get("far", 5.0)))
+	if ghost.visible:
+		var r: float = DB.BOMBS[type].radius
+		_show_ghost(_disc, Vector3(at.x, 0.05, at.y), Vector3(r, 1, r), at.distance_to(pos) > r)      # red: it would hurt you too
+	if c.trap:
+		_use_up()
+		world.backpack.rpc_id(1, "sv_throw", type, at)
+
+
+## Leaves the backpack at once; the host has the last word (Backpack.cl_bag).
+func _use_up() -> void:
+	bag.remove_at(sel)
+	sel = clampi(sel, 0, maxi(0, bag.size() - 1))
+
+
+func _show_ghost(mesh: Mesh, at: Vector3, size: Vector3, good: bool) -> void:
+	ghost.mesh = mesh
+	ghost.global_position = at
+	ghost.scale = size
+	(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.2, 1, 0.5, 0.38) if good else Color(1, 0.2, 0.1, 0.38)
 
 
 # ---------- shared ----------
@@ -901,8 +1054,9 @@ func _animate(dt: float) -> void:
 	($Torch as Node3D).rotation.y = PI + aim_yaw
 	($Torch as Node3D).position = Vector3(sin(aim_yaw) * 0.95, 1.5, cos(aim_yaw) * 0.95)
 	_stride += sp * dt if pose_ok() else 0.0
-	if _stride > (1.15 if sp > 2.0 else 0.72):
+	if (_feet.landings != _beat and sp > 0.3) if grab >= 0 else _stride > (1.15 if sp > 2.0 else 0.72):
 		_stride = 0.0
+		_beat = _feet.landings
 		Sfx.at("step", position, 3.0 if sprinting else 0.0)
 	var pose := _pose(dt)
 	var pushing := grab >= 0
@@ -912,7 +1066,7 @@ func _animate(dt: float) -> void:
 		_anim = a
 		_tree.set("parameters/loco/transition_request", a)
 		_settle = 0.3
-	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 3.0) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
+	_tree.set("parameters/ts/scale", (clampf(sp / maxf(_clip_speed.get(a, 0.9), 0.3), 1.0 if _settle > 0.0 else 0.0, 1.5) if pushing else (1.0 if sp < 0.3 else back * (sp / 1.42 if a == "walk" else sp / 4.0))))
 	_upper = move_toward(_upper, 0.0 if sprinting or pushing or pose != "alive" or reloading > 0.0 else 1.0, dt * 6.0)
 	_tree.set("parameters/up/blend_amount", _upper)
 	_aim.weight = _upper
@@ -922,6 +1076,9 @@ func _animate(dt: float) -> void:
 		_place_hands()
 	_shift = _shift.lerp(_stand_off(a) if pushing else Vector2.ZERO, 1.0 - exp(-dt * 10.0))
 	_model.position = Vector3(_shift.x, 0, _shift.y)
+	_feet.weight = move_toward(_feet.weight, 1.0 if on or pushing and pose == "alive" and sp > 0.3 else 0.0, dt * 8.0)
+	_feet.vel = vel
+	_feet.front = _hold.dist + _shift.dot(_hold.n) if pushing and not _hold.is_empty() else 9.0
 	_swing = maxf(0.0, _swing - dt)
 	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
 	_stance.id = DB.WEAPONS[weapon].id
@@ -959,8 +1116,10 @@ func _animate(dt: float) -> void:
 		_stance.pitch = _raise + recoil * 0.22 + _tilt()
 		_gun.position = hand.inverse() * (level.z * recoil * 0.07)
 		_gun.basis = Basis((hand.inverse() * level).get_rotation_quaternion().slerp(Quaternion.IDENTITY, 1.0 - _upper))
-	if _gun_id != weapon:
+	var form := weapon == main and Gadgets.final(main).size() > 0 and world.gadgets.level(peer, Gadgets.final(main).id) > 0
+	if _gun_id != weapon or form != _form:
 		_gun_id = weapon
+		_form = form
 		for n: String in ["aim", "reload"]:
 			_tree.set("parameters/%s/transition_request" % n, "two" if _two_handed() else "one")
 		if _gun:
@@ -968,4 +1127,11 @@ func _animate(dt: float) -> void:
 		_gun = RoomView.prop(DB.WEAPONS[weapon].id)
 		_slung = false
 		_fingers = Props.equip(_model, _gun, "hand_r", {"trigger_finger": true})
+		if form:
+			_gun.add_child(FinalForm.build(DB.WEAPONS[weapon].id))
 		_stance.gun = _gun
+
+
+## How colleagues call them.
+func called() -> String:
+	return badge if badge != "" else DB.HEROES[hero].name

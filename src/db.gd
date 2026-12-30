@@ -181,15 +181,16 @@ const BOSS_EVERY := 5
 const LAST_FLOOR := 10      # the roof
 
 ## Room themes: floor colour, light, furniture [type, count]. "desks" = desk islands.
+## low, high: colours of the wall under and over the rail; finish: see wall.gdshader; cover: see floor.gdshader
 const THEMES: Array[Dictionary] = [
-	{"name": "Open-Plan Office", "floor": Color(0.10, 0.115, 0.14), "light": Color(1.0, 0.86, 0.66), "desks": true, "items": [["cabinet", 2], ["copier", 1], ["plant", 1]]},
-	{"name": "Archive", "floor": Color(0.115, 0.10, 0.085), "light": Color(0.95, 0.8, 0.5), "desks": false, "items": [["cabinet", 5], ["bookshelf", 4], ["desk", 1], ["chair", 1]]},
-	{"name": "Break Room", "floor": Color(0.13, 0.09, 0.08), "light": Color(1.0, 0.72, 0.45), "desks": false, "items": [["sofa", 3], ["plant", 4], ["bookshelf", 1], ["desk", 1], ["chair", 3]]},
-	{"name": "Copy Room", "floor": Color(0.085, 0.12, 0.115), "light": Color(0.75, 0.95, 1.0), "desks": false, "items": [["copier", 4], ["cabinet", 2], ["desk", 2], ["partition", 2]]},
-	{"name": "Executive Office", "floor": Color(0.12, 0.075, 0.07), "light": Color(1.0, 0.8, 0.55), "desks": false, "items": [["desk", 2], ["chair", 3], ["sofa", 1], ["bookshelf", 3], ["plant", 2]]},
-	{"name": "Server Room", "floor": Color(0.07, 0.085, 0.10), "light": Color(0.55, 0.8, 1.0), "desks": false, "items": [["rack", 6], ["desk", 1], ["chair", 1]]},
-	{"name": "Canteen", "floor": Color(0.13, 0.13, 0.12), "light": Color(1.0, 0.95, 0.8), "desks": false, "items": [["fridge", 1], ["counter", 2], ["desk", 2], ["chair", 4]]},
-	{"name": "Meeting Room", "floor": Color(0.085, 0.09, 0.12), "light": Color(1.0, 0.9, 0.75), "desks": false, "items": [["table", 1], ["chair", 5], ["cabinet", 2], ["plant", 2], ["partition", 1]]},
+	{"name": "Open-Plan Office", "low": Color(0.045, 0.075, 0.115), "high": Color(0.185, 0.185, 0.17), "finish": 0, "cover": 0, "floor": Color(0.10, 0.115, 0.14), "light": Color(1.0, 0.86, 0.66), "desks": true, "items": [["cabinet", 2], ["copier", 1], ["plant", 1]]},
+	{"name": "Archive", "low": Color(0.06, 0.075, 0.045), "high": Color(0.18, 0.155, 0.105), "finish": 0, "cover": 2, "floor": Color(0.115, 0.10, 0.085), "light": Color(0.95, 0.8, 0.5), "desks": false, "items": [["cabinet", 5], ["bookshelf", 4], ["desk", 1], ["chair", 1]]},
+	{"name": "Break Room", "low": Color(0.15, 0.062, 0.036), "high": Color(0.225, 0.17, 0.105), "finish": 0, "cover": 2, "rug": Color(0.035, 0.075, 0.105), "floor": Color(0.13, 0.09, 0.08), "light": Color(1.0, 0.72, 0.45), "desks": false, "items": [["sofa", 3], ["plant", 4], ["bookshelf", 1], ["desk", 1], ["chair", 3]]},
+	{"name": "Copy Room", "low": Color(0.035, 0.092, 0.088), "high": Color(0.155, 0.185, 0.175), "finish": 0, "cover": 0, "floor": Color(0.085, 0.12, 0.115), "light": Color(0.75, 0.95, 1.0), "desks": false, "items": [["copier", 4], ["cabinet", 2], ["desk", 2], ["partition", 2]]},
+	{"name": "Executive Office", "low": Color(0.115, 0.047, 0.02), "high": Color(0.06, 0.085, 0.066), "finish": 1, "cover": 1, "rug": Color(0.13, 0.022, 0.026), "floor": Color(0.12, 0.075, 0.07), "light": Color(1.0, 0.8, 0.55), "desks": false, "items": [["desk", 2], ["chair", 3], ["sofa", 1], ["bookshelf", 3], ["plant", 2]]},
+	{"name": "Server Room", "low": Color(0.07, 0.08, 0.096), "high": Color(0.07, 0.08, 0.096), "finish": 3, "cover": 3, "floor": Color(0.07, 0.085, 0.10), "light": Color(0.55, 0.8, 1.0), "desks": false, "items": [["rack", 6], ["desk", 1], ["chair", 1]]},
+	{"name": "Canteen", "low": Color(0.27, 0.28, 0.25), "high": Color(0.125, 0.18, 0.15), "finish": 2, "cover": 2, "floor": Color(0.13, 0.13, 0.12), "light": Color(1.0, 0.95, 0.8), "desks": false, "items": [["fridge", 1], ["counter", 2], ["desk", 2], ["chair", 4]]},
+	{"name": "Meeting Room", "low": Color(0.052, 0.056, 0.095), "high": Color(0.19, 0.178, 0.165), "finish": 0, "cover": 0, "floor": Color(0.085, 0.09, 0.12), "light": Color(1.0, 0.9, 0.75), "desks": false, "items": [["table", 1], ["chair", 5], ["cabinet", 2], ["plant", 2], ["partition", 1]]},
 ]
 
 

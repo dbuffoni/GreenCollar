@@ -14,18 +14,7 @@ var _naming := 0                  # person who is getting a name (0: a new one)
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.025, 0.03, 0.045)
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var c := CenterContainer.new()
-	add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_box = VBoxContainer.new()
-	_box.custom_minimum_size.x = 820
-	_box.add_theme_constant_override("separation", 14)
-	c.add_child(_box)
+	_box = Ui.col(self)
 	if Save.people().is_empty():
 		ask()
 	elif Save.name_of() == "":
@@ -34,37 +23,40 @@ func _ready() -> void:
 		list()
 
 
-func _clear() -> void:
-	for n in _box.get_children():
-		_box.remove_child(n)
+## A clean page, with its title.
+func _clear(title: String, sub: String) -> void:
+	for n in get_children():
+		remove_child(n)
 		n.queue_free()
 	field = null
 	rows = {}
 	fires = {}
+	_box = Ui.col(Ui.page(self, "Human resources", title, sub, 0.48, "" if Save.people().is_empty() or Save.name_of() == "" else "Esc / B   Back"), 14)
+	_box.custom_minimum_size.x = 900
+	_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 ## The name: of somebody new, or of who = somebody already in the register.
 func ask(who := 0) -> void:
-	_clear()
+	_clear("New hire" if who == 0 else "Name badge", "Head office only keeps numbers. Your colleagues may prefer a name.")
 	_naming = who
-	Profile.label(_box, "NEW HIRE" if who == 0 else "NAME BADGE", 44, Color(1.0, 0.36, 0.28))
-	Profile.label(_box, "Head office only keeps numbers. Your colleagues may prefer a name.", 20, Color(0.8, 0.85, 0.95))
+	var v := Ui.panel(_box, "Employment contract", true)
+	Ui.words(v, "The undersigned accepts night shifts, stairs and whatever is on them. The remaining forty pages are available on request.", 20, Ui.INK)
 	field = LineEdit.new()
 	field.text = Save.name_of(who) if who > 0 else ""
 	field.placeholder_text = "Your name"
 	field.max_length = Save.LONGEST
-	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	field.custom_minimum_size.y = 64
-	field.add_theme_font_size_override("font_size", 30)
+	field.custom_minimum_size.y = 60
+	field.add_theme_font_size_override("font_size", 28)
 	field.text_submitted.connect(func(_t: String) -> void: _sign())
-	_box.add_child(field)
-	sign_button = Profile.button(_box, "", _sign, 54)
+	v.add_child(field)
+	sign_button = Ui.button(v, "", _sign, "Primary", 56)
 	var show := func(t: String) -> void: sign_button.text = "Sign the contract" if Save.clean(t) != "" else "Sign without reading, or a name"
 	field.text_changed.connect(show)
 	show.call(field.text)
 	if not Save.people().is_empty() and Save.name_of() != "":
-		Profile.button(_box, "Back", list, 46)
-	Profile.label(_box, "It stays on this computer. Only the people you play online with can see it.", 16, Color(0.55, 0.6, 0.7))
+		Ui.button(_box, "Back", list)
+	Ui.words(_box, "It stays on this computer. Only the people you play online with can see it.", 18, Ui.MUTED)
 	field.grab_focus()
 	field.caret_column = field.text.length()
 
@@ -82,25 +74,30 @@ func _sign() -> void:
 
 
 func list() -> void:
-	_clear()
+	_clear("Who is clocking in?", "Everyone has their own career, character and record of service.")
 	_sure = 0
-	Profile.label(_box, "WHO IS CLOCKING IN?", 44, Color(1.0, 0.36, 0.28))
 	for who in Save.people():
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 12)
-		_box.add_child(h)
+		var h := Ui.row(_box, 12)
 		var fresh: bool = Save.points(who) == 0 and Save.num("runs", who) == 0 and Save.num("floors", who) == 0
-		var b := Profile.button(h, "%s\n%s" % [Save.name_of(who) if Save.name_of(who) != "" else "No name", "%s  -  first day at work" % Save.rank(who) if fresh else
-			"%s  -  %s points  -  best floor %d  -  %s on duty" % [Save.rank(who), Balance.num(Save.points(who)), Save.num("best_floor", who), Save.hours(Save.num("seconds", who))]], _enter.bind(who), 76)
+		var b := Ui.button(h, "", _enter.bind(who), "Primary" if who == Save.active() else "", 88)
+		var ink := Ui.INK if who == Save.active() else Ui.PAPER
+		var v := Ui.col(b, 0)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		v.offset_left = 18
+		Ui.label(v, Save.name_of(who) if Save.name_of(who) != "" else "No name", 26, ink, true)
+		Ui.label(v, "%s  \u2022  first day at work" % Save.rank(who) if fresh else
+			"%s  \u2022  %s points  \u2022  best floor %d  \u2022  %s on duty" % [Save.rank(who), Balance.num(Save.points(who)), Save.num("best_floor", who), Save.hours(Save.num("seconds", who))], 18, ink)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rows[who] = b
-		var x := Profile.button(h, "Dismiss", _dismiss.bind(who), 76)
-		x.size_flags_horizontal = Control.SIZE_SHRINK_END
-		x.custom_minimum_size.x = 170
+		var x := Ui.button(h, "Dismiss", _dismiss.bind(who), "", 88)
+		x.custom_minimum_size.x = 200
 		fires[who] = x
 	if Save.people().size() < Save.MOST:
-		sign_button = Profile.button(_box, "Hire somebody new", ask, 54)
+		sign_button = Ui.button(_box, "Hire somebody new", ask)
 	else:
-		Profile.label(_box, "No desks left: at most %d people on this computer." % Save.MOST, 17, Color(0.6, 0.66, 0.75))
+		Ui.words(_box, "No desks left: at most %d people on this computer." % Save.MOST, 19, Ui.MUTED)
 	rows[Save.active()].grab_focus()
 
 
@@ -117,6 +114,7 @@ func _dismiss(who: int) -> void:
 	if _sure != who:
 		for o: int in fires:
 			fires[o].text = "Sure? All is lost" if o == who else "Dismiss"
+			fires[o].theme_type_variation = "Danger" if o == who else ""
 		_sure = who
 		return
 	Save.dismiss(who)

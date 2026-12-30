@@ -53,6 +53,15 @@ const MATS := {      # splinter colours by material
 	"wall": [Color(0.55, 0.56, 0.56), Color(0.4, 0.42, 0.43)],
 }
 
+static var calm := false            # "Reduce flashes" in the settings: weaker lights, nothing that flickers, a steadier view
+## "Non-violent mode" in the settings: no blood, nothing comes off, whoever falls goes home in a puff of paper. Only what this
+## computer shows and says changes: the rules are the same, so colleagues online can choose differently.
+static var gentle := false:
+	set(on):
+		gentle = on
+		RenderingServer.global_shader_parameter_set("gentle", on)
+const MILD := [["\\bkill streak\\b", "streak"], ["\\bA kill\\b", "A zombie stopped"], ["\\bEvery kill\\b", "Every zombie stopped"], ["\\bkills\\b", "zombies stopped"],
+	["\\b(Kill|Crush)\\b", "Stop"], ["\\bkill\\b", "stop"]]
 var shake := 0.0
 var kick := Vector2.ZERO         # camera push in the direction of the recoil
 var debris := Debris.new()
@@ -60,6 +69,7 @@ var room: Room:
 	set(r):
 		room = r
 		debris.room = r
+var walls: Walls                 # takes the damage; null where there are none
 var _pool := {}
 var _at := {}
 var _noise: NoiseTexture2D
@@ -207,8 +217,27 @@ func _make(kind: String, copies: int, n: int, life: float, mat: Material, size: 
 	_at[kind] = 0
 
 
+## The words of the non-violent mode.
+static func mild(text: String) -> String:
+	if gentle and text.containsn("kill") or gentle and text.begins_with("Crush"):
+		for m: Array in MILD:
+			text = RegEx.create_from_string(m[0]).sub(text, m[1], true)
+	return text
+
+
+## Sheets of paper in the air: what comes out of colleagues in the non-violent mode.
+func sheets(p: Vector3, n: int, force := 1.0) -> void:
+	for i in n:
+		debris.add(p + _rnd() * 0.15, (_rnd() + Vector3(0, 1.1, 0)) * force * randf_range(0.6, 1.8), Vector3(0.13, 0.004, 0.18), Color(0.9, 0.9, 0.86), 4.0, 2.2)
+
+
 ## A puff of particles in the given direction.
 func puff(kind: String, p: Vector3, dir := Vector3.UP, size := 1.0) -> void:
+	if gentle and kind == "drops":
+		return
+	if gentle and kind == "mist":
+		kind = "dust"
+		size *= 0.5
 	var a: Array = _pool[kind]
 	var e: GPUParticles3D = a[_at[kind]]
 	_at[kind] = (_at[kind] + 1) % a.size()
@@ -317,7 +346,7 @@ func shot(id: String, at: Vector3, dir: Vector2) -> void:
 	var d := Vector3(dir.x, 0, dir.y)
 	if g.fl > 0.0:
 		var q: Dictionary = FLASH.get(id, FLASH.pistol)
-		_jets.append({"a": at - d * minf(g.k * 0.06, 0.13), "d": d, "q": q, "t": 0.0, "z": randf(), "big": randf_range(0.8, 1.2)})
+		_jets.append({"a": at - d * minf(g.k * 0.06, 0.13), "d": d, "q": q, "t": 0.0, "z": randf(), "big": randf_range(0.8, 1.2) * (0.5 if calm else 1.0)})
 		if _jets.size() > 16:
 			_jets.pop_front()
 		flash(at + d * 0.25, q.c.lerp(Color(1, 0.8, 0.55), 0.5), 1.4 + 2.2 * g.fl, 0.05)
@@ -427,7 +456,11 @@ func impact(p: Vector3, normal: Vector3, mat: String, size := 1.0) -> void:
 			puff("dust", p, normal, 0.6 + size * 0.4)
 			if randf() < 0.35:
 				puff("sparks", p, normal, 0.4)
-			mark(p, normal, 0, randf_range(0.07, 0.11) * (0.8 + size * 0.4))
+			var was := walls.shot(p, normal, size, self) if is_instance_valid(walls) else -1.0
+			if was < 0.0:
+				mark(p, normal, 0, randf_range(0.07, 0.11) * (0.8 + size * 0.4))
+			elif was > 0.45:                                # down to the brick
+				c = [Color(0.36, 0.15, 0.10), Color(0.27, 0.10, 0.07), Color(0.5, 0.48, 0.44)]
 		_:
 			puff("dust", p, normal, 0.45 + size * 0.2)
 	for i in (2 if mat == "wall" else 3):
@@ -446,6 +479,10 @@ func chips(p: Vector3, dir: Vector2, mat: String, n: int) -> void:
 func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 	var d := Vector3(dir.x, 0, dir.y)
 	puff("mist", p, d, 0.6 + 0.4 * size)
+	if gentle:
+		if randf() < 0.35:
+			sheets(p, 1)
+		return
 	puff("drops", p, d + Vector3(0, 0.25, 0), 0.6 + 0.4 * size)
 	if randf() < 0.5:
 		stain(Vector2(p.x, p.z) + dir * randf_range(0.4, 1.4), randf_range(0.15, 0.4) * size)
@@ -454,7 +491,11 @@ func blood(p: Vector3, dir: Vector2, size := 1.0) -> void:
 		if g < 1.7:
 			var s := surface(Vector2(p.x, p.z), dir, g)
 			if s.mat == "wall":
-				mark(Vector3(s.p.x, p.y + randf_range(-0.35, 0.1), s.p.y), Vector3(s.n.x, 0, s.n.y), 1, randf_range(0.35, 0.8) * size)
+				var at := Vector3(s.p.x, p.y + randf_range(-0.35, 0.1), s.p.y)
+				if is_instance_valid(walls):
+					walls.blood(at, s.n, randf_range(0.14, 0.34) * size)
+				else:
+					mark(at, Vector3(s.n.x, 0, s.n.y), 1, randf_range(0.35, 0.8) * size)
 
 
 ## Where and on what a shot ends: exact point, normal and material ("" = into thin air).
@@ -487,6 +528,8 @@ func mark(p: Vector3, normal: Vector3, kind: int, s: float) -> void:
 
 
 func stain(p: Vector2, s: float) -> void:
+	if gentle:
+		return
 	var mm := _stains.multimesh
 	var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3(s, 1, s * randf_range(0.55, 1.0)))
 	mm.set_instance_transform(_si, Transform3D(b, Vector3(p.x, 0.003 + _si * 0.00002, p.y)))
@@ -499,7 +542,7 @@ func flash(p: Vector3, col := Color(1, 0.75, 0.4), e := 3.0, dur := 0.06) -> voi
 	_li = (_li + 1) % _light.size()
 	l.position = p
 	l.light_color = col
-	l.light_energy = e
+	l.light_energy = minf(e * 0.25, 1.5) if calm else e
 	l.visible = true
 	var tw := create_tween()
 	tw.tween_property(l, "light_energy", 0.0, dur)
@@ -551,6 +594,8 @@ func boom(p: Vector3, size := 1.0) -> void:
 	for i in 16:
 		debris.add(p + Vector3(0, 0.2, 0), (_rnd() + Vector3(0, 0.9, 0)) * randf_range(2.0, 7.0), Vector3.ONE * randf_range(0.02, 0.07), Color(0.1, 0.1, 0.1).lerp(Color(0.4, 0.38, 0.35), randf()), 6.0)
 	shake = maxf(shake, 0.35 * size)
+	if is_instance_valid(walls):
+		walls.blast(p, size, self)
 
 
 ## Furniture giving way: panels, planks and contents fly, each according to what it is made of.
@@ -651,6 +696,12 @@ func stream(key: int, from: Vector3, dir: Vector2, hot: bool, reach: float, gree
 	s.p.process_material.initial_velocity_min = s.p.process_material.initial_velocity_max * 0.8
 	s.p.emitting = true
 	s.l.position = from + Vector3(dir.x, 0.3, dir.y) * minf(reach, 2.2)
+	if hot and is_instance_valid(walls):                   # the flames lick the wall
+		var o := Vector2(from.x, from.z)
+		var g := room.ray(o, dir, 4.0)
+		var hit := surface(o, dir, g) if g < 3.9 else {"mat": ""}
+		if hit.mat == "wall":
+			walls.scorch(hit.p, hit.n, from.y + randf_range(-0.1, 0.6), randf_range(0.35, 0.75), 0.10)
 
 
 ## Flames on a body or on a pool.
@@ -717,7 +768,7 @@ func _process(dt: float) -> void:
 			s.l.visible = false
 		elif s.hot:
 			s.l.visible = true
-			s.l.light_energy = randf_range(3.0, 5.5)
+			s.l.light_energy = 2.5 if calm else randf_range(3.0, 5.5)
 
 
 func _fly(dt: float) -> void:

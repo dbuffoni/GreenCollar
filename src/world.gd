@@ -62,6 +62,8 @@ var doors := PackedFloat32Array()      # assault each door can still take, in se
 var coffee := true              # alone: you get back up once per floor
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
 var flicker := 0.0             # seconds of lights trembling (Blackout)
+var _menu_open := false
+var _hush := 0.0
 var clock := 0.0               # game seconds: unlike the wall clock it follows pauses and speed=
 var _busy := {}                # furniture -> instant it becomes free again
 var until := {}                # the same, as seen by every computer: when its current movement ends
@@ -370,6 +372,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	hview.fx = fx
 	_note_state()
 	view.build(room)
+	fx.walls = view.walls
 	_lights(memo.id == "blackout")
 	for q in players:
 		players[q].teleport(_start_pos(q))
@@ -519,6 +522,8 @@ func _server_phase(dt: float) -> void:
 					return
 				gadgets.close()
 				_exit_t = 2.0
+			if phase > P.CLEAR and alone():                       # nobody is waiting: whoever plays decides, see again()
+				return
 			if _exit_t > (2.5 if phase == P.CLEAR else Balance.ENDING_SECS):
 				_exit_t = 0.0
 				new_room(level + 1 if phase == P.CLEAR else 1)
@@ -738,7 +743,7 @@ func cl_goal(n: int) -> void:
 	var was := goal_done()
 	goal_n = n
 	if goal_done() and not was and me():
-		me().say("OBJECTIVE REACHED: +20% points for this floor")
+		me().say("Objective reached: +20% points for this floor")
 		Sfx.ui("elevator")
 
 
@@ -752,7 +757,7 @@ func _streak() -> void:
 		_goal(combo - goal_n)
 	for i in Shift.STREAK.size():
 		if combo == Shift.STREAK[i][0] and me():
-			me().say("%s  %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
+			me().say("%s %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
 			Sfx.ui("card")
 			if i == 1:
 				me().active_cd = 0.0
@@ -1641,7 +1646,7 @@ func cl_homer(q: int, at: Vector2) -> void:
 	Sfx.at2("explosion", at, -12.0, 1.7)
 	if players.has(q) and players[q].local:
 		fx.shake = maxf(fx.shake, 0.22)
-		players[q].say("HOME RUN!")
+		players[q].say("Home run!")
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -1698,7 +1703,7 @@ func _bullet(from: Vector3, o: Vector2, dir: Vector2, dist: float, hit: int, pro
 	var s := {"mat": ""} if hit > 0 and proj != "" else fx.surface(o, dir, dist)
 	var to := Vector3(e.x, 1.22 + randf_range(-0.12, 0.12), e.y)
 	if s.mat != "":
-		to = Vector3(s.p.x, to.y, s.p.y)
+		to = Vector3(s.p.x, to.y + (randf_range(-0.22, 0.3) if s.mat == "wall" else 0.0), s.p.y)
 	fx.tracer(from, to, false, proj, s.mat != "" and proj != "", gun)
 	if hit > 0:
 		fx.blood(Vector3(e.x, 1.2, e.y), dir, 0.7 if pellets > 1 else 1.0)
@@ -2140,7 +2145,31 @@ func downed_nearest(p: Player) -> Player:
 	return best
 
 
+## While a menu is open the character stands still, and for a moment afterwards: the key that closed it must not reach the game.
+func hands_off(on: bool) -> void:
+	_menu_open = on
+	_hush = 0.15
+
+
+## One person and no network: no clock ever chooses for them.
+func alone() -> bool:
+	return multiplayer.multiplayer_peer is OfflineMultiplayerPeer and not bot_mode
+
+
+## A new run, from the last page.
+func again() -> void:
+	if phase > P.CLEAR and alone():
+		_exit_t = 0.0
+		new_room(1)
+
+
+func hushed() -> bool:
+	return _menu_open or _hush > 0.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if hushed():
+		return
 	if e is InputEventMouseMotion:
 		mouse_active = true
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
@@ -2206,6 +2235,7 @@ func _voices(dt: float, m: Player) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
+	_hush -= dt
 	var m := me()
 	if m == null or room == null:
 		return
@@ -2227,7 +2257,7 @@ func _process(dt: float) -> void:
 		_env.ambient_light_energy = full * (randf_range(0.1, 1.3) if flicker > 0.0 else 1.0)
 	_smoulder()
 	fx.shake = maxf(0.0, fx.shake - dt * 0.7)
-	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake
+	var jit := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * fx.shake * (0.25 if Fx.calm else 1.0)
 	jit += Vector3(fx.kick.x, 0, fx.kick.y)
 	cam.look_at_from_position(focus + off * 40.0 + jit, focus + jit, Vector3.UP)
 	view.cutaway(Vector2(sin(cam_target), cos(cam_target)), m.pos, dt)

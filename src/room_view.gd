@@ -15,6 +15,8 @@ class Hull:
 const PANE := [Vector2(0.34, 0.80), 0.37, 1.45]      # glass of a door leaf: size, distance from the middle, height
 const WEAR := [0.0, 0.22, 0.50, 0.68, 0.84, 1.0]      # what the glass looks like after each stage: cracks, more cracks, holes, splinters
 
+const TWIN := ["desk", "bookshelf", "partition"]      # these come in two versions of the same size: the number of the piece decides, so everybody sees the same
+
 static var _boxes := {}
 
 static func box_of(type: String) -> AABB:
@@ -31,6 +33,22 @@ static func box_of(type: String) -> AABB:
 		n.free()
 		_boxes[type] = bb
 	return _boxes[type]
+
+
+## Weapons and traps loaded in the background while somebody reads the menu, and kept: no hitch when one appears for the first time.
+static func warm() -> void:
+	if DisplayServer.get_name() == "headless" or not _warm.is_empty():
+		return
+	for f in ResourceLoader.list_directory("res://assets/props"):
+		if f.ends_with(".glb"):
+			_warm.append("res://assets/props/" + f)
+			ResourceLoader.load_threaded_request(_warm[-1])
+
+
+static func cool() -> void:
+	for f in _warm:
+		ResourceLoader.load_threaded_get(f)
+	_warm.clear()
 
 
 static func skin(f: Dictionary) -> Hull:
@@ -50,8 +68,10 @@ var entry_nodes: Array[Dictionary] = []
 var inner: Array[Dictionary] = []
 var items := {}
 var turrets := {}
+static var _warm: Array[String] = []
 var traps := {}
 var floor_mat: ShaderMaterial
+var walls: Walls
 var exit_light: OmniLight3D
 var exit_square: MeshInstance3D
 var _t := 0.0
@@ -64,7 +84,12 @@ static func prop(n: String) -> Node3D:
 		e.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.55), Vector3(0, 0.465, 0.12))
 		o.add_child(e)
 		return o
-	return load("res://assets/props/%s.glb" % n).instantiate()
+	var m: Node3D = load("res://assets/props/%s.glb" % n).instantiate()
+	if n == "fan":
+		var blades := Blades.new()
+		blades.add_child(load("res://assets/props/fan_blades.glb").instantiate())
+		m.add_child(blades)
+	return m
 
 
 func _square() -> MeshInstance3D:
@@ -99,9 +124,18 @@ func build(r: Room) -> void:
 	floor_mat.set_shader_parameter("room", size)
 	fl.material_override = floor_mat
 	add_child(fl)
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.30, 0.33, 0.35)
-	wm.roughness = 0.9
+	var img := Image.create(r.w, r.h, false, Image.FORMAT_RGBAF)
+	img.fill(Color(0.1, 0.1, 0.11, -1.0))
+	for i in r.rooms.size():
+		var c: Color = DB.THEMES[r.themes[i]].floor
+		c.a = r.themes[i]
+		img.fill_rect(r.rooms[i], c)
+	var tint := ImageTexture.create_from_image(img)
+	floor_mat.set_shader_parameter("tint", tint)
+	_floors(r)
+	walls = Walls.new()
+	add_child(walls)
+	walls.begin(r, tint)
 	for s in 4:
 		var side := Node3D.new()
 		add_child(side)
@@ -116,7 +150,8 @@ func build(r: Room) -> void:
 		for c: float in cuts + [length + 0.2 + 0.8]:
 			var b := c - 0.8
 			if b > a:
-				_wall(side, s, a, b, size, wm)
+				var o: float = [-0.1, size.x + 0.1, size.y + 0.1, -0.1][s]
+				walls.stretch(side, Vector2(a, o) if s % 2 == 0 else Vector2(o, a), Vector2(b, o) if s % 2 == 0 else Vector2(o, b), 0.2)
 			a = c + 0.8
 	for e in r.entries + [r.exit]:
 		var is_exit: bool = e.type == "exit"
@@ -141,10 +176,11 @@ func build(r: Room) -> void:
 			var sign3d := Label3D.new()
 			sign3d.text = "EXIT"
 			sign3d.font_size = 96
-			sign3d.outline_size = 20
-			sign3d.pixel_size = 0.004
-			sign3d.modulate = Color(0.45, 1.0, 0.6)
-			sign3d.position = Vector3(0, 2.32, 0.16)
+			sign3d.outline_size = 12
+			sign3d.pixel_size = 0.0021
+			sign3d.modulate = Color(0.95, 1.0, 0.96)
+			sign3d.outline_modulate = Color(0.01, 0.16, 0.06)
+			sign3d.position = Vector3(0, 2.42, 0.165)
 			node.add_child(sign3d)
 		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "glass": glass, "wear": 0.0, "open": false})
 	for f in r.furn.values():
@@ -162,16 +198,31 @@ func build(r: Room) -> void:
 			l.omni_attenuation = 1.2
 			add_child(l)
 			_flicker.append(l)
-	_inner_walls(wm)
-	var img := Image.create(r.w, r.h, false, Image.FORMAT_RGBAF)
-	img.fill(Color(0.1, 0.1, 0.11))
-	for i in r.rooms.size():
-		img.fill_rect(r.rooms[i], DB.THEMES[r.themes[i]].floor)
-	floor_mat.set_shader_parameter("tint", ImageTexture.create_from_image(img))
+	_inner_walls()
+	walls.finish()
+
+
+## Coverings, and a rug where people are meant to feel at home.
+func _floors(r: Room) -> void:
+	var cover := PackedInt32Array()
+	for t in DB.THEMES:
+		cover.append(t.cover)
+	var rugs := PackedVector4Array()
+	var cols := PackedVector3Array()
+	for i in 8:
+		var on: bool = i < r.rooms.size() and DB.THEMES[r.themes[i]].has("rug")
+		var c := (Vector2(r.rooms[i].position) + Vector2(r.rooms[i].size) * 0.5) * Room.CELL if on else Vector2.ZERO
+		var half := (Vector2(r.rooms[i].size) * Room.CELL * 0.27).min(Vector2(2.6, 2.6)) if on else Vector2.ZERO
+		var k: Color = DB.THEMES[r.themes[i]].rug if on else Color.BLACK
+		rugs.append(Vector4(c.x, c.y, half.x, half.y))
+		cols.append(Vector3(k.r, k.g, k.b))
+	floor_mat.set_shader_parameter("cover", cover)
+	floor_mat.set_shader_parameter("rugs", rugs)
+	floor_mat.set_shader_parameter("rug_colour", cols)
 
 
 ## Inner walls: one node per wall, tall or lowered depending on where the player is.
-func _inner_walls(m: Material) -> void:
+func _inner_walls() -> void:
 	for wl in room.walls:
 		var n := Node3D.new()
 		add_child(n)
@@ -181,7 +232,8 @@ func _inner_walls(m: Material) -> void:
 		var a: int = wl.a
 		for d: int in ds + [wl.b]:
 			if d > a:
-				_block(n, wl, a * Room.CELL, d * Room.CELL, m)
+				var p: float = inner[-1].pos
+				walls.stretch(n, Vector2(p, a * Room.CELL) if wl.vert else Vector2(a * Room.CELL, p), Vector2(p, d * Room.CELL) if wl.vert else Vector2(d * Room.CELL, p), 0.5)
 			if d < wl.b:
 				var f := prop("doorway")
 				var t: float = (d + 1.5) * Room.CELL
@@ -189,40 +241,6 @@ func _inner_walls(m: Material) -> void:
 				f.rotation.y = PI / 2 if wl.vert else 0.0
 				n.add_child(f)
 			a = d + 3
-
-
-func _block(n: Node3D, wl: Dictionary, a: float, b: float, m: Material) -> void:
-	var p: float = (wl.at + 0.5) * Room.CELL
-	for k in 2:
-		var hh := BASE_H if k == 0 else WALL_H - BASE_H
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.5, hh, b - a) if wl.vert else Vector3(b - a, hh, 0.5)
-		mi.mesh = bm
-		mi.material_override = m
-		var y := hh / 2 + (0.0 if k == 0 else BASE_H)
-		mi.position = Vector3(p, y, (a + b) / 2) if wl.vert else Vector3((a + b) / 2, y, p)
-		if k == 1:
-			mi.set_meta("top", true)
-		n.add_child(mi)
-
-
-func _wall(side: Node3D, s: int, a: float, b: float, size: Vector2, m: Material) -> void:
-	var mid := (a + b) / 2
-	for k in 2:
-		var hh := BASE_H if k == 0 else WALL_H - BASE_H
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(b - a, hh, 0.2)
-		mi.mesh = bm
-		mi.material_override = m
-		mi.position = [Vector3(mid, 0, -0.1), Vector3(size.x + 0.1, 0, mid), Vector3(mid, 0, size.y + 0.1), Vector3(-0.1, 0, mid)][s]
-		mi.position.y = hh / 2 + (0.0 if k == 0 else BASE_H)
-		if s % 2 == 1:
-			mi.rotation.y = PI / 2
-		if k == 1:
-			mi.set_meta("top", true)
-		side.add_child(mi)
 
 
 ## Walls between camera and room stay standing: only the upper part turns transparent, like glass.
@@ -249,7 +267,7 @@ func _ghost(n: Node3D, state: Dictionary, on: bool, dt: float) -> void:
 	state["g"] = g
 	state["set"] = true
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		var part := GHOST if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # jambs and door leaves halfway
+		var part: float = m.get_meta("top") if m.has_meta("top") else (0.0 if m.get_parent() == n else 0.55)      # jambs and door leaves halfway
 		m.transparency = g * part
 
 
@@ -258,7 +276,7 @@ var _side_g := []
 
 func add_furn(f: Dictionary) -> void:
 	var n := Node3D.new()
-	var m := prop(f.type)
+	var m := prop(f.type + "_b" if f.type in TWIN and f.id % 2 == 1 else f.type)
 	m.name = "M"
 	n.add_child(m)
 	add_child(n)
@@ -564,10 +582,10 @@ func _process(dt: float) -> void:
 		m.rotation.y = _t * 1.6
 		m.position.y = 0.75 + sin(_t * 2.5 + n.position.x) * 0.06
 	if _flicker.size() > 2:
-		_flicker[2].light_energy = 2.0 if fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
+		_flicker[2].light_energy = 2.0 if Fx.calm or fmod(_t, 5.3) > 0.7 or fmod(_t * 13.0, 1.0) > 0.5 else 0.3
 	for i in entry_nodes.size() - 1:
 		var e := entry_nodes[i]
 		if not e.open:                         # the door shakes: a warning of where they will come in
 			var k := maxf(0.0, sin(_t * 9.0 + i * 2.1)) * (1.0 if fmod(_t + i * 0.7, 2.2) < 1.2 else 0.15)
 			e.leaf.rotation.x = k * 0.05
-			e.light.light_energy = 0.6 + k * 2.4
+			e.light.light_energy = 1.6 if Fx.calm else 0.6 + k * 2.4

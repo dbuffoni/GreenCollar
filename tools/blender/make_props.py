@@ -1,358 +1,521 @@
-"""Modular furniture, weapons and traps. Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
-Furniture: origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m.
-Weapons: origin in the fist, barrel +Y, up +Z (axes of the hand_r socket)."""
-import bpy, sys, os, math, random
-from mathutils import Vector
+"""Modular furniture, doors and windows (weapons and traps: make_gear.py). Usage: $BLENDER -b --factory-startup -P make_props.py -- <output_folder> [name ...]
+Origin at the centre of the base, front -Y (+Z in Godot), footprint a multiple of 0.5 m.
+Outer sizes matter: hands, collisions and toppling are worked out from the box of each model (RoomView.box_of, DB.FURN)."""
+import sys, os, math, random
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gearlib
+from gearlib import *
 
 args = sys.argv[sys.argv.index("--") + 1:]
-OUT, ONLY = args[0], set(args[1:])
-MATS = {}
+OUT, ONLY = args[0], args[1:]
 
-PAL = {  # colour, roughness, metal, emission
-    "oak": ((.46, .27, .13), .55, 0, 0), "black": ((.018, .019, .022), .45, .3, 0), "white": ((.62, .63, .62), .5, 0, 0),
-    "steel": ((.30, .33, .36), .38, .8, 0), "grey": ((.17, .19, .21), .6, .2, 0), "fabric": ((.035, .075, .13), .95, 0, 0),
-    "red": ((.42, .03, .025), .5, 0, 0), "green": ((.045, .15, .035), .8, 0, 0), "soil": ((.05, .03, .02), 1, 0, 0),
-    "screen": ((.02, .06, .09), .2, 0, .9), "paper": ((.72, .70, .62), .9, 0, 0), "yellow": ((.75, .43, .03), .5, 0, 0),
-    "glow": ((.1, .65, 1.0), .4, 0, 4.0), "redglow": ((1.0, .06, .03), .4, 0, 4.0), "wood2": ((.20, .10, .05), .6, 0, 0),
-    "partition": ((.20, .25, .27), .95, 0, 0), "gun": ((.035, .037, .04), .38, .75, 0), "greenglow": ((.1, 1, .25), .4, 0, 3.0),
-    "puddle": ((.03, .09, .13), .03, .1, 0), "oilslick": ((.006, .005, .008), .06, .2, 0),
-    "blue": ((.04, .13, .32), .7, 0, 0),
-}
 
-def mat(n):
-    if n not in MATS:
-        c, r, m, e = PAL[n]
-        k = bpy.data.materials.new(n); k.use_nodes = True
-        b = k.node_tree.nodes["Principled BSDF"]
-        b.inputs["Base Color"].default_value = (*c, 1); b.inputs["Roughness"].default_value = r
-        b.inputs["Metallic"].default_value = m
-        if e:
-            b.inputs["Emission Color"].default_value = (*c, 1); b.inputs["Emission Strength"].default_value = e
-        MATS[n] = k
-    return MATS[n]
+# ---------- what lies around in an office ----------
+def _sheet(x, y, z, a=0, w=.21, h=.297, title="paper", lines=7, m="paper"):
+    box((x, y, z), (w, h, .0015), m, 0, (0, 0, a)); c, s = math.cos(R(a)), math.sin(R(a)); g = random.Random(int(x * 999 + y * 77))
+    def put(u, v, q, k, n): box((x + u * c - v * s, y + u * s + v * c, z + .0012), (q, k, .0006), n, 0, (0, 0, a))
+    if title: put(-w * .12, h * .38, w * .55, h * .05, title if title != "paper" else "brand")
+    for i in range(lines): q = g.uniform(.5, .8) * w; put(-w * .4 + q / 2, h * .26 - i * h * .085, q, h * .018, "grey")
 
-def fin(o, m, bev):
-    o.data.materials.append(mat(m))
-    if bev:
-        b = o.modifiers.new("b", "BEVEL"); b.width = bev; b.segments = 2; b.limit_method = "ANGLE"
-    return o
 
-def box(c, s, m, bev=.008, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=c, rotation=[math.radians(a) for a in rot])
-    o = bpy.context.object; o.scale = s
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    return fin(o, m, min(bev, min(s) * .3))
+def _mug(x, y, z, m="red", a=0, full=True):
+    lathe([(.030, 0), (.036, .004), (.038, .012), (.038, .092), (.0365, .095), (.0335, .092), (.0335, .078), (.001, .078)], m, (x, y, z), "Z", 16)
+    if full: rod((x, y, z + .079), .0332, .002, "liquid", "Z", 16, bev=0)
+    c, s = math.cos(R(a)), math.sin(R(a)); wire([(x + c * q, y + s * q, z + k) for q, k in ((.036, .078), (.058, .078), (.066, .050), (.056, .024), (.036, .022))], .0052, m, res=1, steps=3)
 
-def cyl(c, r, h, m, axis="Z", n=16, r2=None, bev=.004, rot=None):
-    rr = rot or {"Z": (0, 0, 0), "Y": (90, 0, 0), "X": (0, 90, 0)}[axis]
-    bpy.ops.mesh.primitive_cone_add(vertices=n, radius1=r, radius2=r if r2 is None else r2, depth=h, location=c,
-                                    rotation=[math.radians(a) for a in rr])
-    return fin(bpy.context.object, m, bev)
+
+def _note(at, w, m="note", axis="Y", rot=0, t=None):
+    d = {"Y": (w, .0015, w), "X": (.0015, w, w), "Z": (w, w, .0015)}[axis]; box(at, d, m, 0, {"Y": (0, rot, 0), "X": (rot, 0, 0), "Z": (0, 0, rot)}[axis])
+    if t: label(t, (at[0], at[1] - .0012, at[2]) if axis == "Y" else (at[0], at[1], at[2] + .0012), w * .27, "ink", 1, axis, -rot if axis == "Y" else rot, .0003)
+
+
+def _screen(x, y, z, w, h, seed=1):
+    """A working day, seen from the front: a sheet of figures and a chart that goes down."""
+    box((x, y, z), (w, .003, h), "desktop", 0); g = random.Random(seed); f = y - .0022
+    box((x, f, z + h * .455), (w, .001, h * .09), "ui_blue", 0); box((x - w * .42, f, z - h * .045), (w * .16, .001, h * .91), "ui_blue", 0)
+    for i in range(6):
+        for j in range(3): box((x - w * .26 + j * w * .125, f, z + h * .33 - i * h * .125), (w * .10, .001, h * .06), "ui_white" if g.random() < .7 else "ui_green", 0)
+    for i in range(6): q = h * (.62 - i * .085); box((x + w * .16 + i * w * .055, f, z - h * .38 + q / 2), (w * .038, .001, q), "ui_green" if i < 4 else "redglow", 0)
+
+
+def _keys(x, y, z, w=.42, d=.14, a=0):
+    box((x, y, z), (w, d, .018), "poly", .005)
+    for r in range(4):
+        n = 13
+        for k in range(n):
+            if r == 3 and 3 <= k <= 8:
+                if k == 3: box((x - w * .02, y - d * .33, z + .0105), (w * .40, d * .15, .006), "tape", .0015)
+                continue
+            box((x - w * .455 + (k + .5) * w * .91 / n, y + d * .33 - r * d * .22, z + .0105), (w * .058, d * .165, .006), "tape", 0)
+
+
+def _book(x, y, z, w, d, h, m, g):
+    box((x, y, z + h / 2), (w, d, h), m, .002)
+    if w > .045:                                      # binder: label and finger hole on the back
+        box((x, y - d / 2 - .0006, z + h * .62), (w * .62, .0012, h * .34), "paper", 0); rod((x, y - d / 2 - .0006, z + h * .20), w * .22, .0016, "hole", "Y", 10, bev=0)
+    else:
+        for q in (.80, .20): box((x, y - d / 2 - .0005, z + h * q), (w * .98, .001, h * .035), g.choice(["brass", "paper", "ink"]), 0)
+
 
 # ---------- furniture ----------
-def desk():      # 3x2 cells, h 0.75
-    box((0, 0, .735), (1.46, .92, .04), "oak", .01)
+def _desk():
+    box((0, 0, .7375), (1.46, .92, .030), "oak_x", .006, ); box((0, 0, .7165), (1.440, .900, .014), "tin", .002)
     for x in (-.68, .68):
-        for y in (-.4, .4): box((x, y, .36), (.05, .05, .71), "black")
-        box((x, 0, .69), (.05, .8, .04), "black")
-    box((0, .4, .5), (1.32, .02, .34), "white")
-    box((.46, .02, .36), (.38, .7, .56), "white")
-    for i in range(3):
-        box((.46, -.335, .18 + i * .18), (.35, .02, .165), "white", .005); box((.46, -.35, .22 + i * .18), (.12, .02, .015), "steel")
-    box((-.1, .2, .77), (.24, .18, .02), "black"); box((-.1, .25, .87), (.04, .03, .2), "black")
-    box((-.1, .22, 1.05), (.56, .035, .33), "black"); box((-.1, .2, 1.05), (.53, .01, .30), "screen", 0)
-    box((-.1, -.12, .765), (.42, .14, .02), "black"); box((.2, -.12, .765), (.06, .1, .025), "grey")
-    box((-.52, -.1, .775), (.21, .29, .035), "paper", .002, (0, 0, 8)); cyl((.52, .25, .80), .04, .1, "red")
+        for y in (-.4, .4): box((x, y, .36), (.050, .050, .700), "tin", .005); rod((x, y, .010), .030, .020, "rubber", "Z", 12)
+        box((x, 0, .682), (.044, .76, .050), "tin", .004); box((x, 0, .130), (.034, .76, .034), "tin", .004)
+    box((0, .4, .50), (1.31, .018, .36), "enamel", .003)
+    for i in range(9): box((-.40 + i * .055, .3895, .50), (.018, .003, .20), "hole", 0)
+    box((.46, .02, .385), (.38, .70, .600), "enamel", .006); box((.46, .02, .075), (.36, .66, .030), "poly", .003)
+    for i, h in enumerate((.262, .150, .150)):
+        z = .100 + (.131, .345, .503)[i]; box((.46, -.338, z), (.358, .020, h), "file", .004); box((.46, -.352, z + h * .24), (.130, .012, .014), "bright", .003); box((.46, -.3485, z - h * .10), (.070, .002, .028), "paper", 0)
+    rod((.600, -.350, .650), .009, .006, "brass", "Y", 12)
+
+
+def desk():      # 3x2 cells, h 0.75
+    _desk()
+    lathe([(.105, 0), (.110, .003), (.108, .010), (.030, .018)], "poly", (-.10, .25, .7525), "Z", 24); plate([(-.026, .760), (-.020, 1.030), (.020, 1.030), (.026, .760)], .020, "tin", .004, .004, at=(-.10, .270, 0), axis="Y")
+    box((-.10, .228, 1.050), (.560, .030, .320), "poly", .007); box((-.10, .252, 1.050), (.340, .030, .200), "poly", .008); _screen(-.10, .2120, 1.056, .530, .286); box((.150, .2115, .8975), (.010, .002, .004), "green_on", 0)
+    for i in range(6): box((-.10, .2680, 1.000 + i * .018), (.200, .002, .006), "hole", 0)
+    _keys(-.10, -.12, .762); lathe([(.001, 0), (.030, .001), (.031, .010), (.022, .024), (.001, .029)], "poly", (.205, -.120, .753), "Z", 14); box((.205, -.108, .7805), (.004, .020, .003), "ui_blue", 0)
+    wire([(.205, -.088, .757), (.200, .02, .756), (.120, .12, .756), (.02, .22, .757)], .003, "poly", res=1); box((.205, -.115, .7532), (.220, .200, .0016), "navy", 0)
+    for i, a in enumerate((8, 5, 11)): _sheet(-.52 + i * .004, -.1 + i * .003, .7540 + i * .0016, a, lines=8 if i == 2 else 0, title="brand" if i == 2 else None)
+    wire([(-.56, -.03, .762), (-.45, -.13, .762)], .0042, "red", False); _mug(.52, .25, .7525, "red", 200)
+    lathe([(.034, 0), (.036, .003), (.036, .095), (.032, .096), (.031, .010)], "tin", (.36, .33, .7525), "Z", 14)
+    for i, m in enumerate(("yellow", "blue", "red", "poly")): a = i * 1.7; wire([(.36 + math.cos(a) * .012, .33 + math.sin(a) * .012, .765), (.36 + math.cos(a) * .034, .33 + math.sin(a) * .034, .895 + i * .006)], .0038, m, False, res=1)
+    for i, m in enumerate(("paper", "note")): box((.60, -.02 + i * .002, .757 + i * .008), (.150, .210, .0085), m, .001, (0, 0, -6 - i * 5))
+    _note((.110, .2110, 1.180), .052, "note", "Y", 6, "CALL IT"); wire([(-.10, .27, .80), (-.12, .36, .77), (-.10, .425, .72), (-.10, .425, .56)], .005, "poly", res=1); tag((.6505, -.10, .60), 1, "X", 1.6)
+
+
+def desk_b():    # somebody else's: two small screens, lunch, a family that is still waiting
+    _desk()
+    for s, a in ((-1, 9), (1, -9)):
+        x = -.10 + s * .235; lathe([(.075, 0), (.080, .003), (.078, .009), (.022, .015)], "poly", (x, .25, .7525), "Z", 20); box((x, .262, .900), (.034, .016, .280), "tin", .004)
+        box((x, .238, 1.070), (.440, .028, .280), "tin", .006); _screen(x, .2230, 1.074, .414, .250, 3 + s)
+    _note((-.500, .2215, 1.165), .050, "note", "Y", -5, "HELP"); _note((.270, .2215, .985), .050, "orange", "Y", 4)
+    _keys(-.10, -.10, .762); box((.215, -.10, .7532), (.200, .180, .0016), "maroon", 0); lathe([(.001, 0), (.030, .001), (.031, .010), (.022, .024), (.001, .029)], "white", (.215, -.105, .754), "Z", 14)
+    box((-.52, -.14, .774), (.200, .150, .042), "cream", .006); box((-.52, -.14, .7965), (.170, .120, .003), "ash", 0); g = random.Random(8)      # lunch at the desk
+    for i in range(7): cushion((-.58 + (i % 4) * .040, -.175 + (i // 4) * .050 + g.uniform(-.01, .01), .803), (.034, .030, .024), g.choice(["green", "orange", "red", "leaf2"]), .010, .001, n=2)
+    wire([(-.40, -.21, .757), (-.40, -.09, .758)], .0035, "bright", False, res=1)
+    box((.58, .22, .830), (.150, .014, .150), "dark_x", .003, (-10, 0, 0)); box((.58, .2115, .8315), (.124, .003, .124), "paper", 0, (-10, 0, 0)); box((.58, .2085, .8200), (.112, .002, .090), "sky", 0, (-10, 0, 0))
+    for i, (x, m) in enumerate(((.555, "red"), (.585, "mustard"), (.612, "green"))): box((x, .2060, .806 - i * .004), (.022, .002, .052 - i * .010), m, 0, (-10, 0, 0)); rod((x, .2080, .842 - i * .010), .009, .002, "cloth", n=10, bev=0, rot=(80, 0, 0))
+    lathe([(.030, 0), (.032, .002), (.038, .110), (.040, .112), (.040, .120), (.012, .124), (.001, .124)], "white", (.40, .33, .7525), "Z", 16); lathe([(.0345, .040), (.0375, .041), (.0385, .080), (.0370, .081)], "brand", (.40, .33, .7525), "Z", 16)
+    for i in range(6): box((.56 + g.uniform(-.008, .008), -.12 + g.uniform(-.008, .008), .758 + i * .010), (.215, .300, .0092), ("card", "paper", "blue", "paper", "card", "paper")[i], .001, (0, 0, g.uniform(-7, 7)))
+    label("DUE YESTERDAY", (.56, -.10, .8140), .021, "red", 1, "Z", 5); wire([(-.33, .25, .80), (-.12, .36, .77), (-.10, .425, .72), (-.10, .425, .56)], .005, "poly", res=1); tag((.6505, -.10, .60), 1, "X", 1.6)
+
 
 def chair():     # 1x1
+    lathe([(.030, .070), (.040, .076), (.040, .120), (.026, .128)], "poly", n=16, axis="Z")
     for i in range(5):
-        a = i * math.tau / 5
-        box((math.cos(a) * .12, math.sin(a) * .12, .08), (.24, .04, .03), "black", .005, (0, 0, math.degrees(a)))
-        cyl((math.cos(a) * .22, math.sin(a) * .22, .035), .032, .03, "black", "X", 10)
-    cyl((0, 0, .25), .03, .32, "steel"); box((0, -.01, .45), (.44, .44, .09), "fabric", .03)
-    box((0, .2, .82), (.42, .07, .52), "fabric", .03, (-8, 0, 0)); box((0, .2, .52), (.07, .03, .2), "black")
-    for x in (-.23, .23):
-        box((x, 0, .66), (.04, .26, .03), "black"); box((x, .05, .56), (.03, .04, .2), "black")
+        a = i * math.tau / 5; c, s = math.cos(a), math.sin(a)
+        o = plate([(.020, .084), (.020, .118), (.120, .104), (.230, .084), (.236, .072), (.220, .066)], .034, "tin", .006, .008); o.matrix_world = Matrix.Rotation(a - math.pi / 2, 4, "Z") @ o.matrix_world
+        p = (-s * .012, c * .012)
+        for k in (-1, 1): rod((c * .218 + p[0] * k, s * .218 + p[1] * k, .029), .029, .016, "rubber", n=14, rot=(0, 90, math.degrees(a) + 90))
+        rod((c * .218, s * .218, .058), .008, .030, "steel", "Z", 8); rod((c * .218, s * .218, .029), .009, .044, "tin", n=8, rot=(0, 90, math.degrees(a) + 90))
+    lathe([(.026, .125), (.028, .127), (.028, .260), (.016, .264), (.016, .375), (.030, .378), (.030, .395)], "steel", n=16, axis="Z"); box((0, 0, .398), (.210, .240, .026), "poly", .006)
+    wire([(.09, .02, .398), (.200, .02, .394), (.225, .02, .388)], .006, "tin", False); rod((.225, .02, .388), .010, .040, "poly", "X", 10)
+    plate([(-.215, .408), (-.225, .422), (.215, .422), (.205, .408)], .430, "poly", .006, .010)
+    cushion((0, -.005, .458), (.450, .460, .085), "navy", .040, .012)
+    plate([(.060, .386), (.170, .392), (.240, .470), (.262, .640), (.246, .640), (.222, .480), (.160, .412), (.060, .404)], .070, "tin", .005, .02)
+    plate([(-.195, .585), (-.205, .900), (-.180, 1.060), (.180, 1.060), (.205, .900), (.195, .585)], .024, "poly", .008, .05, at=(0, .222, 0), axis="Y", rot=(0, 0, 0)); cushion((0, .186, .825), (.415, .070, .500), "navy", .034, .010)
+    for i in range(5): box((0, .2355, .700 + i * .060), (.240, .003, .018), "hole", 0)
+    for x in (-.236, .236): plate([(-.020, .400), (.010, .390), (.060, .560), (.066, .640), (.030, .640), (.020, .560)], .022, "tin", .005, .01, at=(x, 0, 0)); cushion((x * 1.0, .010, .660), (.040, .260, .034), "poly", .014, .002, n=4)
+
 
 def cabinet():   # double cabinet 2x1, h 1.8
-    box((0, .01, .9), (.96, .44, 1.78), "grey", .012)
-    for sx in (-.235, .235):
+    box((0, .012, .922), (.960, .436, 1.756), "file", .006); box((0, .012, .022), (.930, .410, .044), "poly", .003); box((0, .012, 1.788), (.964, .440, .024), "file", .005)
+    for sx in (-.236, .236):
         for i in range(4):
-            box((sx, -.215, .27 + i * .425), (.45, .03, .40), "steel", .008); box((sx, -.24, .36 + i * .425), (.14, .03, .02), "black")
-            box((sx, -.234, .22 + i * .425), (.12, .008, .06), "paper", 0)
-    box((-.2, 0, 1.87), (.36, .3, .16), "wood2")
+            z = .258 + i * .428; box((sx, -.214, z), (.452, .028, .414), "file", .006); box((sx, -.2292, z), (.400, .003, .362), "tin", .001); box((sx, -.2302, z), (.392, .003, .354), "file", .001)
+            box((sx, -.233, z + .110), (.150, .006, .044), "hole", .001); box((sx, -.2375, z + .126), (.146, .009, .014), "bright", .003); box((sx, -.2325, z + .036), (.104, .004, .050), "bright", .001); box((sx, -.2350, z + .036), (.092, .002, .038), "paper", 0)
+            label((("PAYROLL", "MISSING"), ("CLAIMS", "DENIED"), ("STAFF A-M", "STAFF N-Z"), ("INCIDENTS", "MORE OF THEM"))[i][sx > 0], (sx, -.2363, z + .036), .0125, "ink", 1, "Y")
+            rod((sx + .185, -.2330, z + .150), .008, .006, "brass", "Y", 10)
+    for s in (-1, 1):
+        for i in range(6): box((s * .4805, .10, 1.42 + i * .024), (.002, .200, .010), "hole", 0)
+    box((-.20, .02, 1.868), (.350, .290, .136), "card", .003); box((-.20, .02, 1.928), (.362, .302, .036), "card", .002); box((-.20, -.1315, 1.868), (.120, .002, .050), "paper", 0); label("SHRED ME", (-.20, -.1332, 1.868), .020, "red", 1, "Y"); box((-.20, .02, 1.9465), (.050, .303, .001), "paper", 0)
+    g = random.Random(2)
+    for i in range(4): box((.21 + g.uniform(-.01, .01), .02 + g.uniform(-.01, .01), 1.806 + i * .014), (.230, .310, .012), ("mustard", "card", "blue", "card")[i], .001, (0, 0, g.uniform(-8, 8)))
+    _sheet(.21, .02, 1.857, 5, title="red"); _note((.330, -.2325, 1.310), .062, "note", "Y", -5, "LOST KEY"); tag((-.4805, -.05, 1.62), -1, "X", 1.8); leaf((.4808, -.06, 1.60), .040, 1)
 
-def bookshelf(): # 3x1, h 1.9
-    for x in (-.72, .72): box((x, 0, .95), (.04, .42, 1.9), "wood2")
-    box((0, .2, .95), (1.44, .02, 1.9), "wood2")
-    random.seed(4)
-    for i in range(6): box((0, 0, .04 + i * .366), (1.42, .42, .035), "wood2")
+
+def bookshelf(seed=4): # 3x1, h 1.9
+    for x in (-.725, .725): box((x, 0, .950), (.030, .420, 1.900), "dark_z", .004)
+    box((0, .200, .950), (1.430, .014, 1.880), "dark_x", 0); box((0, -.190, .020), (1.42, .020, .040), "dark_x", .003)
+    zs = [.050 + i * .3665 for i in range(6)]
+    for z in zs: box((0, .002, z), (1.422, .412, .030), "dark_x", .003)
+    g = random.Random(seed)
     for i in range(5):
-        x = -.66
-        while x < .60:
-            w = random.uniform(.035, .075); h = random.uniform(.2, .3)
-            if random.random() < .86:
-                box((x + w / 2, -.02, .06 + i * .366 + h / 2), (w * .92, .26, h), random.choice(["red", "blue", "black", "paper", "green", "yellow"]), .003)
+        x, z = -.700, zs[i] + .015; stop = ((.42, .66, .34, .68, .36) if seed == 4 else (.66, .30, .68, .46, .10))[i]
+        while x < stop:
+            w = g.choice([.024, .030, .036, .044, .062, .066]); h = .285 if w > .05 else g.uniform(.19, .275); d = .24 if w > .05 else g.uniform(.17, .22)
+            if x + w > .705: break
+            if g.random() < .93: _book(x + w / 2, -.175 + d / 2 + g.uniform(0, .02), z, w * .95, d, h, g.choice(["red", "blue", "poly", "cream", "green", "mustard", "maroon", "navy", "grey"] if w < .05 else ["blue", "poly", "green", "red"]), g)
             x += w
+        if stop < .60:                                # the last one leans, and something else fills the shelf
+            if i != 4: box((x + .050, -.070, z + .122), (.030, .200, .245), "maroon", .002, (0, -17, 0))
+            u = min(x + .200, .590)
+            if i == 0: box((u - .01, -.040, z + .090), (.200, .240, .180), "card", .003); box((u - .01, -.1612, z + .09), (.090, .002, .050), "paper", 0); label("OLD STAFF", (u - .01, -.163, z + .09), .015, "ink", 1, "Y")
+            elif i == 2:                              # employee of the month
+                box((u + .02, -.060, z + .110), (.170, .020, .220), "brass", .004, (-8, 0, 0)); box((u + .02, -.0715, z + .1115), (.140, .004, .186), "sky", 0, (-8, 0, 0)); lathe([(.001, 0), (.030, .010), (.038, .045), (.028, .080), (.001, .092)], "cloth", (u + .02, -.070, z + .096), "Z", 12); box((u + .02, -.078, z + .055), (.105, .016, .060), "poly", .010, (-8, 0, 0))
+            else: lathe([(.050, 0), (.060, .005), (.020, .020), (.016, .070), (.050, .100), (.060, .150), (.056, .152), (.001, .110)], "brass", (u - .02, -.060, z), "Z", 16); box((u - .02, -.060, z + .004), (.110, .110, .012), "dark_x", .002)
+
+
+def bookshelf_b(): bookshelf(11)
+
 
 def copier():    # 2x2, h 1.15
-    box((0, 0, .42), (.8, .74, .8), "white", .02); box((0, 0, .92), (.86, .78, .2), "grey", .02)
-    box((0, .06, 1.07), (.84, .62, .1), "white", .02); box((-.2, -.33, 1.05), (.34, .16, .03), "black", .005, (25, 0, 0))
-    box((-.2, -.335, 1.07), (.2, .1, .015), "screen", 0, (25, 0, 0)); box((.3, -.34, 1.045), (.07, .07, .02), "greenglow", .004, (25, 0, 0))
-    for i in range(3): box((0, -.375, .18 + i * .2), (.72, .02, .18), "grey", .005); box((0, -.39, .22 + i * .2), (.2, .02, .02), "black")
-    box((.47, 0, .62), (.05, .5, .02), "grey", .004, (0, 15, 0))
+    for x in (-.34, .34):
+        for y in (-.29, .30): rod((x, y, .030), .028, .030, "rubber", "X", 14)
+    box((0, .005, .085), (.780, .720, .070), "poly", .008); box((0, .010, .460), (.800, .730, .700), "enamel", .014); box((0, 0, .905), (.860, .780, .190), "grey", .016)
+    box((-.02, .070, 1.010), (.800, .600, .024), "hole", .004); box((-.02, .076, 1.056), (.830, .624, .072), "enamel", .018); box((-.02, .150, 1.0955), (.560, .330, .010), "enamel", .004); box((-.02, .130, 1.1020), (.520, .270, .012), "hole", .003); box((-.02, .120, 1.1095), (.300, .200, .004), "paper", 0)
+    for x in (-.20, .16): box((x, .130, 1.1100), (.016, .250, .018), "poly", .003)
+    box((-.18, -.312, 1.040), (.360, .150, .030), "poly", .008, (24, 0, 0)); box((-.225, -.3205, 1.0555), (.190, .098, .004), "desktop", 0, (24, 0, 0))
+    for i in range(3):
+        for j in range(3): box((-.100 + j * .026, -.352 + i * .027, 1.0415 + i * .012), (.018, .016, .008), "white", .001, (24, 0, 0))
+    box((-.020, -.330, 1.0510), (.030, .030, .010), "green_on", .003, (24, 0, 0)); box((-.020, -.288, 1.0690), (.030, .018, .010), "redglow", .002, (24, 0, 0)); box((-.225, -.342, 1.0482), (.150, .012, .002), "ui_green", 0, (24, 0, 0))
+    box((.14, -.3905, .905), (.500, .004, .100), "hole", .001); box((.14, -.300, .868), (.470, .180, .008), "tin", .002); box((.14, -.300, .8745), (.260, .180, .006), "paper", 0); label("OVERMORE", (-.270, -.3925, .930), .030, "paper", 1, "Y"); leaf((-.270, -.3920, .880), .028, 1, "Y", "paper")
+    for i, h in enumerate((.200, .200, .200)):
+        z = .230 + i * .213; box((0, -.366, z), (.740, .024, h), "enamel", .008); box((0, -.3795, z + h * .27), (.230, .006, .034), "hole", .002); box((0, -.3835, z + h * .34), (.224, .008, .010), "poly", .002); box((-.290, -.3790, z), (.070, .002, .030), "paper", 0); label(("A3", "A4", "NONE")[i], (-.290, -.3806, z), .022, "ink", 1, "Y")
+    box((.4485, .02, .640), (.100, .420, .012), "tin", .003, (0, -8, 0)); box((.4400, .02, .6500), (.080, .300, .010), "paper", .001, (0, -8, 0))
+    for i in range(8): box((-.4005, .10, .30 + i * .030), (.002, .300, .012), "hole", 0)
+    _note((.255, -.3800, .795), .078, "note", "Y", -6, "JAMMED"); tag((.4005, -.18, .76), 1, "X", 1.8)
+
 
 def sofa():      # 4x2
-    box((0, 0, .2), (1.92, .9, .22), "fabric", .04); box((0, .34, .55), (1.92, .22, .55), "fabric", .06)
-    for x in (-.87, .87): box((x, 0, .42), (.18, .9, .36), "fabric", .05)
-    for x in (-.39, .39): box((x, -.08, .38), (.75, .66, .16), "blue", .05)
-    for x in (-.85, .85):
-        for y in (-.36, .36): cyl((x, y, .05), .03, .1, "black")
+    box((0, .010, .195), (1.860, .860, .170), "navy", .030); box((0, -.4225, .150), (1.700, .004, .006), "sky", 0)
+    cushion((0, .345, .555), (1.900, .210, .550), "navy", .070, .006)
+    for x in (-.868, .868):
+        cushion((x, 0, .400), (.180, .900, .400), "navy", .065, .008); wire([(x + s * .062, -.449 + (abs(z - .40) > .13) * .016, z) for s, z in ((-1, .24), (-1, .54), (1, .54), (1, .24))], .0040, "sky", True, res=1)
+    for x in (-.390, .390): cushion((x, -.075, .388), (.765, .690, .165), "sky", .050, .016); cushion((x, .205, .600), (.750, .150, .340), "sky", .055, .020, rot=(-10, 0, 0))
+    cushion((-.600, .060, .590), (.360, .120, .340), "mustard", .050, .030, rot=(-24, 8, 16)); box((.42, -.12, .4900), (.240, .310, .006), "paper", .001, (0, 0, 24)); box((.42, -.12, .4938), (.200, .070, .001), "red", 0, (0, 0, 24))
+    for x in (-.86, .86):
+        for y in (-.36, .36): lathe([(.016, 0), (.019, .003), (.032, .110), (.030, .114)], "dark_z", (x, y, 0), "Z", 14)
+
+
+def _leaf_blade(a, tilt, l, w, m, base, bend, seg=6):
+    d = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-math.sin(a), math.cos(a), 0)); p = Vector(base); t = tilt; vs = []
+    for i in range(seg + 1):
+        q = i / seg; k = w * math.sin(math.pi * min(1, .12 + q * .88)) ** .7 * (1 if i < seg else 0) + .0015
+        up = d * -math.cos(t) + Vector((0, 0, math.sin(t))); vs += [p - side * k + up * k * .35, p, p + side * k + up * k * .35]
+        p = p + (d * math.sin(t) + Vector((0, 0, math.cos(t)))) * l / seg; t += bend / seg
+    fs = []
+    for i in range(seg):
+        for j in range(2): o = i * 3 + j; fs.append((o, o + 1, o + 4, o + 3))
+    gearlib._mesh(vs, fs, m)
+
 
 def plant():     # 1x1
-    cyl((0, 0, .17), .13, .34, "white", r2=.18); cyl((0, 0, .335), .165, .02, "soil")
-    random.seed(2)
-    for i in range(22):
-        a = i * 2.4; t = random.uniform(15, 60); l = random.uniform(.35, .7); r = math.radians(t)
-        d = Vector((math.sin(r) * math.cos(a), math.sin(r) * math.sin(a), math.cos(r)))
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.055, radius2=.004, depth=l, location=Vector((0, 0, .33)) + d * l / 2)
-        o = bpy.context.object; o.rotation_mode = "QUATERNION"; o.rotation_quaternion = d.to_track_quat("Z", "Y"); o.scale = (1, .25, 1); fin(o, "green", 0)
+    lathe([(.118, 0), (.126, .004), (.150, .200), (.164, .285), (.180, .292), (.182, .336), (.176, .342), (.160, .338), (.156, .306), (.001, .312)], "terra", n=28, axis="Z"); lathe([(.150, .300), (.110, .316), (.040, .326), (.001, .328)], "soil", n=16, axis="Z")
+    lathe([(.1445, .150), (.1475, .152), (.1520, .186), (.1500, .188)], "brand", n=28, axis="Z"); g = random.Random(2)
+    for i in range(12): a = g.uniform(0, 6.28); r = g.uniform(.03, .13); lathe([(.001, 0), (.010, .004), (.007, .010), (.001, .012)], "soil", (math.cos(a) * r, math.sin(a) * r, .318 - r * .06), "Z", 6)
+    for i in range(26):
+        q = i / 25; a = i * 2.4 + g.uniform(-.2, .2); r = .018 + .05 * q
+        _leaf_blade(a, R(8 + 34 * q + g.uniform(-4, 4)), g.uniform(.50, .60) * (1.02 - .30 * q), g.uniform(.026, .038), "leaf1" if i % 3 else "leaf2", (math.cos(a) * r, math.sin(a) * r, .318), R(24 + 62 * q))
+    wire([(.09, -.05, .315), (.094, -.052, .470)], .003, "ash", False, res=1); box((.094, -.0545, .470), (.080, .002, .050), "paper", 0, (0, 6, 0)); label("PLASTIC", (.094, -.0562, .470), .016, "ink", 1, "Y", -6)
+
 
 def partition(): # 3x1, h 1.5
-    box((0, 0, .8), (1.44, .07, 1.36), "partition", .015); box((0, 0, 1.49), (1.48, .09, .03), "steel")
-    for x in (-.73, .73): box((x, 0, .76), (.035, .09, 1.5), "steel"); box((x, 0, .02), (.05, .44, .04), "steel")
-    box((-.3, -.04, 1.1), (.21, .006, .29), "paper", 0, (0, 3, 0)); box((.1, -.04, 1.15), (.09, .006, .09), "yellow", 0); box((.25, -.04, 1.05), (.09, .006, .09), "yellow", 0, (0, 8, 0))
+    box((0, 0, .795), (1.420, .056, 1.330), "felt", .008)
+    box((0, 0, 1.480), (1.480, .080, .050), "tin", .008); box((0, 0, .130), (1.440, .0562, .050), "tin", 0)
+    for x in (-.732, .732):
+        box((x, 0, .760), (.040, .080, 1.480), "tin", .008); plate([(-.220, .000), (-.220, .022), (-.050, .050), (.050, .050), (.220, .022), (.220, .000)], .056, "tin", .006, .012, at=(x, 0, 0))
+        for y in (-.19, .19): rod((x, y, .004), .022, .008, "rubber", "Z", 12)
+    f = -.0292
+    def pin(x, z, m="red"): lathe([(.0075, 0), (.0085, .003), (.0050, .010), (.0001, .011)], m, (x, f - .003, z), n=10, rot=(90, 0, 0))
+    def sheet(x, z, w, h, rot, m="paper", head="brand", n=6):
+        box((x, f - .0012, z), (w, .0018, h), m, 0, (0, rot, 0)); c, s = math.cos(R(rot)), math.sin(R(rot))
+        def put(u, v, q, k, mm): box((x + u * c + v * s, f - .0026, z - u * s + v * c), (q, .001, k), mm, 0, (0, rot, 0))
+        if head: put(0, h * .38, w * .8, h * .10, head)
+        for i in range(n): put(-w * .06 * (i % 3), h * .20 - i * h * .095, w * (.76 - .12 * (i % 3)), h * .02, "grey")
+        pin(x + h * .45 * s, z + h * .45 * c)
+    sheet(-.46, 1.090, .210, .297, 3); sheet(-.20, 1.150, .150, .200, -4, "note", None, 4)
+    box((.10, f - .0014, 1.120), (.280, .002, .340), "paper", 0); box((.10, f - .0028, 1.215), (.270, .001, .140), "sky", 0); plate([(-.130, 1.150), (-.040, 1.250), (.010, 1.190), (.060, 1.262), (.130, 1.150)], .001, "leaf1", 0, 0, at=(.10, f - .0036, 0), axis="Y"); pin(.10, 1.280, "yellow")      # calendar
+    for i in range(4):
+        for j in range(7): box((.10 - .108 + j * .036, f - .0030, 1.110 - i * .038), (.026, .001, .026), "red" if (i * 7 + j) % 7 > 4 else "enamel", 0)
+    for i, (x, z, m, t) in enumerate(((.36, 1.24, "note", "RUN"), (.46, 1.215, "note", None), (.38, 1.13, "orange", "9 AM"), (.49, 1.115, "note", "SMILE"))): _note((x, f - .0014 - i * .0004, z), .084, m, "Y", (4, -6, 3, 7)[i], t)
+    leaf((0, .0308, .860), .200, -1, "Y", "brand")
+
+
+def partition_b(): # the one with the targets
+    box((0, 0, .795), (1.420, .056, 1.330), "felt", .008)
+    box((0, 0, 1.480), (1.480, .080, .050), "tin", .008); box((0, 0, .130), (1.440, .0562, .050), "tin", 0)
+    for x in (-.732, .732):
+        box((x, 0, .760), (.040, .080, 1.480), "tin", .008); plate([(-.220, .000), (-.220, .022), (-.050, .050), (.050, .050), (.220, .022), (.220, .000)], .056, "tin", .006, .012, at=(x, 0, 0))
+        for y in (-.19, .19): rod((x, y, .004), .022, .008, "rubber", "Z", 12)
+    f = -.0292
+    def pin(x, z, m="red"): lathe([(.0075, 0), (.0085, .003), (.0050, .010), (.0001, .011)], m, (x, f - .003, z), n=10, rot=(90, 0, 0))
+    def sheet(x, z, w, h, rot, m="paper", head="brand", n=6):
+        box((x, f - .0012, z), (w, .0018, h), m, 0, (0, rot, 0)); c, s = math.cos(R(rot)), math.sin(R(rot))
+        def put(u, v, q, k, mm): box((x + u * c + v * s, f - .0026, z - u * s + v * c), (q, .001, k), mm, 0, (0, rot, 0))
+        if head: put(0, h * .38, w * .8, h * .10, head)
+        for i in range(n): put(-w * .06 * (i % 3), h * .20 - i * h * .095, w * (.76 - .12 * (i % 3)), h * .02, "grey")
+        pin(x + h * .45 * s, z + h * .45 * c)
+    box((-.16, f - .0020, 1.090), (.720, .003, .500), "paper", 0); box((-.16, f - .0040, 1.300), (.680, .001, .050), "brand", 0); label("PRODUCTIVITY", (-.16, f - .0046, 1.300), .036, "paper", 1, "Y")
+    for i in range(5): box((-.16, f - .0040, .900 + i * .080), (.640, .001, .003), "grey", 0)
+    wire([(-.45, f - .006, 1.225), (-.32, f - .006, 1.200), (-.22, f - .006, 1.215), (-.10, f - .006, 1.090), (.02, f - .006, 1.060), (.14, f - .006, .885)], .0055, "red", False); label("STAFF", (.02, f - .0046, 1.170), .030, "ink", 1, "Y")
+    for x, z in ((-.50, 1.325), (.18, 1.325)): pin(x, z)
+    sheet(.45, 1.170, .210, .297, -3, "paper", "red"); label("MISSING", (.455, f - .0040, 1.283), .026, "paper", 1, "Y", 3); _note((.44, f - .0016, .930), .090, "note", "Y", 5, "SMILE")
+    leaf((0, .0308, .860), .200, -1, "Y", "brand")
+
 
 # ---------- entrances (1.5 m wide) ----------
 def door():      # double door; the frame is separate
+    for s in (-1, 1):                                  # a real opening for the glass, which the game adds (RoomView.PANE)
+        x = s * .370; plate([(x - .360, .012), (x - .360, 2.090), (x + .360, 2.090), (x + .360, .012)], .056, "dark_z", .003, 0, [[(x - .178, 1.042), (x + .178, 1.042), (x + .178, 1.858), (x - .178, 1.858)]], axis="Y")
+        plate([(x - .198, 1.022), (x - .198, 1.878), (x + .198, 1.878), (x + .198, 1.022)], .076, "tin", .004, .004, [[(x - .170, 1.050), (x + .170, 1.050), (x + .170, 1.850), (x - .170, 1.850)]], axis="Y")
+        for f in (-1, 1):
+            box((x, f * .0295, .150), (.660, .003, .240), "steel", .001)
+            for k in (-1, 1):
+                for z in (.050, .250): rod((x + k * .310, f * .0315, z), .007, .003, "bright", "Y", 8)
+        for k in (-1, 1): rod((s * .075, -.047, 1.0 + k * .130), .009, .034, "bright", "Y", 10)
+        rod((s * .075, -.070, 1.0), .0135, .310, "bright", "Z", 16); box((s * .075, -.0305, 1.0), (.052, .005, .330), "steel", .002); box((s * .075, .0300, .960), (.080, .004, .200), "steel", .001); label("PUSH" if s > 0 else "PULL", (x + s * .02, -.0295, .940), .038, "paper", 1, "Y")
+        for z in (.30, 1.05, 1.80): rod((s * .728, -.024, z), .011, .090, "brass", "Z", 10)
+    box((.375, -.030, .620), (.260, .004, .150), "paper", .001); label("STAFF ONLY", (.375, -.0328, .645), .034, "red", 1, "Y"); label("THIS MEANS YOU", (.375, -.0328, .592), .020, "ink", 1, "Y")
+
+
+def _frame(m, sign, a="yellow", b="ink"):
+    for s in (-1, 1): plate([(s * .750, 0), (s * .750, 2.140), (s * .850, 2.140), (s * .850, 0)][::s], .260, m, .010, .0, axis="Y"); box((s * .742, 0, 1.07), (.016, .060, 2.120), "rubber", .003)
+    box((0, 0, 2.200), (1.700, .260, .120), m, .010); box((0, 0, 2.133), (1.480, .060, .016), "rubber", .003)
+    for s in (-1, 1): box((s * .800, -.1310, .180), (.086, .003, .300), a, 0)
     for s in (-1, 1):
-        x = s * .37                                  # a real opening for the glass, which the game adds (RoomView.PANE)
-        box((x, 0, .53), (.72, .06, 1.04), "wood2", .004); box((x, 0, 1.97), (.72, .06, .24), "wood2", .004)
-        for k in (-1, 1):
-            box((x + k * .265, 0, 1.45), (.19, .06, .8), "wood2", .004); box((x + k * .18, 0, 1.45), (.02, .08, .84), "grey", .004)
-            box((x, 0, 1.45 + k * .41), (.38, .08, .02), "grey", .004)
-        cyl((s * .07, -.07, 1.0), .018, .3, "steel")
+        for i in range(4): plate([(-.043, 0), (.043, .050), (.043, .086), (-.043, .036)][::-1], .002, b, 0, 0, at=(s * .800, -.1330, .040 + i * .074), axis="Y")
+    box((0, -.105, 2.420), (.560, .090, .230), "poly", .012); box((0, -.1510, 2.420), (.500, .010, .180), sign, .003)
+    for s in (-1, 1): box((s * .200, -.090, 2.285), (.024, .024, .060), "steel", .002)
+
 
 def door_frame():
-    for s in (-1, 1): box((s * .8, 0, 1.1), (.1, .26, 2.2), "steel")
-    box((0, 0, 2.2), (1.7, .26, .12), "steel"); box((0, -.14, 2.42), (.5, .04, .18), "redglow", .01)
+    _frame("file", "alarm")
+    for s in (-1, 1): plate([(s * .205 - .050, 2.372), (s * .205, 2.462), (s * .205 + .050, 2.372)], .003, "hole", 0, .008, at=(0, -.1575, 0), axis="Y"); box((s * .205, -.1600, 2.415), (.010, .002, .036), "alarm", 0); box((s * .205, -.1600, 2.386), (.010, .002, .009), "alarm", 0)
+    label("KEEP OUT", (0, -.1565, 2.420), .056, "hole", 1, "Y", deep=.002)
 
-def exit_frame():
-    for s in (-1, 1): box((s * .8, 0, 1.1), (.1, .26, 2.2), "steel")
-    box((0, 0, 2.2), (1.7, .26, .12), "steel"); box((0, -.14, 2.42), (.5, .04, .18), "greenglow", .01)
+
+def exit_frame(): _frame("file", "way_out", "brand", "paper")
+
 
 def window():    # planks nailed over a window
-    box((0, .03, 1.45), (1.5, .02, 1.3), "screen", 0)
-    for z, r in ((1.05, 6), (1.4, -5), (1.8, 4)): box((0, -.05, z), (1.62, .04, .2), "oak", .008, (0, r, 0))
+    box((0, .030, 1.45), (1.500, .016, 1.300), "night", 0)
+    for x in (-.25, .25): box((x, .012, 1.45), (.034, .026, 1.300), "enamel", .003)
+    box((0, .012, 1.45), (1.500, .024, .034), "enamel", .003); g = random.Random(3)
+    for i, (z, r, w) in enumerate(((1.045, 6, .195), (1.400, -5, .185), (1.800, 4, .200))):
+        n = 7; top = [(-.810 + 1.62 * k / n, w / 2 + g.uniform(-.005, .005)) for k in range(n + 1)]; bot = [(.810 - 1.62 * k / n, -w / 2 + g.uniform(-.005, .005)) for k in range(n + 1)]
+        plate(bot[::-1] + top[::-1], .036, "oak_x", .003, 0, at=(0, -.050 + (i == 1) * .004, z), axis="Y", rot=(0, r, 0)); c, s = math.cos(R(r)), math.sin(R(r))
+        for x in (-.745, -.700, .700, .745):
+            for k in (-1, 1): v = k * w * .27; rod((x * c + v * s, -.0700 + (i == 1) * .004, z - x * s + v * c), .0075, .004, "steel", "Y", 8)
+        for q in (g.uniform(-.4, -.1), g.uniform(.1, .4)): rod((q * c, -.0690 + (i == 1) * .004, z - q * s), .016, .002, "dark_x", "Y", 10, bev=0)
+    label("NOT AN EXIT", (.05, -.0722, 1.400), .080, "red", 1, "Y", 5, .0008)
+
 
 def window_frame():
-    for s in (-1, 1): box((s * .8, 0, 1.45), (.1, .26, 1.5), "white")
-    box((0, 0, .78), (1.7, .3, .08), "white"); box((0, 0, 2.2), (1.7, .26, .1), "white"); box((0, 0, .37), (1.6, .2, .74), "white")
+    for s in (-1, 1): box((s * .800, 0, 1.450), (.100, .260, 1.480), "enamel", .010); box((s * .752, -.02, 1.450), (.020, .120, 1.400), "grey", .003)
+    box((0, -.005, .780), (1.700, .290, .070), "enamel", .012); box((0, 0, 2.200), (1.700, .260, .100), "enamel", .010); box((0, 0, .370), (1.600, .180, .740), "enamel", .006); box((0, -.0935, .050), (1.600, .012, .100), "grey", .003)
+    box((0, -.115, .400), (1.100, .050, .480), "file", .010)                                     # radiator
+    for i in range(17): box((-.500 + i * .0625, -.1420, .400), (.034, .010, .420), "enamel", .004)
+    rod((.590, -.115, .220), .018, .060, "bright", "X", 12); rod((.625, -.115, .220), .026, .034, "red", "X", 12); wire([(.62, -.115, .22), (.66, -.115, .20), (.66, -.115, .02)], .010, "bright", False)
 
-# ---------- weapons ----------
+
 def doorway():   # frame of the inner gaps, 1.5 m wide, as thick as the wall
-    for s in (-1, 1): box((s * .78, 0, 1.12), (.07, .56, 2.24), "wood2")
-    box((0, 0, 2.24), (1.63, .56, .08), "wood2")
+    for s in (-1, 1):
+        box((s * .780, 0, 1.100), (.066, .520, 2.200), "dark_z", .004)
+        for f in (-1, 1): box((s * .782, f * .262, 1.120), (.076, .036, 2.240), "dark_z", .008)
+        box((s * .748, 0, .140), (.004, .420, .260), "steel", .001); box((s * .744, 0, 1.12), (.012, .050, 2.20), "dark_z", .003)
+    box((0, 0, 2.236), (1.626, .520, .072), "dark_x", .004); box((0, 0, 2.196), (1.480, .050, .014), "dark_x", .003)
+    for f in (-1, 1): box((0, f * .262, 2.240), (1.640, .036, .080), "dark_x", .008)
 
-# (below: weapons)
-def revolver():
-    box((0, -.012, -.035), (.028, .046, .115), "wood2", .011, (-16, 0, 0)); box((0, .055, .045), (.026, .12, .06), "steel", .006)
-    cyl((0, .055, .045), .024, .052, "gun", "Y", 6, bev=.003); cyl((0, .185, .058), .0105, .17, "steel", "Y"); box((0, .18, .038), (.012, .15, .018), "steel", .003)
-    box((0, -.018, .08), (.01, .025, .03), "gun", .003, (30, 0, 0)); box((0, .262, .074), (.004, .016, .012), "gun", 0); box((0, .045, -.004), (.008, .05, .006), "steel", 0)
-
-def shotgun():
-    box((0, -.005, -.03), (.032, .045, .12), "wood2", .01, (-18, 0, 0)); box((0, .08, .045), (.042, .24, .07), "gun", .008)
-    cyl((0, .46, .062), .013, .56, "gun", "Y"); cyl((0, .42, .03), .014, .46, "gun", "Y")
-    cyl((0, .36, .03), .024, .18, "wood2", "Y", 10); box((0, -.17, .005), (.036, .28, .085), "wood2", .014, (14, 0, 0))
-    box((0, .735, .082), (.006, .012, .014), "steel", 0)
-
-def rifle():
-    box((0, -.005, -.035), (.03, .045, .12), "black", .008, (-18, 0, 0)); box((0, .08, .05), (.045, .32, .08), "gun", .008)
-    box((0, .33, .052), (.05, .24, .06), "black", .01); cyl((0, .53, .055), .011, .24, "gun", "Y"); cyl((0, .64, .055), .017, .06, "gun", "Y")
-    box((0, .13, -.06), (.026, .06, .18), "black", .006, (12, 0, 0)); box((0, -.2, .035), (.036, .22, .10), "black", .012); box((0, -.09, .055), (.03, .1, .03), "gun")
-    cyl((0, .1, .125), .02, .12, "black", "Y"); box((0, .1, .1), (.02, .06, .03), "gun"); cyl((0, .161, .125), .015, .004, "redglow", "Y", bev=0)
-
-# ---------- traps ----------
-def electric():  # 2x2
-    box((0, 0, .02), (.94, .94, .035), "grey", .008)
-    for i in range(5):
-        box((-.36 + i * .18, 0, .045), (.035, .82, .015), "glow" if i % 2 == 0 else "steel", .003)
-    box((.38, .42, .07), (.14, .08, .09), "yellow"); box((.38, .37, .08), (.05, .01, .03), "redglow", 0)
-
-def mine():      # 1x1: exploding stapler
-    box((0, 0, .02), (.09, .34, .03), "black", .008); box((0, .02, .09), (.075, .3, .04), "red", .012, (10, 0, 0))
-    cyl((-.075, .02, .05), .03, .22, "yellow", "Y"); cyl((.075, .02, .05), .03, .22, "yellow", "Y")
-    box((0, .05, .05), (.2, .03, .07), "black", .004); box((0, -.02, .125), (.03, .03, .015), "redglow", 0, (10, 0, 0))
-
-def turret():    # portable turret, front -Y
-    for i in range(3):
-        a = i * math.tau / 3 + .52
-        cyl((math.cos(a) * .16, math.sin(a) * .16, .2), .018, .5, "black", rot=(-math.sin(a) * 38, math.cos(a) * 38, 0), n=8)
-    cyl((0, 0, .45), .06, .12, "steel"); box((0, .02, .62), (.2, .3, .2), "grey", .02); box((.14, .04, .6), (.09, .2, .16), "yellow", .012)
-    for x in (-.045, .045): cyl((x, -.26, .64), .018, .32, "gun", "Y", 10)
-    box((0, -.135, .73), (.06, .02, .03), "redglow", 0)
-
-# ---------- weapons, second series ----------
-def smg():
-    box((0, -.01, -.035), (.028, .042, .11), "black", .008, (-14, 0, 0)); box((0, .07, .045), (.04, .26, .065), "gun", .008)
-    cyl((0, .25, .05), .012, .12, "gun", "Y"); box((0, .1, -.06), (.024, .035, .17), "black", .005); box((0, -.13, .045), (.012, .16, .03), "steel", .003); box((0, -.21, .02), (.03, .015, .09), "black", .004)
-
-def dbarrel():
-    box((0, -.01, -.03), (.03, .045, .11), "wood2", .011, (-20, 0, 0)); box((0, .05, .04), (.05, .14, .07), "steel", .008)
-    for x in (-.016, .016): cyl((x, .33, .055), .016, .46, "gun", "Y")
-    box((0, .24, .025), (.045, .22, .035), "wood2", .01); box((0, -.16, .0), (.036, .26, .08), "wood2", .014, (14, 0, 0))
-
-def sniper():
-    box((0, -.01, -.035), (.03, .045, .11), "wood2", .01, (-18, 0, 0)); box((0, .1, .045), (.042, .42, .065), "wood2", .012)
-    cyl((0, .56, .065), .0115, .6, "gun", "Y"); box((0, -.2, .02), (.036, .28, .1), "wood2", .014); cyl((0, .1, .125), .022, .26, "black", "Y")
-    cyl((0, .235, .125), .027, .05, "black", "Y"); cyl((.035, .02, .065), .007, .05, "steel", "X"); box((0, .16, -.01), (.026, .07, .06), "black", .005)
-
-def lmg():
-    box((0, -.01, -.035), (.032, .045, .12), "black", .008, (-16, 0, 0)); box((0, .12, .05), (.06, .42, .1), "gun", .01)
-    cyl((0, .5, .06), .016, .4, "gun", "Y"); cyl((0, .4, .06), .028, .18, "steel", "Y"); box((-.075, .12, -.03), (.1, .13, .13), "green", .012)
-    for x in (-.05, .05): cyl((x, .6, -.02), .006, .19, "steel", rot=(0, -30 if x > 0 else 30, 0), n=6)
-    box((0, -.2, .03), (.04, .22, .11), "black", .012)
-
-def crossbow():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .01, (-16, 0, 0)); box((0, .12, .03), (.04, .56, .045), "wood2", .01); box((0, -.2, .01), (.036, .14, .1), "wood2", .014)
-    for x in (-1, 1): box((x * .15, .35, .04), (.3, .03, .02), "steel", .004, (0, 0, x * -22)); cyl((x * .145, .22, .06), .003, .34, "paper", rot=(90, 0, x * 61), n=5, bev=0)
-    cyl((0, .24, .063), .006, .4, "red", "Y", 6, bev=0); cyl((0, .46, .063), .011, .04, "steel", rot=(-90, 0, 0), n=6, r2=0, bev=0)
-
-def nailgun():
-    box((0, -.01, -.03), (.034, .05, .12), "black", .01, (-10, 0, 0)); box((0, .05, .06), (.07, .22, .09), "yellow", .015); box((0, .18, .03), (.04, .06, .1), "steel", .006)
-    box((0, .09, -.06), (.03, .035, .18), "steel", .004, (30, 0, 0)); cyl((0, -.075, .06), .034, .03, "black", "Y"); box((0, -.01, -.1), (.05, .1, .05), "black", .008)
-
-def flamer():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .008, (-14, 0, 0)); cyl((0, .2, .05), .022, .5, "steel", "Y"); cyl((0, .47, .05), .034, .08, "gun", "Y")
-    cyl((0, .02, .125), .05, .26, "red", "Y"); cyl((0, .28, -.03), .018, .12, "wood2"); cyl((0, .51, .02), .008, .04, "glow", "Y", 8); cyl((0, -.17, .04), .02, .2, "black", "Y")
-
-def launcher():
-    box((0, -.01, -.035), (.03, .045, .11), "black", .008, (-16, 0, 0)); cyl((0, .1, .04), .055, .1, "steel", "Y", 6); cyl((0, .3, .055), .032, .3, "gun", "Y"); cyl((0, .455, .055), .037, .03, "black", "Y")
-    cyl((0, .28, -.03), .016, .11, "black"); box((0, -.17, .02), (.038, .24, .09), "green", .014); box((0, .06, .115), (.012, .06, .04), "black", .003)
-
-def tesla():
-    box((0, -.01, -.03), (.03, .045, .11), "black", .008, (-14, 0, 0)); box((0, .06, .05), (.06, .22, .08), "white", .012); cyl((0, .28, .055), .014, .26, "steel", "Y")
-    for i in range(4): cyl((0, .2 + i * .06, .055), .036 - i * .004, .014, "yellow" if i % 2 else "glow", "Y")
-    cyl((0, .43, .055), .026, .04, "glow", "Y", 10); box((0, -.12, .04), (.05, .14, .08), "blue", .012)
-
-def extinguisher():
-    cyl((0, .06, -.12), .07, .36, "red", bev=.02); cyl((0, .06, .08), .03, .05, "black"); box((0, .0, .11), (.025, .16, .02), "steel", .004); cyl((0, .16, .06), .012, .14, "black", "Y"); cyl((0, .27, .06), .016, .1, "black", rot=(-90, 0, 0), r2=.034)
-    box((0, .132, -.12), (.07, .004, .12), "paper", 0)
-
-def bat():       # held: the shaft goes forward
-    cyl((0, .33, .0), .034, .5, "oak", rot=(90, 0, 0), r2=.02); cyl((0, .0, 0), .016, .24, "oak", "Y"); cyl((0, -.125, 0), .023, .02, "black", "Y")
-    for i in range(5): cyl((0, .4 + i * .035, 0), .004, .1, "steel", rot=(0, 90, i * 0) if i % 2 else (0, 0, 0), n=5, bev=0)
-
-def axe():
-    cyl((0, .25, 0), .017, .78, "red", "Y", 10); box((0, .58, .065), (.02, .09, .13), "steel", .004); box((0, .58, .14), (.006, .13, .03), "steel", 0); box((0, .58, -.05), (.018, .035, .08), "steel", .004)
-
-# ---------- traps, second series ----------
-def water():     # 3x3, flat
-    for x, y, r in ((0, 0, .55), (.35, .25, .33), (-.35, .2, .3), (.1, -.42, .28), (-.3, -.3, .3)): cyl((x, y, .008 + r * .004), r, .008, "puddle", n=28, bev=0)
-    cyl((.55, -.5, .16), .13, .3, "blue", r2=.16); cyl((.55, -.5, .32), .165, .02, "steel")
-
-def oil():
-    for x, y, r in ((0, 0, .5), (.38, -.2, .3), (-.3, .32, .33), (-.35, -.3, .24)): cyl((x, y, .008 + r * .004), r, .008, "oilslick", n=28, bev=0)
-    cyl((-.5, -.55, .15), .1, .3, "yellow"); cyl((-.5, -.55, .31), .03, .03, "black")
-
-def tacks():     # 2x2
-    random.seed(5)
-    for i in range(60): cyl((random.uniform(-.45, .45), random.uniform(-.45, .45), .02), .012, .045, random.choice(["steel", "steel", "red", "yellow"]), n=5, r2=0, bev=0)
-
-def tripwire():  # 3x1
-    for x in (-.68, .68): cyl((x, 0, .16), .03, .32, "steel"); box((x, 0, .02), (.14, .14, .04), "black")
-    cyl((0, 0, .22), .005, 1.36, "redglow", "X", 6, bev=0)
-
-def copybomb():  # 2x2: exploding copier
-    box((0, 0, .32), (.7, .64, .6), "white", .02); box((0, 0, .68), (.76, .68, .14), "grey", .02)
-    for x in (-.2, 0, .2): cyl((x, 0, .84), .055, .4, "red", "Y")
-    box((0, 0, .9), (.5, .05, .02), "black"); box((0, -.21, .85), (.16, .02, .08), "redglow", 0)
-
-def vending():   # 2x2, falls forward
-    box((0, 0, .9), (.92, .8, 1.78), "red", .02); box((-.1, -.405, 1.1), (.6, .02, 1.1), "screen", 0); box((.34, -.405, 1.1), (.14, .02, .4), "black"); box((-.1, -.41, .32), (.6, .03, .18), "black")
-    random.seed(1)
-    for z in range(5):
-        for x in range(5): cyl((-.34 + x * .12, -.42, .68 + z * .21), .032, .12, random.choice(["yellow", "green", "white", "blue"]), n=8, bev=0)
-
-def fan():       # 2x2
-    cyl((0, 0, .04), .3, .06, "black"); cyl((0, 0, .3), .03, .5, "steel"); cyl((0, 0, .56), .07, .12, "black")
-    for i in range(4):
-        a = i * math.tau / 4; box((math.cos(a) * .25, math.sin(a) * .25, .56), (.42, .08, .015), "steel", .003, (22, 0, math.degrees(a)))
-
-def sentry():    # 2x2: fixed turret
-    turret()
-    box((0, 0, .03), (.7, .7, .05), "yellow", .01)
-
-def decoy():     # 1x1: alarm clock/intercom
-    box((0, 0, .14), (.26, .18, .26), "white", .03); cyl((0, -.095, .16), .08, .02, "black", "Y"); cyl((.08, 0, .34), .006, .2, "steel"); cyl((.08, 0, .45), .02, .03, "redglow")
-
-def laser():     # 1x1, fires along -Y
-    box((0, 0, .06), (.3, .3, .1), "black", .02); box((0, 0, .3), (.16, .2, .4), "grey", .02); cyl((0, -.13, .42), .04, .08, "redglow", "Y")
 
 # ---------- furniture, second series ----------
 def rack():       # 2x2, server cabinet
-    box((0, 0, .95), (.86, .84, 1.88), "black", .02); box((0, -.43, .97), (.72, .02, 1.7), "gun", .004)
-    random.seed(9)
+    for x in (-.36, .36):
+        for y in (-.34, .34): rod((x, y, .020), .024, .030, "rubber", "Z", 12)
+    box((0, .010, .955), (.860, .820, 1.850), "poly", .010); box((0, -.402, .965), (.740, .010, 1.740), "hole", .001); g = random.Random(9)
+    for x in (-.402, .402): box((x, -.420, .960), (.050, .040, 1.800), "tin", .005)
+    for z in (.070, 1.850): box((0, -.420, z), (.760, .040, .050), "tin", .005)
+    for x in (-.366, .366):
+        for i in range(20): box((x, -.4210, .140 + i * .087), (.010, .004, .012), "bright", 0)
     for i in range(11):
-        z = .2 + i * .152; box((0, -.445, z), (.68, .02, .115), "steel" if i % 4 == 0 else "grey", .004)
-        for k in range(5): box((-.28 + k * .055, -.458, z), (.022, .008, .022), random.choice(["glow", "glow", "redglow", "black"]), 0)
-    for x in (-.39, .39): box((x, -.44, .97), (.03, .03, 1.74), "steel", .004)
+        z = .175 + i * .152; k = i % 4
+        box((0, -.424, z), (.700, .030, .130), "tin" if k else "file", .004)
+        for s in (-1, 1): wire([(s * .325, -.436, z - .036), (s * .325, -.454, z - .030), (s * .325, -.454, z + .030), (s * .325, -.436, z + .036)], .0045, "bright", False, res=1)
+        if k == 1:                                     # switch: ports and cables
+            for q in range(12): box((-.250 + q * .040, -.4400, z - .018), (.026, .003, .022), "hole", 0); box((-.250 + q * .040, -.4400, z + .020), (.010, .003, .007), g.choice(["green_on", "green_on", "amber"]), 0)
+            for q in (0, 2, 3, 5, 8, 10): wire([(-.250 + q * .040, -.439, z - .018), (-.250 + q * .040, -.456, z - .030), (-.250 + q * .040 + g.uniform(-.05, .05), -.456, z - .085), (-.250 + (q + 1) * .036, -.438, z - .120)], .0050, g.choice(["blue", "yellow", "red", "sky"]), res=1, steps=3)
+        elif k == 0:
+            box((-.12, -.4400, z), (.330, .003, .090), "hole", .001)
+            for q in range(7): box((-.265 + q * .048, -.4425, z), (.036, .004, .086), "grey", .001)
+            for q in range(3): box((.150 + q * .040, -.4405, z + .024), (.018, .004, .018), g.choice(["cyan", "cyan", "redglow"]), 0)
+            box((.190, -.4400, z - .024), (.130, .003, .022), "ui_green", 0)
+        else:
+            for q in range(9): box((-.245 + q * .030, -.4400, z), (.014, .003, .086), "hole", 0)
+            for q in range(5): box((.080 + q * .034, -.4405, z + .020), (.016, .004, .016), g.choice(["cyan", "cyan", "cyan", "redglow", "hole"]), 0)
+            box((.150, -.4395, z - .024), (.150, .002, .028), "paper", 0)
+    for s in (-1, 1):
+        for i in range(12): box((s * .4305, .05, .50 + i * .060), (.002, .480, .022), "hole", 0)
+    for x in (-.20, .20):                              # fans on top
+        lathe([(.128, 0), (.128, .003), (.118, .004), (.118, .001)], "bright", (x, .04, 1.8800), "Z", 24); rod((x, .04, 1.8805), .116, .001, "hole", "Z", 24, bev=0); rod((x, .04, 1.8815), .034, .003, "tin", "Z", 14, bev=0)
+        for i in range(6): a = i * 60; box((x + math.cos(R(a)) * .072, .04 + math.sin(R(a)) * .072, 1.8815), (.074, .024, .002), "tin", 0, (0, 0, a + 14))
+    box((0, .30, 1.8805), (.300, .100, .002), "yellow", 0); label("DO NOT UNPLUG", (0, .315, 1.8820), .030, "ink", 1, "Z"); label("EVER", (0, .278, 1.8820), .026, "red", 1, "Z"); tag((.4308, -.28, 1.55), 1, "X", 1.8)
+
 
 def counter():    # 4x1, canteen counter
-    box((0, .01, .43), (1.94, .44, .84), "white", .012); box((0, 0, .875), (1.98, .49, .05), "wood2", .01)
-    for x in (-.72, -.24, .24, .72): box((x, -.22, .45), (.45, .02, .7), "grey", .008); box((x, -.236, .74), (.16, .015, .02), "steel", .003)
-    box((-.55, 0, .9), (.5, .34, .012), "steel", .004); cyl((-.55, .17, 1.0), .014, .2, "steel"); cyl((-.55, .1, 1.09), .012, .15, "steel", "Y")
-    box((.45, .02, 1.02), (.26, .3, .24), "black", .02); box((.45, -.135, 1.05), (.16, .01, .08), "redglow", 0); cyl((.72, -.05, .95), .04, .1, "red"); cyl((.82, .06, .95), .04, .1, "yellow")
+    box((0, .020, .470), (1.940, .420, .760), "enamel", .006); box((0, .035, .050), (1.900, .370, .090), "poly", .004); box((0, 0, .878), (1.980, .490, .044), "dark_x", .008); box((0, .236, .925), (1.970, .014, .060), "enamel", .003)
+    for i, x in enumerate((-.72, -.24, .24, .72)):
+        box((x, -.202, .475), (.464, .022, .730), "file", .006); box((x, -.2140, .475), (.380, .004, .640), "enamel", .002); box((x + (.150 if i % 2 == 0 else -.150), -.226, .700), (.016, .016, .160), "bright", .004)
+    plate([(-.810, -.170), (-.810, .160), (-.290, .160), (-.290, -.170)][::-1], .008, "steel", .002, .030, [[(-.785, -.145), (-.785, .110), (-.470, .110), (-.470, -.145)][::-1]], at=(0, 0, .9035), axis="Z")
+    box((-.6275, -.0175, .9008), (.320, .260, .002), "grey", 0); rod((-.6275, -.0175, .9025), .022, .002, "hole", "Z", 14, bev=0)
+    for i in range(6): box((-.440 + i * .024, -.010, .9085), (.007, .260, .003), "bright", 0)
+    lathe([(.026, 0), (.028, .003), (.028, .016), (.016, .020)], "bright", (-.6275, .135, .9070), "Z", 16); wire([(-.6275, .135, .920), (-.6275, .135, 1.060), (-.6275, .125, 1.110), (-.6275, .060, 1.120), (-.6275, .020, 1.100), (-.6275, .018, 1.060)], .0105, "bright"); box((-.590, .135, .950), (.060, .012, .010), "bright", .003, (0, -20, 0))
+    # coffee machine
+    box((.45, .030, .925), (.260, .310, .050), "poly", .008); box((.45, .110, 1.030), (.260, .150, .200), "poly", .010); box((.45, .030, 1.105), (.264, .310, .070), "tin", .012); box((.45, -.1275, 1.108), (.150, .004, .036), "hole", .001); label("NO COFFEE", (.45, -.1300, 1.108), .0195, "redglow", 1, "Y")
+    rod((.45, -.050, 1.062), .032, .020, "bright", "Z", 16); box((.45, -.050, .9515), (.180, .130, .004), "steel", .001)
+    lathe([(.040, 0), (.046, .004), (.048, .040), (.036, .066), (.036, .072)], "liquid", (.45, -.050, .9535), "Z", 18)
+    for i, m in enumerate(("red", "yellow", "white")): _mug((.69, .80, .745)[i], (-.080, -.050, .060)[i], .9000, m, (200, -30, 60)[i], i == 0)
+    box((.02, .060, .960), (.210, .140, .120), "card", .003); box((.02, -.0112, .960), (.140, .002, .060), "paper", 0); label("BISCUITS", (.02, -.0128, .970), .024, "red", 1, "Y"); label("(EMPTY)", (.02, -.0128, .944), .015, "ink", 1, "Y"); box((-.15, -.080, .9030), (.150, .200, .006), "note", .001, (0, 0, 14)); _note((.24, -.2170, .560), .090, "note", "Y", 5, "WASH UP")
+
 
 def fridge():     # 2x2, topples over
-    box((0, 0, .95), (.82, .76, 1.86), "white", .03); box((0, -.385, 1.36), (.78, .03, .98), "white", .015); box((0, -.385, .44), (.78, .03, .78), "white", .015)
-    for z, h in ((1.2, .4), (.66, .24)): box((-.31, -.42, z), (.03, .035, h), "steel", .008)
-    for x, z, c in ((.1, 1.55, "yellow"), (.2, 1.42, "red"), (-.02, 1.4, "paper")): box((x, -.403, z), (.09, .006, .09), c, 0, (0, x * 60, 0))
+    box((0, .010, .960), (.820, .730, 1.820), "enamel", .018); box((0, .010, .042), (.780, .700, .040), "poly", .004)
+    for i in range(9): box((-.24 + i * .060, -.3420, .042), (.040, .004, .020), "hole", 0)
+    box((0, -.360, 1.355), (.800, .008, .990), "rubber", 0); box((0, -.360, .455), (.800, .008, .750), "rubber", 0); box((0, -.386, 1.355), (.808, .044, .996), "enamel", .020); box((0, -.386, .455), (.808, .044, .756), "enamel", .020)
+    for z, h in ((1.150, .420), (.680, .220)):
+        for k in (-1, 1): box((-.315, -.4170, z + k * h * .42), (.026, .022, .036), "bright", .004)
+        box((-.315, -.4290, z), (.030, .018, h), "bright", .007)
+    label("OVERMORE COLD STORAGE", (.13, -.4090, 1.790), .026, "brand", 1, "Y"); box((-.280, -.4085, 1.780), (.110, .003, .040), "hole", .001); label("-18", (-.280, -.4105, 1.780), .030, "ui_blue", 1, "Y")
+    f = -.4090; box((.080, f, 1.450), (.200, .002, .270), "paper", 0, (0, -4, 0)); label("WHOEVER ATE", (.083, f - .0014, 1.530), .021, "ink", 1, "Y", 4); label("MY LUNCH:", (.080, f - .0014, 1.495), .021, "ink", 1, "Y", 4); label("RUN", (.076, f - .0014, 1.420), .066, "red", 1, "Y", 4)
+    for x, z, m in ((.085, 1.575, "red"), (.250, 1.300, "yellow"), (.290, 1.560, "blue"), (.020, 1.170, "green"), (.110, 1.150, "orange")): rod((x, f - .004, z), .015, .010, m, "Y", 14)
+    _note((.250, f, 1.255), .095, "note", "Y", 6, "MILK?"); box((.290, f, 1.500), (.100, .002, .130), "sky", 0, (0, 5, 0)); box((.290, f - .0012, 1.480), (.100, .001, .050), "leaf1", 0, (0, 5, 0)); box((.060, f, 1.110), (.150, .002, .100), "paper", 0, (0, 8, 0))
+    box((.12, .06, 1.8740), (.360, .260, .008), "card", 0, (0, 0, 8))
+    for i in range(5): box((.4105, .05, .36 + i * .034), (.002, .400, .012), "hole", 0)
+    for s in (-1, 1): rod((.36, -.372, (1.862, .080)[s > 0]), .016, .016, "steel", "Z", 12)
+
 
 def table():      # 5x2, meeting table
-    box((0, 0, .73), (2.42, .94, .055), "wood2", .02)
-    for x in (-.8, .8): box((x, 0, .36), (.1, .56, .7), "steel", .012); box((x, 0, .025), (.18, .8, .05), "black", .01)
-    cyl((0, 0, .775), .1, .035, "black"); cyl((0, 0, .8), .02, .02, "redglow")
-    for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.8, -.24, 4)): box((x, y, .762), (.21, .29, .008), "paper", 0, (0, 0, r))
-    cyl((-.4, .22, .81), .036, .1, "white"); box((-.75, .22, .77), (.33, .23, .018), "black", .004); box((-.75, .345, .87), (.33, .02, .21), "black", .004, (-14, 0, 0))
+    plate([(-1.210, -.470), (1.210, -.470), (1.210, .470), (-1.210, .470)], .044, "dark_x", .008, .050, at=(0, 0, .736), axis="Z", res=2); box((0, 0, .7080), (2.300, .820, .016), "tin", .003)
+    box((0, 0, .560), (1.560, .030, .180), "tin", .004)
+    for x in (-.8, .8): plate([(-.280, .700), (.280, .700), (.200, .560), (.120, .080), (-.120, .080), (-.200, .560)][::-1], .080, "file", .008, .040, at=(x, 0, 0)); plate([(-.400, 0), (-.400, .022), (-.120, .070), (.120, .070), (.400, .022), (.400, 0)], .130, "tin", .008, .015, at=(x, 0, 0))
+    box((0, 0, .7585), (.360, .150, .003), "poly", .001)
+    for i in range(3): box((-.10 + i * .10, 0, .7605), (.060, .060, .003), "hole", .001)
+    out = [];
+    for i in range(36): a = i * math.tau / 36; q = .092 + .028 * math.cos(3 * a); out.append((math.cos(a) * q, .0 + math.sin(a) * q))
+    plate(out, .036, "poly", .010, 0, at=(0, 0, .780), axis="Z", res=2); rod((0, 0, .7985), .034, .003, "ui_green", "Z", 16, bev=0)
+    for i in range(3): a = i * math.tau / 3; rod((math.cos(a) * .088, math.sin(a) * .088, .7985), .009, .002, "redglow", "Z", 10, bev=0)
+    for x, y, r in ((-.75, -.25, 8), (.3, .26, -14), (.80, -.24, 4), (-.18, -.29, -5)): _sheet(x, y, .7592, r); wire([(x + .13, y - .06, .7630), (x + .15, y + .07, .7630)], .0042, ("red", "blue", "poly")[int(abs(x) * 10) % 3], False, res=1)
+    box((-.75, .22, .7680), (.330, .230, .016), "tin", .004); box((-.75, .235, .7765), (.290, .110, .002), "hole", 0); box((-.75, .150, .7765), (.090, .055, .002), "poly", 0)
+    for r in range(4): 
+        for k in range(11): box((-.75 - .128 + k * .0256, .275 - r * .026, .7785), (.020, .019, .003), "poly", 0)
+    box((-.75, .374, .868), (.330, .012, .205), "tin", .004, (-14, 0, 0)); box((-.75, .3665, .868), (.306, .003, .180), "ui_blue", 0, (-14, 0, 0))
+    for i in range(4): box((-.79, .3585 + (.030 - i * .026) * .249, .898 - i * .026), (.180 - i * .030, .002, .010), "ui_white", 0, (-14, 0, 0))
+    _mug(-.40, .22, .7580, "white", 30); _mug(.62, .28, .7580, "blue", 140); _mug(.98, .10, .7580, "red", -40)
+    lathe([(.050, 0), (.080, .020), (.090, .044), (.086, .044), (.040, .012)], "bright", (.34, -.24, .7580), "Z", 20); g = random.Random(6)
+    for i in range(7): a = i * 2.4; r = .012 + .006 * i; lathe([(.001, 0), (.016, .004), (.016, .012), (.001, .016)], g.choice(["red", "yellow", "brand", "blue"]), (.34 + math.cos(a) * r, -.24 + math.sin(a) * r, .7760 + (i < 3) * .010), "Z", 8)
 
-def ammo():      # a box of stationery that rattles: rounds for every main weapon
-    box((0, 0, .11), (.34, .22, .20), "oak", .012); box((0, 0, .215), (.36, .24, .03), "green", .008)
-    box((0, -.112, .11), (.20, .006, .10), "paper", 0); box((0, -.117, .11), (.12, .004, .02), "red", 0)
-    for x in (-.10, -.05, 0, .05, .10): cyl((x, .02, .25), .016, .07, "yellow", r2=.010)
 
-def phone():     # desk telephone, handset on top
-    box((0, 0, .035), (.24, .26, .07), "red", .02); box((0, -.03, .075), (.13, .13, .02), "paper", .004)
-    for x in (-.04, 0, .04):
-        for y in (-.07, -.03, .01): box((x, y, .088), (.024, .024, .012), "black", .003)
-    box((0, .085, .10), (.30, .05, .04), "black", .015); box((-.13, .085, .085), (.05, .07, .05), "black", .015); box((.13, .085, .085), (.05, .07, .05), "black", .015)
-    box((0, -.115, .078), (.03, .015, .012), "redglow", 0)
+# ---------- on the walls: back at y 0, middle at the origin ----------
+def _frame(w, h, m, d=.026, k=.026):
+    for s in (-1, 1): box((s * (w - k) / 2, -d / 2, 0), (k, d, h), m, .003); box((0, -d / 2, s * (h - k) / 2), (w - k * 2, d, k), m, .003)
+    box((0, -.004, 0), (w - k, .008, h - k), "poly", 0)
 
-def coffee():    # glass jug, full
-    cyl((0, 0, .10), .10, .18, "wood2", r2=.085); cyl((0, 0, .20), .087, .03, "black", r2=.07); cyl((0, 0, .225), .05, .025, "black")
-    cyl((0, 0, .015), .104, .03, "steel"); box((0, .13, .12), (.03, .03, .16), "black", .01); box((0, .105, .19), (.03, .06, .025), "black", .008); box((0, .105, .05), (.03, .06, .025), "black", .008)
 
-def soda():      # a can that has been shaken all morning
-    cyl((0, 0, .11), .062, .19, "red"); cyl((0, 0, .212), .062, .015, "steel", r2=.05); cyl((0, 0, .008), .05, .016, "steel", r2=.062)
-    cyl((0, 0, .11), .0635, .045, "paper"); box((0, .012, .222), (.018, .036, .006), "steel", 0)
+def _put(x, z, w, h, m, y=-.0095): box((x, y, z), (w, .0012, h), m, 0)
 
-def toner():     # printer cartridge with a fuse nobody asked for
-    box((0, 0, .06), (.36, .13, .11), "black", .015); cyl((0, -.05, .05), .035, .33, "grey", "X"); box((0, .02, .118), (.16, .07, .01), "paper", 0)
-    box((-.165, 0, .07), (.03, .14, .13), "blue", .008); cyl((.12, .02, .15), .008, .08, "yellow"); cyl((.12, .02, .195), .012, .015, "redglow")
 
-ALL = [ammo, phone, coffee, soda, toner, rack, counter, fridge, table, smg, dbarrel, sniper, lmg, crossbow, nailgun, flamer, launcher, tesla, extinguisher, bat, axe,
-       water, oil, tacks, tripwire, copybomb, vending, fan, sentry, decoy, laser, turret, desk, chair, cabinet, bookshelf, copier, sofa, plant, partition, door, door_frame, exit_frame, window, window_frame, doorway, revolver, shotgun, rifle, electric, mine]
-os.makedirs(OUT, exist_ok=True)
-for f in ALL:
-    if ONLY and f.__name__ not in ONLY: continue
-    bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete()
-    f()
-    obs = list(bpy.context.scene.objects)
-    bpy.ops.object.select_all(action="SELECT"); bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.convert(target="MESH"); bpy.ops.object.join()
-    o = bpy.context.object; o.name = f.__name__; o.data.name = f.__name__
-    bpy.context.scene.cursor.location = (0, 0, 0); bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    bpy.ops.object.shade_auto_smooth(angle=math.radians(35))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f.__name__ + ".glb"), export_format="GLB", use_selection=True, export_apply=True)
-    print("OK", f.__name__, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(x, 2) for x in o.dimensions])
+def _lines(x, z, w, n, step=.026, m="grey", y=-.0110):
+    for i in range(n): _put(x - w * .06 * (i % 3), z - i * step, w * (1 - .12 * (i % 3)), .0065, m, y)
+
+
+def wall_clock():
+    lathe([(.001, 0), (.165, 0), (.170, .006), (.170, .030), (.160, .036), (.152, .030)], "poly", (0, 0, 0), n=32, rot=(90, 0, 0)); rod((0, -.031, 0), .150, .004, "paper", "Y", 32, bev=0)
+    for i in range(12): a = i * math.tau / 12; box((math.sin(a) * .132, -.0336, math.cos(a) * .132), (.010 if i % 3 else .016, .001, .026 if i % 3 else .036), "ink", 0, (0, math.degrees(a), 0))
+    box((-.036, -.0350, .024), (.012, .002, .088), "ink", 0, (0, -56, 0)); box((-.010, -.0370, .058), (.008, .002, .120), "ink", 0, (0, -10, 0)); box((.030, -.0390, -.052), (.0035, .001, .125), "red", 0, (0, 150, 0)); rod((0, -.039, 0), .010, .006, "red", "Y", 12, bev=0)
+
+
+def wall_whiteboard():
+    _frame(1.50, .95, "tin", .024, .022); _put(0, 0, 1.45, .90, "enamel"); box((0, -.045, -.470), (.80, .070, .012), "tin", .002)
+    for i, m in enumerate(("red", "blue", "poly", "green")): rod((-.25 + i * .11, -.050, -.458), .009, .10, m, "X", 10)
+    box((.27, -.050, -.452), (.120, .045, .026), "sky", .004)
+    label("Q4 PLAN", (-.50, -.0104, .34), .095, "blue", 1, "Y"); put = lambda x, z, t, m="ink", s=.050: label(t, (x, -.0104, z), s, m, 1, "Y")
+    put(-.46, .20, "1. DO MORE"); put(-.46, .09, "2. WITH LESS"); put(-.46, -.02, "3. SURVIVE", "red")
+    wire([(.10, -.011, -.22), (.10, -.011, .33)], .004, "ink", False, res=1); wire([(.08, -.011, -.20), (.66, -.011, -.20)], .004, "ink", False, res=1)
+    wire([(.11, -.012, .26), (.24, -.012, .22), (.34, -.012, .24), (.46, -.012, .02), (.58, -.012, -.15)], .006, "red", False, res=1); put(.52, .20, "US", "red"); put(.20, -.27, "TIME", "ink", .034)
+    wire([(-.70, -.011, -.06), (-.22, -.011, -.07)], .004, "red", False, res=1); _note((.64, -.012, .36), .085, "note", "Y", 6, "RUN"); _note((-.62, -.012, -.30), .085, "orange", "Y", -5)
+
+
+def _poster(word, small, m, draw):
+    _frame(.62, .82, "poly"); _put(0, 0, .565, .765, "ink"); _put(0, .075, .49, .47, m, -.0104); draw(); label(word, (0, -.0106, -.235), .068, "paper", 1, "Y"); label(small, (0, -.0106, -.305), .024, "paper", 1, "Y")
+
+
+def wall_synergy():
+    def draw():
+        for i, (x, z, r) in enumerate(((-.12, .02, .055), (0, .02, .055), (.12, .02, .055), (-.06, .125, .055), (.06, .125, .055), (0, .225, .055))): rod((x, -.0116, z), r, .001, ("brand", "yellow", "orange")[i % 3], "Y", 24, bev=0)
+        box((0, -.0112, -.090), (.490, .001, .140), "leaf1", 0)
+    _poster("SYNERGY", "TOGETHER WE ARE CHEAPER", "sky", draw)
+
+
+def wall_resilience():
+    def draw():
+        plate([(-.245, -.155), (-.150, .080), (-.090, .010), (.030, .235), (.120, .060), (.160, .110), (.245, -.155)], .001, "file", 0, 0, at=(0, -.0114, 0), axis="Y"); plate([(-.030, .128), (.030, .235), (.086, .128), (.050, .150), (.020, .120)], .001, "paper", 0, 0, at=(0, -.0122, 0), axis="Y")
+        rod((-.150, -.0110, .215), .040, .001, "yellow", "Y", 24, bev=0); box((.030, -.0126, .262), (.003, .001, .060), "poly", 0); box((.052, -.0126, .278), (.042, .001, .026), "red", 0)
+    _poster("RESILIENCE", "NOBODY IS COMING", "orange", draw)
+
+
+def wall_employee():
+    _frame(.50, .68, "dark_z", .028, .034); _put(0, 0, .435, .615, "cream"); label("EMPLOYEE", (0, -.0106, .262), .052, "brand", 1, "Y"); label("OF THE MONTH", (0, -.0106, .212), .030, "ink", 1, "Y")
+    _put(0, .005, .270, .330, "sky", -.0102); rod((0, -.0112, .045), .062, .001, "tan", "Y", 28, bev=0); plate([(-.125, -.160), (-.105, -.055), (-.040, -.020), (.040, -.020), (.105, -.055), (.125, -.160)], .001, "ink", 0, 0, at=(0, -.0114, 0), axis="Y")
+    plate([(-.030, -.020), (0, -.075), (.030, -.020)], .001, "paper", 0, 0, at=(0, -.0122, 0), axis="Y"); box((0, -.0128, -.090), (.016, .001, .110), "red", 0); plate([(-.066, .055), (-.050, .115), (.050, .115), (.066, .055), (.030, .085), (-.030, .085)], .001, "soil", 0, 0, at=(0, -.0122, 0), axis="Y")
+    for s in (-1, 1): box((0, -.0140, .045), (.180, .001, .018), "red", 0, (0, s * 42, 0))
+    _put(0, -.230, .270, .060, "brass", -.0125); label("POSITION OPEN", (0, -.0135, -.230), .026, "ink", 1, "Y")
+
+
+def wall_notices():
+    _frame(1.10, .80, "oak_x", .024, .034); _put(0, 0, 1.03, .73, "tan")
+    def sheet(x, z, w, h, r, m="paper", head="brand", t=None):
+        box((x, -.0110, z), (w, .0014, h), m, 0, (0, r, 0))
+        if t: label(t, (x, -.0126, z + h * .30), h * .15, head, 1, "Y", r)
+        _lines(x, z + h * .10, w * .74, 5, h * .105, "grey", -.0122); lathe([(.008, 0), (.009, .004), (.005, .011), (.0001, .012)], "red", (x, -.0115, z + h * .45), n=10, rot=(90, 0, 0))
+    sheet(-.36, .12, .210, .297, -3, t="RULES"); sheet(-.10, .16, .210, .297, 2, head="red", t="MISSING"); sheet(.14, .10, .210, .297, -2, head="red", t="MISSING"); sheet(.38, .17, .200, .270, 4, "note", "ink", "LUNCH")
+    sheet(-.30, -.20, .240, .180, 4, "note", "red", "BITES"); sheet(.02, -.20, .200, .230, -4, t="MEMO")
+    for i, m in enumerate(("note", "orange", "note", "sky")): _note((.25 + (i % 2) * .11, -.0115 - i * .0003, -.13 - (i // 2) * .11), .088, m, "Y", (5, -4, -6, 3)[i], (None, "9 AM", "SMILE", None)[i])
+
+
+def wall_vent():
+    _frame(.60, .32, "tin", .022, .028); _put(0, 0, .55, .27, "hole", -.0090)
+    for i in range(8): box((0, -.014, -.112 + i * .032), (.546, .016, .005), "tin", .001, (-32, 0, 0))
+    for x in (-.286, .286):
+        for z in (-.146, .146): rod((x, -.0225, z), .006, .003, "bright", "Y", 8, bev=0)
+
+
+def wall_alarm():
+    box((0, -.020, 0), (.170, .040, .230), "red", .010); box((0, -.0410, .010), (.110, .003, .090), "paper", 0); label("FIRE", (0, -.0412, .083), .034, "paper", 1, "Y"); label("BREAK GLASS", (0, -.0412, -.066), .013, "paper", 1, "Y"); rod((0, -.0435, .010), .024, .004, "poly", "Y", 18, bev=0); label("AND RUN", (0, -.0412, -.092), .014, "paper", 1, "Y")
+
+
+def wall_tv():
+    box((0, -.018, 0), (.30, .036, .30), "poly", .004); box((0, -.050, 0), (1.12, .034, .66), "poly", .006); box((0, -.0680, .008), (1.080, .002, .610), "desktop", 0)
+    box((0, -.0695, .268), (1.080, .001, .070), "ui_blue", 0); label("OVERMORE LIVE", (-.28, -.0702, .268), .040, "ui_white", 1, "Y"); box((0, -.0695, -.260), (1.080, .001, .060), "alarm", 0); label("SHARES UP - STAFF DOWN", (0, -.0702, -.260), .036, "paper", 1, "Y")
+    for i, v in enumerate((.10, .13, .12, .18, .22, .27, .33)): box((-.42 + i * .085, -.0695, -.200 + v / 2), (.055, .001, v), "ui_green", 0)
+    for i, v in enumerate((.33, .30, .24, .20, .11, .06)): box((.21 + i * .058, -.0695, -.200 + v / 2), (.036, .001, v), "redglow", 0)
+
+
+def wall_menu():
+    _frame(.70, .95, "dark_z", .028, .036); _put(0, 0, .63, .88, "soil"); label("TODAY", (0, -.0104, .345), .095, "paper", 1, "Y"); wire([(-.22, -.011, .285), (.22, -.011, .287)], .004, "paper", False, res=1)
+    for i, (a, b) in enumerate((("SOUP", "4"), ("OLD SOUP", "3"), ("BREAD", "2"), ("MEAT", "?"))): label(a, (-.09, -.0104, .195 - i * .115), .055, "paper", 1, "Y"); label(b, (.235, -.0104, .195 - i * .115), .060, "yellow", 1, "Y")
+    wire([(-.24, -.012, -.040), (.06, -.012, -.030)], .005, "red", False, res=1); label("NO REFUNDS", (0, -.0104, -.330), .042, "red", 1, "Y")
+
+
+def wall_socket():
+    box((0, -.005, 0), (.155, .010, .086), "enamel", .003)
+    for x in (-.037, .037):
+        rod((x, -.0105, 0), .026, .002, "white", "Y", 18, bev=0)
+        for s in (-1, 1): rod((x + s * .010, -.0118, 0), .0038, .002, "hole", "Y", 8, bev=0)
+
+
+def wall_fuses():
+    box((0, -.055, 0), (.550, .110, .750), "file", .010); box((0, -.1125, 0), (.500, .006, .700), "tin", .004); box((.205, -.119, 0), (.022, .012, .090), "poly", .003)
+    plate([(-.075, .060), (.075, .060), (0, .190)][::-1], .002, "yellow", 0, 0, at=(0, -.1165, 0), axis="Y"); plate([(-.012, .165), (.014, .165), (.002, .125), (.018, .125), (-.010, .070), (-.002, .112), (-.018, .112)][::-1], .001, "ink", 0, 0, at=(0, -.1180, 0), axis="Y")
+    label("DO NOT TOUCH", (0, -.1158, .015), .038, "red", 1, "Y"); label("AGAIN", (0, -.1158, -.035), .030, "red", 1, "Y"); tag((-.16, -.1158, -.28), 1, "Y", 1.4)
+    for x in (-.17, 0, .17): rod((x, -.055, .395), .018, .060, "tin", "Z", 12)
+
+
+ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, door, door_frame, exit_frame, window, window_frame, doorway]
+WALL = [wall_clock, wall_whiteboard, wall_synergy, wall_resilience, wall_employee, wall_notices, wall_vent, wall_alarm, wall_tv, wall_menu, wall_socket, wall_fuses]
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True); print("device", use_gpu()); gearlib.SCALE[:] = [3.0, 1]
+    for f in ALL + WALL:
+        if ONLY and f.__name__ not in ONLY: continue
+        fresh(); MATS.clear(); f(); finish(f.__name__, OUT, 512 if f in WALL else 1024)

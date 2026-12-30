@@ -14,6 +14,7 @@ const VICTIM := {"attack": 0.8, "attack_swipe": 0.8, "attack_bite": 0.72, "act":
 
 static var folder := ""                    # where photos go; empty = Pictures/GreenCollar
 
+var guest := false                         # inside the employee directory: only the scene, without the tools
 var body := "z07_clerk"
 var clip := "idle"
 var t := 0.0                               # animation seconds
@@ -65,15 +66,17 @@ var _toast_t := 0.0
 
 
 func _ready() -> void:
+	_hv.lazy = guest
 	for n in [_hv, _fx, _set, _cam, _ui, _stamp]:
 		add_child(n)
 	_hv.set_process(false)
-	for m: MultiMeshInstance3D in _hv.get_children():
-		m.custom_aabb = AABB(Vector3(-10, -5, -10), Vector3(420, 15, 420))
 	_light()
 	_floor()
 	_panels()
 	_overlay()
+	if guest:
+		_ui.visible = false
+		set_process_unhandled_input(false)
 	pick(body, clip)
 
 
@@ -83,6 +86,12 @@ func _light() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.ssao_enabled = true
+	if guest:                                      # the floor fades into the dark
+		_env.fog_enabled = true
+		_env.fog_mode = Environment.FOG_MODE_DEPTH
+		_env.fog_light_color = Ui.DEEP
+		_env.fog_depth_begin = 6.0
+		_env.fog_depth_end = 13.0
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -99,7 +108,7 @@ func _light() -> void:
 
 ## Studio: bright and even, to judge shapes and textures. Game: the same lights as a real room.
 func _set_light() -> void:
-	_env.background_color = Color(0.012, 0.014, 0.02) if game_light else Color(0.23, 0.25, 0.28)
+	_env.background_color = Ui.DEEP if guest else Color(0.012, 0.014, 0.02) if game_light else Color(0.23, 0.25, 0.28)
 	_env.ambient_light_color = Color(0.42, 0.52, 0.72) if game_light else Color(0.80, 0.86, 1.0)
 	_env.ambient_light_energy = 0.26 if game_light else 0.55
 	_env.tonemap_exposure = 1.25 if game_light else 1.0
@@ -123,7 +132,7 @@ func _floor() -> void:
 	m.shader = load("res://src/floor.gdshader")
 	m.set_shader_parameter("room", Vector2(400, 400))
 	var im := Image.create(1, 1, false, Image.FORMAT_RGBAF)
-	im.fill(DB.THEMES[0].floor * 1.6)
+	im.fill(DB.THEMES[0].floor * (0.45 if guest else 1.6))
 	m.set_shader_parameter("tint", ImageTexture.create_from_image(im))
 	fl.material_override = m
 	add_child(fl)
@@ -156,6 +165,9 @@ func rate() -> float:
 func pick(b: String, c: String) -> void:
 	var fresh := b != body or _what.item_count == 0
 	body = b
+	_hv.need(b)
+	for m: MultiMeshInstance3D in _hv.get_children():
+		m.custom_aabb = AABB(Vector3(-10, -5, -10), Vector3(420, 15, 420))
 	clip = c if c in Catalog.clips(b) else "idle"
 	_v = HordeView.V.new()
 	_v.type = _type()
@@ -337,7 +349,7 @@ func _pool(kind: String, dist: float, from: float) -> void:
 	_events.append([from, func() -> void:
 		Sfx.at("vomit" if kind == "acid" else "splash", p)
 		for i in 3:
-			_fx.puff("drops", p + Vector3(0, 0.3, 0), Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)), 1.0)])
+			if not guest: _fx.puff("drops", p + Vector3(0, 0.3, 0), Vector3(randf_range(-1, 1), 1.2, randf_range(-1, 1)), 1.0)])
 	_wide = 1.3
 	_look = Vector3(0, 0, dist * 0.45)
 
@@ -422,7 +434,8 @@ func _process(dt: float) -> void:
 			_advance(dt * speed)
 		_draw()
 	_place_cam(dt)
-	Sfx.listen(_aim, _yaw)
+	if not guest:
+		Sfx.listen(_aim, _yaw)
 
 
 func _advance(g: float) -> void:
@@ -486,7 +499,7 @@ func _moment() -> String:
 func _place_cam(dt: float) -> void:
 	var s := _scale()
 	var p := _v.pos if _walked > 0.0 or clip.begins_with("trip") else O
-	var side := 0.0 if _stamp.visible else 1.0
+	var side := 0.0 if _stamp.visible or guest else 1.0
 	_aim = Vector3(p.x, 0.92 * s, p.y) + (_look if not clip.begins_with("trip") else Vector3.ZERO)
 	_lamp.position = Vector3(p.x + 0.8, 2.9, p.y + 1.2)
 	var view := get_viewport().get_visible_rect().size
@@ -504,6 +517,13 @@ func _place_cam(dt: float) -> void:
 	_cam.position = _aim + b.z * away - b.x * off.x - b.y * off.y
 	_cam.position.y = maxf(_cam.position.y, 0.08)
 	_cam.current = true
+
+
+## Turned and zoomed from outside.
+func orbit(turn: float, zoom: float) -> void:
+	_yaw += turn
+	_dist = clampf(_dist + zoom, 0.55, 1.6)
+	_view = -1 if turn != 0.0 else _view
 
 
 func view(i: int) -> void:
@@ -555,7 +575,7 @@ func _overlay() -> void:
 	_stamp.layer = 9
 	_stamp.visible = false
 	var p := PanelContainer.new()
-	var sb := _box(Color(0.02, 0.025, 0.035, 0.78))
+	var sb := _box(Color(Ui.DEEP, 0.85))
 	sb.set_content_margin_all(18)
 	p.add_theme_stylebox_override("panel", sb)
 	_stamp.add_child(p)
@@ -565,7 +585,7 @@ func _overlay() -> void:
 	for k in 3:
 		var l := Label.new()
 		l.add_theme_font_size_override("font_size", [64, 28, 20][k])
-		l.add_theme_color_override("font_color", [Color(1.0, 0.8, 0.33), Color.WHITE, Color(0.78, 0.83, 0.9)][k])
+		l.add_theme_color_override("font_color", [Ui.GREEN, Color.WHITE, Color(0.78, 0.83, 0.9)][k])
 		v.add_child(l)
 		_stamp_text.append(l)
 
@@ -594,7 +614,7 @@ func _button(v: Control, text: String, f: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE                  # arrows and space stay with the review
 	b.add_theme_font_size_override("font_size", 17)
 	for st: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, _box(Color(0.12, 0.14, 0.19) if st == "normal" else Color(0.36, 0.14, 0.11)))
+		b.add_theme_stylebox_override(st, _box(Ui.RAISED if st == "normal" else Ui.RAISED.lightened(0.15)))
 	b.pressed.connect(f)
 	v.add_child(b)
 	return b
@@ -604,7 +624,7 @@ func _list(v: Control, fill: bool) -> ItemList:
 	var l := ItemList.new()
 	l.focus_mode = Control.FOCUS_NONE
 	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.25)))
+	l.add_theme_stylebox_override("panel", _box(Color(Ui.DEEP, 0.6)))
 	if fill:
 		l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	else:
@@ -615,23 +635,25 @@ func _list(v: Control, fill: bool) -> ItemList:
 
 func _panels() -> void:
 	var side := PanelContainer.new()
-	side.add_theme_stylebox_override("panel", _box(Color(0.045, 0.055, 0.075)))
+	side.theme = Ui.theme()
+	side.add_theme_stylebox_override("panel", _box(Ui.BG))
 	_ui.add_child(side)
 	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	side.offset_right = LEFT
 	var v := VBoxContainer.new()
 	side.add_child(v)
-	_label(v, "Character", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Character", 20, Ui.GREEN)
 	_who = _list(v, false)
 	for b: String in Catalog.bodies():
 		_who.add_item("%s   %s" % [Catalog.who(b), Catalog.PEOPLE[b][0]])
 	_who.item_selected.connect(func(i: int) -> void: pick(Catalog.bodies()[i], clip))
-	_label(v, "Animation", 20, Color(1.0, 0.8, 0.33))
+	_label(v, "Animation", 20, Ui.GREEN)
 	_what = _list(v, true)
 	_what.item_selected.connect(func(i: int) -> void: pick(body, Catalog.clips(body)[i]))
 	_button(v, "Back to menu  (Esc)", func() -> void: closed.emit())
 	var low := PanelContainer.new()
-	low.add_theme_stylebox_override("panel", _box(Color(0.045, 0.055, 0.075)))
+	low.theme = Ui.theme()
+	low.add_theme_stylebox_override("panel", _box(Ui.BG))
 	_ui.add_child(low)
 	low.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	low.offset_left = LEFT
@@ -639,7 +661,7 @@ func _panels() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override("separation", 7)
 	low.add_child(c)
-	_code = _label(c, "", 28, Color(1.0, 0.8, 0.33))
+	_code = _label(c, "", 28, Ui.GREEN)
 	_about = _label(c, "", 16, Color(0.84, 0.87, 0.92))
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_about.size_flags_vertical = Control.SIZE_EXPAND_FILL

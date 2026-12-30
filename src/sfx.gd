@@ -24,6 +24,8 @@ const MIX := {
 }
 ## Continuous sounds, in dB. The same ones that are .ogg in the package.
 const LOOPS := {"flamer": 2.0, "extinguisher": 0.0, "drag_wood": 0.0, "drag_metal": 0.0, "drag_wheels": -3.0, "fire": 1.0, "horde": 0.0, "heart": 6.0, "office": 0.0}
+## Non-violent mode (Fx.gentle): what is heard instead. "" = nothing.
+const MILD := {"hit_flesh": "beat_soft", "melee_hit": "beat_soft", "burst": "soda", "die": "", "cut": "swing", "retch": "", "vomit": "splash"}
 const LEVELS := [100, 75, 50, 25, 0]
 
 static var me: Sfx
@@ -143,6 +145,10 @@ func _ok(n: String) -> bool:
 
 
 func _at(n: String, p: Vector3, db: float, pitch: float, secs: float) -> void:
+	if Fx.gentle and MILD.has(n):
+		n = MILD[n]
+		if n == "":
+			return
 	if p.distance_to(_ear.position) > 45.0 or not _ok(n):
 		return
 	var m: Array = MIX.get(n, DEFAULT)

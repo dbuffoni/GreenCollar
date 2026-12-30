@@ -159,7 +159,7 @@ func resting(p: Vector2, d: Vector2) -> bool:
 func cl_unwind() -> void:
 	if w.me():
 		w.me()._spin = 0.0
-		w.me().say("OVERTIME: ten seconds, as per contract")
+		w.me().say("Overtime: ten seconds, as per contract")
 
 
 ## Four bursts on target: no pauses for a while.
@@ -167,7 +167,7 @@ func cl_unwind() -> void:
 func cl_surge(t: float) -> void:
 	if w.me():
 		w.me().surge = t
-		w.me().say("QUARTERLY RESULTS: no pauses, no ammo used")
+		w.me().say("Quarterly results: no pauses, no ammo used")
 
 
 @rpc("authority", "call_local", "unreliable")

@@ -36,7 +36,7 @@ Godot 4.8 (GDScript) + Blender.
 
 Check sheets, saved as pictures:
 
-    $GODOT --path . --windowed --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER             # every screen of the interface
+    $GODOT --path . --windowed --disable-vsync --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER             # every screen of the interface
     $GODOT --fixed-fps 60 --path . -s res://tests/fx_sheet.gd -- sheet.png shotgun boom wreck:desk    # effects
     $GODOT --fixed-fps 60 --path . -s res://tests/hold_sheet.gd -- sheet.png desk sofa                # hands on furniture, with measures
     $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- sheet.png cabinet                 # barricades
@@ -49,12 +49,12 @@ Check sheets, saved as pictures:
 | move / run / aim and shoot | WASD / Shift / mouse | sticks and right trigger |
 | grab furniture, revive, swap weapon | E | see H in the game |
 | rotate furniture held, or reload | R | |
-| topple a cabinet or a bookshelf | F | |
+| topple a cabinet, bookshelf, fridge or server | F | |
 | bomb, trap or melee weapon of the backpack: hold to aim, release to use it / change item | G or right button / T | left trigger / D-pad down |
 | main weapon / revolver, view, zoom | 1 / 2 (Tab toggles), Q and C, wheel | B |
 | active ability / choose a card | Space / 1-3 | |
 | done barricading | Enter | D-pad left |
-| help, pause | H, Esc | Back, Start |
+| help, pause: alone, both stop the game | H, Esc | Back, Start |
 
 ## Rules
 The numbers behind phases, horde, exit, points, career and benefits are all in **`src/balance.gd`**.
@@ -85,9 +85,10 @@ gets one at random. Cards last for one run.
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
 **Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
-start asks for a name; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+start asks for a name, then shows the orientation film; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
 write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
-`Save.newcomer()` is true until somebody has finished a run or cleared a floor. What must be shown once (story, training, cutscenes) goes in `Save.ONCE`: ask
+`Save.newcomer()` is true until somebody has finished a run or cleared a floor. The film (`src/ui/film.gd`) is `assets/film/intro.ogv` (Ogg Theora, the only video Godot plays): it is **not in the repository**, and without it the game
+goes straight to the menu. What must be shown once (film, training) goes in `Save.ONCE`: ask
 with `Save.due(id)`, then `Save.mark(id)`, whether it was watched or skipped.
 
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
@@ -161,6 +162,10 @@ seed, its number and its mood turn: every 5-14 seconds it may slow down, change 
 same result. Clips are chosen by speed, so feet do not slide. To add one: `selection.json` in `AssetPipeline/work/gc_gaits`, `HordeBaker.CLIPS`, `Gait.SPEED`,
 `Catalog.COMMON`, then `bake_staff.sh`. Test: `tests/test_gait.gd`.
 
+**Non-violent mode** (Settings, `Fx.gentle`): no blood, wounds or lost parts, milder sounds and words, and whoever falls disappears in a puff of paper. It only changes
+what this computer shows: rules and network stay the same, so players in one game can choose differently. New blood or gore must respect it: shaders read the global
+`gentle`, texts pass through `Fx.mild`, sounds through `Sfx.MILD`. Test: `tests/test_gentle.gd`.
+
 **Impacts and dismemberment** (`gore.gd`): the server decides in `Gore.strike` what comes off and which reaction plays, by weapon, distance, side and some
 chance (`Gore.CUT`); `cl_hurt` tells everyone. The shader squashes the lost part onto the joint; the flying piece is the same mesh with only that part visible.
 Losing an arm means less damage, losing a leg means crawling, losing the limb it needs means no special action (`Gore.able`). The Janitor is maimed only by
@@ -169,7 +174,7 @@ strong hits (`Gore.STRONG`), the Manager always bursts. Clips in `AssetPipeline/
 
 ## Codes and developer mode
 Every character and animation has a unique code with a description, for example `Z04.A32`: the list is `CATALOG.md`, generated from `src/catalog.gd` with
-`$GODOT --headless --path . -s res://tools/catalog.gd` (a test checks that it is up to date). Menu, *Developer mode*: *Character review* shows a character and an
+`$GODOT --headless --path . -s res://tools/catalog.gd` (a test checks that it is up to date). *Developer mode* is in the menu only when the game starts with `-- dev`: *Character review* shows a character and an
 animation up close with their props, and P photographs the scene into `GreenCollar` in the system pictures folder; *Hit test* is a room to try weapons in.
 
     $GODOT --path . -- review=Z04.A32@0.43                                                # opens there, stopped at 0.43 s
@@ -183,15 +188,23 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
-- `arsenal.gd` main weapons and ammo; `locker.gd` their choice in the menu.
+- `arsenal.gd` main weapons and ammo; `locker.gd` the catalogue and their choice in the menu.
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
+- `walls.gd`, `wall.gdshader`, `floor.gdshader` finish of each room (`low`, `high`, `finish`, `cover`, `rug` in `DB.THEMES`), what hangs on the walls (`wall_*` in `make_props.py`) and the map of their damage. Damage is looks only: walls always stop everyone. Pictures: `tests/test_walls.gd -- FOLDER`, with a window.
 - `room_view.gd`, `fx.gd`, `debris.gd`, `sfx.gd` what is seen and heard; `hud.gd`, `main.gd`, `picker.gd`, `profile.gd`, `review.gd` the interface.
+- `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `break.gd` pause, `film.gd`, `directory.gd`
+  (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage), `thumb.gd` (a photo of one),
+  `results.gd` (floor cleared and cards), `verdict.gd` (end of a run; alone it waits for a choice, online the next run starts after `Balance.ENDING_SECS`). `hud.gd` is only
+  what is on screen during a shift; its hints follow the hands in use (`Ui.pad`, `Ui.key`). F3 shows frame rate and simulation time. "Reduce flashes" is `Fx.calm`.
+  A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
+  Font: Lato, SIL Open Font License (`assets/fonts/OFL.txt`).
 
 ## Assets from AssetPipeline
 - **Breaking glass and office equipment** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.
 - **Gadget icons** (`assets/gadgets.png`): `$KPY -I tools/make_icons.py assets/gadgets.png`, one white drawing per gadget, coloured by the interface.
-- **Furniture, weapons, traps:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`.
+- **Furniture:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`. Outer sizes must not change (hands, collisions and toppling use them). `desk_b`, `bookshelf_b` and `partition_b` are second versions of the same size (`RoomView.TWIN`).
+- **Weapons, traps, bombs, ammo and the parts gained with the fourth gadget:** `$BLENDER -b --factory-startup -P tools/blender/make_gear.py -- assets/props [name ...]`. Shapes and materials are in `gearlib.py`; every object gets its own baked texture. In the `.import` file of a new one set `gltf/embedded_image_handling=2`, so the texture stays inside the model and compressed. To look at them up close: `tests/gear_sheet.gd`.
 - **Animations** start in `work/gc_infected` and `work/gc_marine` (Kimodo): choose the sample in `animations/selection.json` and import it with
   `tools/anims/import_anims.sh infected|marine`; `tests/anim_sheet.gd` makes the check sheet. Approved packages are never touched.
 - **Sounds** are built there with `--only package`, then the folder inside each group's `godot/` is copied into `assets/sfx/` under the name used here:

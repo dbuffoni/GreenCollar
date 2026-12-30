@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 // Permanent marks: INSTANCE_CUSTOM.x = type (0 hole, 1 blood, 2 burn), .y = seed
+global uniform bool gentle;
 varying flat vec2 k;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -20,7 +21,7 @@ void fragment() {
 		float d = r + (q - 0.5) * 1.3;
 		ALBEDO = vec3(0.16, 0.006, 0.004);
 		ROUGHNESS = 0.25;
-		ALPHA = max(1.0 - smoothstep(0.42, 0.55, d), drip * 0.7) * 0.9;
+		ALPHA = max(1.0 - smoothstep(0.42, 0.55, d), drip * 0.7) * (gentle ? 0.0 : 0.9);
 	} else {
 		ALBEDO = vec3(0.012, 0.01, 0.009);
 		ALPHA = (1.0 - smoothstep(0.15, 0.95, r + (q - 0.5) * 0.6)) * 0.85;

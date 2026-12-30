@@ -11,64 +11,80 @@ var _spare: Label
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.025, 0.03, 0.045)
-	add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var c := CenterContainer.new()
-	add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = 1240
-	v.add_theme_constant_override("separation", 12)
-	c.add_child(v)
-	label(v, "PERSONNEL FILE", 26, Color(1.0, 0.36, 0.28))
-	label(v, Save.name_of() if Save.name_of() != "" else "No name", 44, Color.WHITE)
-	var hero: Dictionary = DB.HEROES[DB.hero_of(str(Save.option("character", "")))]
-	label(v, "On duty as %s, %s  -  Advantage: %s" % [hero.name, hero.desc.to_lower(), hero.perk.to_lower()], 17, Color(0.6, 0.66, 0.75))
-	var total := Save.points()
-	var r := Balance.rank(total)
-	label(v, Balance.RANKS[r][1].to_upper(), 34, Color(1.0, 0.92, 0.7))
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size.y = 14
-	bar.modulate = Color(0.5, 1.0, 0.65)
-	v.add_child(bar)
-	if r + 1 < Balance.RANKS.size():
-		var from: int = Balance.RANKS[r][0]
-		var to: int = Balance.RANKS[r + 1][0]
-		bar.value = 100.0 * (total - from) / (to - from)
-		label(v, "%s points   -   %s more to become %s" % [Balance.num(total), Balance.num(to - total), Balance.RANKS[r + 1][1]], 19, Color.WHITE)
-	else:
-		bar.value = 100.0
-		label(v, "%s points   -   There is nobody above you" % Balance.num(total), 19, Color.WHITE)
-	_service(v)
-	_spare = label(v, "", 20, Color(1.0, 0.8, 0.35))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	v.add_child(row)
+	var body := Ui.page(self, "Personnel file", Save.name_of() if Save.name_of() != "" else "No name", "Everything head office knows about you. It is more than you told them.")
+	var h := Ui.row(body, 20)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_badge(h)
+	var v := Ui.col(h, 14)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_service(Ui.panel(v, "Record of service"))
+	var p := Ui.panel(v)
+	(p.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var top := Ui.row(p)
+	Ui.label(top, "Permanent benefits", 26, Ui.PAPER, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_spare = Ui.label(top, "", 20, Ui.AMBER, true)
+	var row := Ui.row(p, 14)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for i in Balance.BENEFITS.size():
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 8)
-		row.add_child(col)
-		label(col, Balance.BENEFITS[i].name.to_upper(), 22, Perks.CATS[i].color)
+		var c := Ui.col(row, 8)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Ui.label(c, Balance.BENEFITS[i].name, 20, Perks.CATS[i].color, true)
 		var line := []
 		for l in 3:
-			line.append(button(col, "", _take.bind(i, l), 74))
+			var o := Ui.button(c, "", _take.bind(i, l), "", 64)
+			o.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			o.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			o.add_theme_font_size_override("font_size", 18)
+			line.append(o)
 		levels.append(line)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 18)
-	v.add_child(foot)
-	reset = button(foot, "Redistribute benefits", func() -> void:
+	var foot := Ui.row(v, 12)
+	back = Ui.button(foot, "Back", closed.emit)
+	Ui.button(foot, "Change name", register.emit.bind(true))
+	Ui.button(foot, "Change person", register.emit.bind(false))
+	reset = Ui.button(foot, "Redistribute benefits", func() -> void:
 		Save.set_benefits([0, 0, 0, 0])
-		_show(), 50)
-	button(foot, "Change name", register.emit.bind(true), 50)
-	button(foot, "Change person", register.emit.bind(false), 50)
-	back = button(foot, "Back to menu", closed.emit, 50)
+		_show())
+	for o: Button in foot.get_children():
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_show()
 	back.grab_focus()
+
+
+## The company badge: a photo, the rank and how far the next one is.
+func _badge(to: Control) -> void:
+	var v := Ui.panel(to, "", true)
+	var p: Control = v.get_parent()
+	p.custom_minimum_size.x = 370
+	p.size_flags_horizontal = Control.SIZE_FILL
+	var i := DB.hero_of(str(Save.option("character", "")))
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", Ui.box(Ui.PANEL, Color.TRANSPARENT, 0, 0))
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(frame)
+	var photo := Showcase.new()
+	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(photo)
+	photo.hero(i)
+	var total := Save.points()
+	var r := Balance.rank(total)
+	var soft := Color("4b6472")
+	Ui.words(v, Balance.RANKS[r][1], 30, Ui.INK).add_theme_font_override("font", Ui.bold())
+	Ui.words(v, "%s, %s. %s" % [DB.HEROES[i].name, DB.HEROES[i].desc.left(1).to_lower() + DB.HEROES[i].desc.substr(1), DB.HEROES[i].perk], 18, soft)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 12
+	bar.add_theme_stylebox_override("background", Ui.box(Color("c9c3aa"), Color.TRANSPARENT, 0, 0))
+	bar.add_theme_stylebox_override("fill", Ui.box(Color("2f8a5b"), Color.TRANSPARENT, 0, 0))
+	v.add_child(bar)
+	Ui.label(v, "%s points" % Balance.num(total), 22, Ui.INK, true)
+	if r + 1 < Balance.RANKS.size():
+		var from: int = Balance.RANKS[r][0]
+		var to_next: int = Balance.RANKS[r + 1][0]
+		bar.value = 100.0 * (total - from) / (to_next - from)
+		Ui.words(v, "%s more to become %s" % [Balance.num(to_next - total), Balance.RANKS[r + 1][1]], 18, soft)
+	else:
+		bar.value = 100.0
+		Ui.words(v, "There is nobody above you", 18, soft)
 
 
 ## What they have done so far, in two rows of figures.
@@ -83,38 +99,13 @@ func _service(v: Control) -> void:
 	var g := GridContainer.new()
 	g.columns = 5
 	g.add_theme_constant_override("h_separation", 14)
-	g.add_theme_constant_override("v_separation", 6)
+	g.add_theme_constant_override("v_separation", 10)
 	v.add_child(g)
 	for f: Array in facts:
-		var c := VBoxContainer.new()
+		var c := Ui.col(g, 0)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_constant_override("separation", -2)
-		g.add_child(c)
-		label(c, f[1], 21, Color.WHITE)
-		label(c, f[0], 14, Color(0.55, 0.6, 0.7))
-
-
-static func label(to: Control, text: String, size_px: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size_px)
-	l.add_theme_color_override("font_color", col)
-	to.add_child(l)
-	return l
-
-
-static func button(to: Control, text: String, f: Callable, tall: float) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size.y = tall
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override("font_size", 18)
-	b.pressed.connect(func() -> void: Sfx.ui("click"))
-	b.pressed.connect(f)
-	to.add_child(b)
-	return b
+		Ui.label(c, f[1], 21, Ui.PAPER, true)
+		Ui.label(c, f[0], 16, Ui.MUTED)
 
 
 ## A level can be taken if it is the next one of its branch and a promotion is still unspent.
@@ -133,25 +124,17 @@ static func spare() -> int:
 func _show() -> void:
 	var b := Save.benefits()
 	var left := spare()
-	_spare.text = "Benefits to choose: %d" % left if left > 0 else ("Every promotion gives one benefit" if Balance.rank(Save.points()) == 0 else "No benefits left to choose")
+	_spare.text = "%d to choose" % left if left > 0 else ("Every promotion gives one" if Balance.rank(Save.points()) == 0 else "All chosen")
 	for i in levels.size():
 		for l in 3:
 			var o: Button = levels[i][l]
 			var owned: bool = l < b[i]
 			var next: bool = l == b[i] and left > 0
-			o.text = "Level %d\n%s" % [l + 1, Balance.BENEFITS[i].levels[l][0]]
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(Perks.CATS[i].color, 0.38) if owned else Color(0.09, 0.11, 0.15)
-			sb.border_color = Perks.CATS[i].color if owned or next else Color(1, 1, 1, 0.1)
-			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(6)
-			var hot: StyleBoxFlat = sb.duplicate()
-			hot.border_color = Color.WHITE
-			for st: String in ["normal", "disabled", "pressed"]:
+			o.text = Balance.BENEFITS[i].levels[l][0]
+			var col: Color = Perks.CATS[i].color
+			var sb := Ui.box(col if owned else Ui.RAISED if next else Ui.BG, col if owned or next else Ui.LINE, 2 if next else 1, 10)
+			for st: String in ["normal", "disabled", "pressed", "hover"]:
 				o.add_theme_stylebox_override(st, sb)
-			for st: String in ["hover", "focus"]:
-				o.add_theme_stylebox_override(st, hot)
-			hot.draw_center = false
-			o.add_theme_stylebox_override("hover", sb if not next else hot)
-			o.modulate.a = 1.0 if owned or next else 0.45
+			for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				o.add_theme_color_override(c, Ui.INK if owned else Ui.PAPER if next else Color(Ui.MUTED, 0.6))
 	reset.disabled = b.all(func(x: int) -> bool: return x == 0)

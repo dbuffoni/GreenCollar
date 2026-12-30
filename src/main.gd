@@ -1,9 +1,9 @@
 extends Node
-## Start-up, menu and network. Options after "--": solo | host | join=IP | review[=Z04.A32[@SECONDS]] | trial[=WEAPON] | hero=P02 | bot | leave=S | bench=N | shot=FILE@SECONDS (repeatable) | quit=S | speed=N
+## Start-up, menu and network. Options after "--": solo | host | join=IP | review[=Z04.A32[@SECONDS]] | trial[=WEAPON] | hero=P02 | dev | bot | leave=S | bench=N | shot=FILE@SECONDS (repeatable) | quit=S | speed=N
 var port := 27800
 var menu: Control
-var status: Label
-var ip: LineEdit
+var portal: Portal
+var page: Control              # team, settings, handbook or film: one at a time
 var world: World
 var bot := false
 var bench := 0
@@ -14,27 +14,21 @@ var first := 1               # starting floor, for the tests
 var shots: Array = []
 var quit_at := -1.0
 var clock := 0.0
-var pause: Control
+var pause: CoffeeBreak
 var dev: Control
+var status := "":              # the last thing the network said
+	set(v):
+		status = v
+		if portal:
+			portal.note.text = v
 var review: Review
 var picker: Picker
 var locker: Locker
 var arm := ""                  # main weapon from the command line, for tests; empty = the one chosen in the menu
-var _arm: Button
 var profile: Profile
 var register: Register
-var _name: Button
 var _since := 0.0              # when this game started, for the time on duty
-var tale: Control
-var _next := Callable()        # what the story was delaying
-var _file: Button
-var _play: Button
-const STORY := """The parent company, Overmore Inc., ships a modified coffee to one of its branches. It is meant to make employees want to stay in the office and work 24 hours a day. The project is called Project Evergreen, and it works too well: the employees work themselves to death, and then carry on as zombies.
-
-Head office knows what happened. At night it sends in up to four HR interns, hired and shipped out without even time to change clothes. It is a suicide mission: climb the building and clean it up before the union finds out. If they are discovered, the company will deny ever sending them."""
 var hero := ""                 # character from the command line; empty = the one chosen in the menu
-var _who: Button
-var record: Label
 var nohud := false
 var _samples := PackedFloat32Array()
 
@@ -42,6 +36,8 @@ var _samples := PackedFloat32Array()
 func _ready() -> void:
 	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
 	_inputs()
+	Fx.calm = Save.option("calm", false)
+	Fx.gentle = Save.option("gentle", false)
 	if Save.option("fullscreen", false):
 		get_window().mode = Window.MODE_FULLSCREEN
 	get_viewport().size_changed.connect(_scale3d)
@@ -50,7 +46,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_menu()
 	multiplayer.connected_to_server.connect(_start)
-	multiplayer.connection_failed.connect(func() -> void: _back("Connection failed"))
+	multiplayer.connection_failed.connect(func() -> void: _refused("Nobody answers at that address"))
 	multiplayer.server_disconnected.connect(func() -> void: _back("The host closed the game"))
 	var mode := ""
 	for a in OS.get_cmdline_user_args():
@@ -71,6 +67,9 @@ func _ready() -> void:
 			Engine.time_scale = float(a.substr(6))
 			Engine.physics_ticks_per_second = int(30 * Engine.time_scale)
 			Engine.max_physics_steps_per_frame = 32
+	if mode == "":
+		Showcase.warm()
+		RoomView.warm()
 	match mode:
 		"solo": _solo()
 		"host": _host()
@@ -108,6 +107,12 @@ func _key(n: String, evs: Array) -> void:
 
 
 func _inputs() -> void:
+	for d: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:      # Godot gives the menus the stick, but no button to confirm
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = d[1]
+		ev.device = -1
+		if not InputMap.action_has_event(d[0], ev):
+			InputMap.action_add_event(d[0], ev)
 	_key("up", [KEY_W, KEY_UP, [JOY_AXIS_LEFT_Y, -1.0]]); _key("down", [KEY_S, KEY_DOWN, [JOY_AXIS_LEFT_Y, 1.0]])
 	_key("left", [KEY_A, KEY_LEFT, [JOY_AXIS_LEFT_X, -1.0]]); _key("right", [KEY_D, KEY_RIGHT, [JOY_AXIS_LEFT_X, 1.0]])
 	_key("aim_up", [[JOY_AXIS_RIGHT_Y, -1.0]]); _key("aim_down", [[JOY_AXIS_RIGHT_Y, 1.0]])
@@ -130,204 +135,126 @@ func _inputs() -> void:
 	_key("zoom_in", [MOUSE_BUTTON_WHEEL_UP]); _key("zoom_out", [MOUSE_BUTTON_WHEEL_DOWN])
 
 
-func _overlay(color: Color, title: String) -> Array:
+func _layer(n: int, c: Control) -> void:
 	var cl := CanvasLayer.new()
-	cl.layer = 5
+	cl.layer = n
 	add_child(cl)
-	var root := ColorRect.new()
-	root.color = color
-	cl.add_child(root)
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var c := CenterContainer.new()
-	root.add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = 460
-	v.add_theme_constant_override("separation", 12)
-	c.add_child(v)
-	var t := Label.new()
-	t.text = title
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 54)
-	t.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
-	t.add_theme_color_override("font_outline_color", Color.BLACK)
-	t.add_theme_constant_override("outline_size", 14)
-	v.add_child(t)
-	return [root, v]
-
-
-func _button(v: Control, text: String, f: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size.y = 48
-	b.add_theme_font_size_override("font_size", 20)
-	for st: String in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.09, 0.11, 0.15, 0.92) if st == "normal" else Color(0.32, 0.12, 0.1, 0.95)
-		sb.set_corner_radius_all(6)
-		sb.set_border_width_all(1)
-		sb.border_color = Color(1, 1, 1, 0.14) if st == "normal" else Color(1.0, 0.45, 0.35)
-		sb.draw_center = st != "focus"
-		b.add_theme_stylebox_override(st, sb)
-	b.pressed.connect(func() -> void: Sfx.ui("click"))
-	b.pressed.connect(f)
-	v.add_child(b)
-	return b
-
-
-func _text(v: Control, size: int) -> Label:
-	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
-	v.add_child(l)
-	return l
-
-
-## A row of buttons side by side.
-func _row(v: Control) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	v.add_child(h)
-	h.child_entered_tree.connect(func(n: Node) -> void: (n as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL)
-	return h
-
-
-func _options(v: Control) -> void:
-	var line := _row(v)
-	var full := _button(line, "", func() -> void: pass)
-	var res := _button(line, "", func() -> void: pass)
-	var vol := _button(line, "", func() -> void: pass)
-	for b: Button in [full, res, vol]:
-		b.add_theme_font_size_override("font_size", 17)
-	var show := func() -> void:
-		vol.text = "Volume: %d%%" % Save.option("volume", 100)
-		full.text = "Full screen: %s" % ("yes" if Save.option("fullscreen", false) else "no")
-		res.text = "3D detail: %s" % {800: "low", 1200: "normal", 2160: "high"}[Save.option("lines", 1200)]
-	full.pressed.connect(func() -> void:
-		Save.set_option("fullscreen", not Save.option("fullscreen", false))
-		get_window().mode = Window.MODE_FULLSCREEN if Save.option("fullscreen", false) else Window.MODE_WINDOWED
-		show.call())
-	res.pressed.connect(func() -> void:
-		Save.set_option("lines", {800: 1200, 1200: 2160, 2160: 800}[Save.option("lines", 1200)])
-		_scale3d()
-		show.call())
-	vol.pressed.connect(func() -> void:
-		Save.set_option("volume", Sfx.LEVELS[(Sfx.LEVELS.find(int(Save.option("volume", 100))) + 1) % Sfx.LEVELS.size()])
-		Sfx.volume(Save.option("volume", 100))
-		show.call())
-	v.visibility_changed.connect(show)
-	show.call()
+	cl.add_child(c)
 
 
 func _menu() -> void:
-	var o := _overlay(Color(0.03, 0.035, 0.05), "GREEN COLLAR")
-	menu = o[0]
-	var bg := TextureRect.new()
-	bg.texture = load("res://assets/menu.jpg")
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.modulate = Color(0.42, 0.42, 0.48)
-	menu.add_child(bg)
-	menu.move_child(bg, 0)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var v: Control = o[1]
-	v.custom_minimum_size.x = 620
-	_name = _button(v, "", _open_register.bind(false))
-	record = _text(v, 17)
-	_play = _button(v, "Play alone", func() -> void: _tell(_solo))
-	_play.grab_focus()
-	_button(v, "Host a game (up to 4)", func() -> void: _tell(_host))
-	ip = LineEdit.new()
-	ip.text = Save.option("address", "127.0.0.1")
-	ip.placeholder_text = "IP address of the host"
-	ip.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ip.custom_minimum_size.y = 42
-	ip.add_theme_font_size_override("font_size", 20)
-	v.add_child(ip)
-	_button(v, "Join a game", func() -> void: _tell(func() -> void: _join(ip.text.strip_edges())))
-	var line := _row(v)
-	_who = _button(line, "", _pick)
-	_arm = _button(line, "", _open_locker)
-	_file = _button(v, "Profile and career", _open_profile)
-	line = _row(v)
-	_button(line, "The story", func() -> void: _tell(Callable(), true))
-	_button(line, "Developer mode", func() -> void: _dev(true))
-	_options(v)
-	_button(v, "Quit", get_tree().quit)
-	status = _text(v, 18)
-	status.text = "Press H during a game for the controls"
-	var s := _overlay(Color(0.015, 0.017, 0.025), "PROJECT EVERGREEN")
-	tale = s[0]
-	tale.visible = false
-	s[1].custom_minimum_size.x = 900
-	var words := _text(s[1], 23)
-	words.text = STORY
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_button(s[1], "Clock in", _told)
-	var d := _overlay(Color(0.03, 0.035, 0.05), "DEVELOPER MODE")
-	dev = d[0]
+	portal = Portal.new()
+	_layer(5, portal)
+	menu = portal
+	portal.go.connect(_go)
+	dev = Control.new()
+	_layer(5, dev)
 	dev.visible = false
-	_button(d[1], "Character review", _review)
-	_text(d[1], 16).text = "Every zombie and every animation up close,\nwith code, description and photo"
-	_button(d[1], "Hit test", _trial)
-	_text(d[1], 16).text = "Every character, every weapon on the floor,\nendless ammunition and no damage"
-	_button(d[1], "Back to menu", func() -> void: _dev(false))
-	var p := _overlay(Color(0, 0, 0, 0.72), "COFFEE BREAK")
-	pause = p[0]
+	var v := Ui.col(Ui.page(dev, "Restricted access", "Developer mode"))
+	v.custom_minimum_size.x = 620
+	v.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	Ui.button(v, "Character review", _review)
+	Ui.words(v, "Every zombie and every animation up close, with code, description and photo", 19, Ui.MUTED)
+	Ui.button(v, "Hit test", _trial)
+	Ui.words(v, "Every character, every weapon on the floor, endless ammunition and no damage", 19, Ui.MUTED)
+	Ui.button(v, "Back to menu", func() -> void: _dev(false))
+	pause = CoffeeBreak.new()
+	_layer(5, pause)
 	pause.visible = false
-	pause.process_mode = Node.PROCESS_MODE_ALWAYS
-	p[1].custom_minimum_size.x = 620
-	var info := _text(p[1], 18)
-	pause.visibility_changed.connect(func() -> void:
-		var ips := Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a.begins_with("192.168.") or a.begins_with("10."))
-		info.text = "The game is paused" if world and world.players.size() == 1 and multiplayer.multiplayer_peer is OfflineMultiplayerPeer else "Online, the game goes on!" + ("\nColleagues can join at: %s" % ", ".join(ips) if multiplayer.is_server() else ""))
-	_button(p[1], "Resume", func() -> void: _pause(false))
-	_options(p[1])
-	_button(p[1], "Back to menu", func() -> void: _back("Press H during a game for the controls"))
+	pause.resume.connect(_pause.bind(false))
+	pause.leave.connect(_back.bind(""))
+	pause.handbook.connect(_go.bind("handbook"))
+	pause.settings.connect(_go.bind("settings"))
 	_home()
+	portal.buttons.team.grab_focus()
 	_welcome()
 
 
-## The first time it asks for a name; with several people, who is playing. Somebody alone goes straight to the menu.
+func _go(where: String) -> void:
+	match where:
+		"register": _open_register(false)
+		"picker": _pick()
+		"locker": _open_locker()
+		"profile": _open_profile()
+		"dev": _dev(true)
+		"quit": get_tree().quit()
+		"team":
+			var t := Team.new()
+			t.hero = my_hero()
+			t.weapon = my_weapon()
+			t.solo.connect(_solo)
+			t.host.connect(_host)
+			t.join.connect(_join)
+			t.cancel.connect(_refused.bind(""))
+			_open(t, where)
+		"handbook":
+			var h := Handbook.new()
+			h.in_game = world != null
+			h.film.connect(func() -> void:
+				_shut()
+				_film())
+			_open(h, where)
+		"directory": _open(Directory.new(), where)
+		"settings":
+			var s := Settings.new()
+			s.detail.connect(_scale3d)
+			_open(s, where)
+
+
+## One of the pages with a "closed" signal, over the menu or over the pause.
+func _open(p: Control, from: String) -> void:
+	if page:
+		return
+	page = p
+	p.set_meta("from", from)
+	menu.visible = false
+	_layer(6, p)
+	p.connect("closed", _shut)
+
+
+func _shut() -> void:
+	if page == null:
+		return
+	if page is Team and (page as Team).busy:
+		_refused("")
+	var from: String = page.get_meta("from")
+	page.get_parent().queue_free()
+	page = null
+	if world:
+		pause.first.grab_focus()
+		return
+	menu.visible = true
+	_home()
+	portal.buttons.get(from, _play_button()).grab_focus()
+
+
+## Somebody alone goes straight to the menu; the first time it asks for a name, and with several people who is playing.
 func _welcome() -> void:
 	if not Save.off and (Save.people().size() != 1 or Save.name_of() == ""):
 		_open_register(false)
+	else:
+		_orient()
 
 
-## Shows the story: before the first run of all, or whenever asked from the menu. Then goes on with "next".
-func _tell(next: Callable, again := false) -> void:
-	if not again and not Save.due("story"):
-		next.call()
-		return
-	_next = next
-	menu.visible = false
-	tale.visible = true
-	tale.find_children("*", "Button", true, false)[0].grab_focus()
+## The orientation film, once for every newcomer, as soon as they have signed. Never on the way into a game.
+func _orient() -> void:
+	if Save.due("story") and Film.there():
+		_film()
 
 
-func _told() -> void:
-	Save.mark("story")
-	tale.visible = false
-	menu.visible = true
-	_play_button().grab_focus()
-	if _next.is_valid():
-		_next.call()
-	_next = Callable()
+func _film() -> void:
+	var f := Film.new()
+	f.closed.connect(func() -> void: Save.mark("story"))
+	_open(f, "handbook" if Save.seen("story") else "team")
 
 
 func _play_button() -> Button:
-	return _play
+	return portal.buttons.team
 
 
 ## The menu again, with what may have changed.
 func _home() -> void:
-	record.text = Save.summary()
-	_name.text = "On duty: %s" % (Save.name_of() if Save.name_of() != "" else "nobody in particular")
-	_who_text()
-	var n := Profile.spare()
-	_file.text = "Profile and career" + ("  (%d to choose)" % n if n > 0 else "")
+	portal.refresh(my_hero(), my_weapon())
 
 
 func _open_profile() -> void:
@@ -350,7 +277,7 @@ func _close_profile() -> void:
 	profile = null
 	menu.visible = true
 	_home()
-	_file.grab_focus()
+	portal.buttons.profile.grab_focus()
 
 
 ## The staff register: who is playing. rename: straight to the name of who is already on duty.
@@ -375,6 +302,7 @@ func _close_register() -> void:
 	menu.visible = true
 	_home()
 	_play_button().grab_focus()
+	_orient()
 
 
 ## Character choice: it is saved and applies alone and online.
@@ -396,9 +324,9 @@ func _pick() -> void:
 func _unpick() -> void:
 	picker.get_parent().queue_free()
 	picker = null
-	_who_text()
+	_home()
 	menu.visible = true
-	_who.grab_focus()
+	portal.buttons.picker.grab_focus()
 
 
 ## Main weapon choice: like the character, it is saved and applies alone and online.
@@ -412,13 +340,13 @@ func _open_locker() -> void:
 	locker = Locker.new()
 	locker.now = my_weapon()
 	cl.add_child(locker)
-	locker.chosen.connect(func(i: int) -> void:
-		Save.set_option("weapon", DB.WEAPONS[i].id)
+	locker.chosen.connect(func(i: int) -> void: Save.set_option("weapon", DB.WEAPONS[i].id))
+	locker.closed.connect(func() -> void:
 		locker.get_parent().queue_free()
 		locker = null
-		_who_text()
+		_home()
 		menu.visible = true
-		_arm.grab_focus())
+		portal.buttons.locker.grab_focus())
 
 
 func my_weapon() -> int:
@@ -429,22 +357,17 @@ func my_weapon() -> int:
 	return Arsenal.pick(str(Save.option("weapon", "")), Save.points())
 
 
-func _who_text() -> void:
-	_who.text = "Character: %s" % DB.HEROES[my_hero()].name
-	_arm.text = "Weapon: %s" % DB.WEAPONS[my_weapon()].name
-
-
 func my_hero() -> int:
 	if hero == "" and bot:
 		return randi() % DB.HEROES.size()          # bots try them all
 	return DB.hero_of(hero if hero != "" else str(Save.option("character", "")))
 
 
-## Developer mode: tools are added as buttons in _menu().
+## Developer mode, in the menu only with "-- dev".
 func _dev(on: bool) -> void:
 	dev.visible = on
 	menu.visible = not on
-	(dev if on else menu).find_children("*", "Button", true, false)[0].grab_focus()
+	(dev.find_children("*", "Button", true, false)[0] if on else _play_button()).grab_focus()
 
 
 ## A room to test weapons, impacts and dismemberment.
@@ -478,10 +401,22 @@ func _review(code := "") -> void:
 
 ## Alone the game really stops; online only the panel opens.
 func _pause(on: bool) -> void:
+	if on and world:
+		get_node("Hud").show_help(false)
+	var alone := multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	pause.visible = on
-	get_tree().paused = on and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	get_tree().paused = on and alone
+	if world:
+		world.hands_off(on)
+		get_node("Hud").hush(on)
 	if on:
-		pause.find_children("*", "Button", true, false)[0].grab_focus()
+		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "")
+
+
+## The controls are open (H): the same pause, without its menu.
+func _reading(on: bool) -> void:
+	get_tree().paused = on and world.alone()
+	world.hands_off(on)
 
 
 func _solo() -> void:
@@ -496,23 +431,39 @@ func _host() -> void:
 		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, 3) != OK:
-		status.text = "Port %d is busy" % port
+		_refused("Port %d is busy" % port)
 		return
 	multiplayer.multiplayer_peer = p
 	_start()
 
 
 func _join(addr: String) -> void:
+	if world:
+		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(addr, port) != OK:
-		status.text = "Invalid address"
+		_refused("That is not a valid address")
 		return
 	multiplayer.multiplayer_peer = p
-	status.text = "Connecting to %s..." % addr
+	status = "Connecting to %s..." % addr
+	if page is Team:
+		(page as Team).connecting(true, status)
 	Save.set_option("address", addr)
 
 
+## No connection, or no longer wanted: ready to try again.
+func _refused(why: String) -> void:
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	status = why
+	if page is Team:
+		(page as Team).connecting(false, why)
+
+
 func _start() -> void:
+	status = ""
+	if page is Team:
+		(page as Team).busy = false
+	_shut()
 	menu.visible = false
 	world = World.new()
 	world.name = "World"
@@ -537,10 +488,13 @@ func _start() -> void:
 	h.world = world
 	h.name = "Hud"
 	h.visible = not nohud
+	h.leave.connect(_back.bind(""))
+	h.reading.connect(_reading)
 	add_child(h)
 
 
 func _back(msg: String) -> void:
+	_shut()
 	_pause(false)
 	if world:
 		_clock_out()
@@ -550,7 +504,8 @@ func _back(msg: String) -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	menu.visible = true
 	_home()
-	status.text = msg
+	_play_button().grab_focus()
+	status = msg
 
 
 ## Time on duty, also for games left halfway. The hit test is not work.
@@ -561,9 +516,22 @@ func _clock_out() -> void:
 	_since = clock
 
 
+func _exit_tree() -> void:
+	Showcase.cool()
+	RoomView.cool()
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_clock_out()
+
+
+## Which hands are playing: the hints on screen follow them.
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey or e is InputEventMouseButton or e is InputEventMouseMotion and e.relative.length() > 3.0:
+		Ui.pad = false
+	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
+		Ui.pad = true
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -573,19 +541,19 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif profile and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_close_profile()
 		get_viewport().set_input_as_handled()
-	elif tale.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
-		_told()
+	elif page and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		page.emit_signal("closed")
 		get_viewport().set_input_as_handled()
 	elif picker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		_unpick()
 		get_viewport().set_input_as_handled()
 	elif locker and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
-		locker.chosen.emit(locker.now)
+		locker.closed.emit()
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("pause") and dev.visible:
+	elif (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")) and dev.visible:
 		_dev(false)
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("pause") and world:
+	elif world and (e.is_action_pressed("pause") or pause.visible and e.is_action_pressed("ui_cancel")):
 		_pause(not pause.visible)
 		get_viewport().set_input_as_handled()
 
@@ -613,7 +581,7 @@ func _shot(path: String) -> void:
 
 func _report() -> void:
 	if world == null or world.room == null:
-		print("REPORT no game: ", status.text)
+		print("REPORT no game: ", status)
 		return
 	var m := world.me()
 	var hp := []

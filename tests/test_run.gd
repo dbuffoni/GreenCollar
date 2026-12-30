@@ -32,11 +32,19 @@ func _initialize() -> void:
 	ok(w.phase == World.P.CLEAR and p.offer.size() == 3, "exit reached, 3 cards")
 	var hud: Hud = main.get_node("Hud")
 	await wait(0.1)
-	ok(hud.cards.get_child_count() == 3, "cards on screen")
+	ok(hud.results.cards.get_child_count() == 3, "cards on screen")
 	if "shot" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
-	hud._pick(0); await wait(0.2)
+	await wait(0.7)                                     # with the gamepad: right, then A
+	var card: Button = hud.results.cards.get_child(0)
+	ok(root.gui_get_focus_owner() == card, "the first card is ready for keyboard and gamepad")
+	for b in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A]:
+		for down in [true, false]:
+			var j := InputEventJoypadButton.new(); j.button_index = b; j.pressed = down
+			Input.parse_input_event(j); await process_frame; await process_frame
+	ok(w.offers.is_empty() or w.offers[1].taken == 1, "A takes the second one")
+	await wait(0.2)
 	ok(p.offer.is_empty() and not p.swap and p.revealed >= 0 and p.perks.size() + int(p.active >= 0) == 1, "one card and no more")
 	ok(w.gadgets.shown and w.gadgets.vouchers[1] == 1, "then the voucher screen")
 	w.gadgets.sv_done()

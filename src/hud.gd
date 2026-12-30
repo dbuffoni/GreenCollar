@@ -1,452 +1,676 @@
 class_name Hud
 extends CanvasLayer
+## What is on screen during a shift. Between floors and at the end it leaves the place to the pages: Results, Shop, Verdict.
+signal leave
+const SHEET_SECS := 22.0           # the internal memo folds up by itself: barricading lasts 45 s and hands are busy
 var world: World
-var top := Label.new()
-var sub := Label.new()
-var left := RichTextLabel.new()
-var right := RichTextLabel.new()
-var hint := Label.new()
-var big := Label.new()
-var note := Label.new()             # longer words under the big title
-var hurt := ColorRect.new()
+var results := Results.new()
+var verdict: Verdict
 var fps := Label.new()
+signal reading(on: bool)           # the controls open or close: alone the game stops with them
+var help := CenterContainer.new()
+var _halt: Label
+var _rim: Gradient
+var mates := {}                    # peer -> {"box", "name", "bar", "hp"}
+var hushed := false                # the pause is open: no big words behind it
+var run := {"floors": 0, "points": 0, "kills": 0}      # what this player brought home since they joined
+var _play := Control.new()         # everything that belongs to the shift
+var _hurt := TextureRect.new()
 var _hp := 100.0
-var toast := Label.new()
-var help := PanelContainer.new()
-var cards := HBoxContainer.new()
-var boss := ProgressBar.new()
-var _shown: Array = []
-var task := Label.new()             # memo and objective
-var combo := Label.new()
-var _combo := 0
+var _phase := -1
 var _pop := 0.0
+var _combo := 0
+
+var _name: Label
+var _time: Label
+var _line := ShiftLine.new()
+var _what: Label
+var _top: PanelContainer
+var _boss: PanelContainer
+var _boss_bar: ProgressBar
+var _boss_note: Label
+var _points: Label
+var _rate: Label
+var _streak: Label
+var _goal: Label
+var _goal_n: Label
+var _goal_bar: ProgressBar
+var _memo: Label
+var _sheet: PanelContainer
+var _sheet_col: VBoxContainer
+var _sheet_of := ""
+var _team: VBoxContainer
+var _gun: Label
+var _rounds: Label
+var _more: Label
+var _other: Label
+var _other_chip: Label
+var _gear: HBoxContainer
+var _gear_of := ""
+var _skill: HBoxContainer
+var _skill_chip: Label
+var _skill_name: Label
+var _skill_bar: ProgressBar
+var _thumbs: Array[Dictionary] = []
+var _bag_chip: Label
+var _bag_name: Label
+var _hint: HBoxContainer
+var _hint_box: PanelContainer
+var _hint_of := ""
+var _toast: Label
+var _toast_box: PanelContainer
+var _big: Label
+var _note: Label
 
 
-func _label(l: Label, size: int, preset: int, y: float) -> void:
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 8)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(l)
-	l.set_anchors_and_offsets_preset(preset)
-	l.offset_top += y
-	l.offset_bottom += y
+static func _pane(edge := Color.TRANSPARENT) -> StyleBoxFlat:
+	var sb := Ui.box(Color(Ui.DEEP, 0.8), edge, 2, 14)
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
 
 
-func _rich(r: RichTextLabel, preset: int) -> void:
-	r.bbcode_enabled = true
-	r.fit_content = true
-	r.scroll_active = false
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_theme_font_size_override("normal_font_size", 20)
-	r.add_theme_font_size_override("bold_font_size", 26)
-	r.add_theme_color_override("font_outline_color", Color.BLACK)
-	r.add_theme_constant_override("outline_size", 6)
-	add_child(r)
-	r.custom_minimum_size = Vector2(480, 130)
-	r.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 24)
-	r.grow_vertical = Control.GROW_DIRECTION_BEGIN
+## A see-through panel in a corner; it grows away from that corner.
+func _corner(preset: int, wide: float, gap := 6) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _pane())
+	p.custom_minimum_size.x = wide
+	_play.add_child(p)
+	_place(p, preset)
+	return Ui.col(p, gap)
+
+
+func _place(c: Control, preset: int, margin := 24) -> void:
+	c.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, margin)
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM] else Control.GROW_DIRECTION_END
+	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT] else Control.GROW_DIRECTION_END if preset in [Control.PRESET_TOP_LEFT, Control.PRESET_BOTTOM_LEFT] else Control.GROW_DIRECTION_BOTH
+
+
+static func _bar(to: Node, tall: float, col := Ui.GREEN) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size.y = tall
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.step = 0.1
+	b.add_theme_stylebox_override("fill", Ui.box(col, Color.TRANSPARENT, 0, 0))
+	b.add_theme_stylebox_override("background", Ui.box(Color(Ui.LINE, 0.8), Color.TRANSPARENT, 0, 0))
+	to.add_child(b)
+	return b
+
+
+static func _paint(b: ProgressBar, col: Color) -> void:
+	(b.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = col
 
 
 func _ready() -> void:
-	hurt.color = Color(0.6, 0, 0, 0)
-	hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hurt)
-	hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_label(top, 34, Control.PRESET_TOP_WIDE, 14)
-	_label(sub, 20, Control.PRESET_TOP_WIDE, 58)
-	_label(hint, 20, Control.PRESET_BOTTOM_WIDE, -60)
-	_label(big, 58, Control.PRESET_HCENTER_WIDE, -140)
-	_label(note, 24, Control.PRESET_HCENTER_WIDE, 30)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.offset_left += 330
-	note.offset_right -= 330
-	note.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
-	_label(fps, 14, Control.PRESET_TOP_RIGHT, 8)
-	fps.offset_left -= 330
-	_label(toast, 26, Control.PRESET_BOTTOM_WIDE, -110)
-	_label(task, 17, Control.PRESET_TOP_LEFT, 14)
-	task.offset_left += 24
-	task.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	task.custom_minimum_size.x = 330
-	_label(combo, 40, Control.PRESET_CENTER_RIGHT, -120)
-	combo.custom_minimum_size.x = 260
-	combo.offset_left -= 290
-	combo.offset_right -= 30
-	_cards()
+	var g := Gradient.new()                                # only the edges turn red: the middle is where one aims
+	_rim = g
+	g.offsets = PackedFloat32Array([0.45, 1.0])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
+	_hurt.texture = gt
+	_hurt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hurt.modulate.a = 0.0
+	add_child(_hurt)
+	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_play.theme = Ui.theme()
+	add_child(_play)
+	_play.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_top()
+	_build_left()
+	_build_gun()
+	_build_middle()
+	Ui.ghost(_play)
+	Ui.ghost(_hurt)
+	results.w = world
+	add_child(results)
 	var shop := Shop.new()
 	shop.w = world
 	add_child(shop)
-	_help()
-	_rich(left, Control.PRESET_BOTTOM_LEFT)
-	_rich(right, Control.PRESET_BOTTOM_RIGHT)
-	right.autowrap_mode = TextServer.AUTOWRAP_OFF
-	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_build_help()
+	fps.theme = Ui.theme()
+	fps.add_theme_font_size_override("font_size", 16)
+	fps.add_theme_color_override("font_outline_color", Color.BLACK)
+	fps.add_theme_constant_override("outline_size", 6)
+	add_child(fps)
+	fps.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_MINSIZE, 24)
+	fps.visible = false
+	Ui.ghost(fps)
+
+
+func _build_top() -> void:
+	var v := _corner(Control.PRESET_CENTER_TOP, 600, 8)
+	_top = v.get_parent()
+	var h := Ui.row(v, 12)
+	_name = Ui.label(h, "", 25, Ui.PAPER, true)
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_time = Ui.label(h, "", 32, Ui.PAPER, true)
+	_line.custom_minimum_size.y = 8
+	v.add_child(_line)
+	_what = Ui.label(v, "", 19, Ui.MUTED)
+	_boss = PanelContainer.new()
+	_boss.add_theme_stylebox_override("panel", _pane(Ui.RED))
+	_boss.custom_minimum_size.x = 600
+	_play.add_child(_boss)
+	_place(_boss, Control.PRESET_CENTER_TOP)
+	var b := Ui.col(_boss, 6)
+	var r := Ui.row(b, 12)
+	Ui.label(r, "CEO", 21, Ui.PAPER, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_boss_note = Ui.label(r, "No exit while he is on duty", 18, Color("f0a0a0"))
+	_boss_bar = _bar(b, 12, Ui.RED)
+	var p := _corner(Control.PRESET_TOP_RIGHT, 230, 0)
+	_points = Ui.label(p, "", 32, Ui.PAPER, true)
+	_rate = Ui.label(p, "", 18, Ui.MUTED)
+	for l: Label in [_points, _rate]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_streak = _loud(48)
+	_streak.custom_minimum_size.x = 260
+	_streak.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_place(_streak, Control.PRESET_TOP_RIGHT, 38)
+	_streak.offset_top += 100
+
+
+## Words straight over the game: they need an outline.
+func _loud(px: int) -> Label:
+	var l := Ui.label(_play, "", px, Ui.PAPER, true)
+	l.add_theme_color_override("font_outline_color", Color(Ui.DEEP, 0.95))
+	l.add_theme_constant_override("outline_size", 12)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+func _build_left() -> void:
+	var v := Ui.col(_play, 10)
+	v.custom_minimum_size.x = 370
+	_place(v, Control.PRESET_TOP_LEFT)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _pane())
+	v.add_child(box)
+	var o := Ui.col(box, 6)
+	var h := Ui.row(o, 8)
+	Ui.label(h, "Objective", 18, Ui.BLUE, true)
+	Ui.label(h, "+20% points", 18, Ui.MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_goal_n = Ui.label(h, "", 20, Ui.PAPER, true)
+	_goal = Ui.words(o, "", 20)
+	_goal_bar = _bar(o, 6)
+	_memo = Ui.words(o, "", 18, Ui.AMBER)
+	_sheet = PanelContainer.new()
+	var sb := Ui.box(Ui.PAPER, Color.TRANSPARENT, 0, 16)
+	_sheet.add_theme_stylebox_override("panel", sb)
+	v.add_child(_sheet)
+	_sheet_col = Ui.col(_sheet, 4)
+	_sheet.visible = false
+	_team = _corner(Control.PRESET_BOTTOM_LEFT, 330, 8)
+
+
+func _build_gun() -> void:
+	var v := _corner(Control.PRESET_BOTTOM_RIGHT, 330, 6)
+	_skill = Ui.row(v, 10)
+	_skill_chip = Ui.chip(_skill, "").get_child(0)
+	var s := Ui.col(_skill, 3)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_skill_name = Ui.label(s, "", 18, Ui.PAPER, true)
+	_skill_bar = _bar(s, 5, Ui.AMBER)
+	_gear = Ui.row(v, 8)
+	_gun = Ui.label(v, "", 20, Ui.BLUE, true)
+	var h := Ui.row(v, 8)
+	_rounds = Ui.label(h, "", 46, Ui.PAPER, true)
+	_more = Ui.label(h, "", 25, Ui.MUTED)
+	_more.size_flags_vertical = Control.SIZE_SHRINK_END
+	var o := Ui.row(v, 8)
+	_other_chip = Ui.chip(o, "").get_child(0)
+	_other = Ui.label(o, "", 19, Ui.MUTED)
+	var bag := Ui.row(v, 8)
+	for i in Backpack.PLACES:
+		var p := PanelContainer.new()
+		var sb := Ui.box(Color(Ui.PANEL, 0.9), Ui.LINE, 2, 2)
+		p.add_theme_stylebox_override("panel", sb)
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bag.add_child(p)
+		var t := Thumb.new(Vector2(88, 58))
+		p.add_child(t)
+		var n := Ui.label(p, "", 17, Ui.PAPER, true)
+		n.size_flags_horizontal = Control.SIZE_SHRINK_END
+		n.size_flags_vertical = Control.SIZE_SHRINK_END
+		_thumbs.append({"box": sb, "pic": t, "n": n})
+	var g := Ui.row(v, 8)
+	_bag_chip = Ui.chip(g, "").get_child(0)
+	_bag_name = Ui.label(g, "", 19)
+
+
+func _build_middle() -> void:
+	_hint_box = PanelContainer.new()
+	_hint_box.add_theme_stylebox_override("panel", _pane())
+	_play.add_child(_hint_box)
+	_place(_hint_box, Control.PRESET_CENTER_BOTTOM)
+	_hint = Ui.row(_hint_box, 10)
+	_toast_box = PanelContainer.new()
+	_toast_box.add_theme_stylebox_override("panel", _pane())
+	_play.add_child(_toast_box)
+	_place(_toast_box, Control.PRESET_CENTER_BOTTOM, 92)
+	_toast = Ui.label(_toast_box, "", 23, Ui.AMBER, true)
+	_big = _loud(60)
+	_place(_big, Control.PRESET_CENTER_TOP, 210)
+	_note = _loud(25)
+	_place(_note, Control.PRESET_CENTER_TOP, 288)
 
 
 func _process(dt: float) -> void:
 	var m := world.me()
 	if m == null or world.room == null:
 		return
-	var t := world.phase_t
-	fps.text = "%d fps  %d zombies  sim %.1f ms" % [Engine.get_frames_per_second(), world.alive_z, world.sim_ms]
-	big.text = ""
-	note.text = ""
-	sub.modulate = Color.WHITE
-	match world.phase:
-		World.P.PREP:
-			top.text = "FLOOR %d  -  BARRICADE  %d" % [world.level, ceili(maxf(0.0, Balance.BARRICADE - t))]
-			sub.text = "Find ammo and traps, block doors and gaps: they come in through the red entrances\n" + _ready_text(m)
-		World.P.SIEGE:
-			_siege(t)
-		World.P.CLEAR:
-			top.text = "FLOOR %d CLEARED" % world.level
-			sub.text = _payslip()
-			note.text = _chief().strip_edges()
-			if m.offer.is_empty() and m.revealed < 0 and not m.swap:
-				big.text = "Waiting for your colleagues..." if world.players.size() > 1 else ""
-			elif not m.offer.is_empty():
-				sub.text += "\nA promotion from the parent company: choose one"
-			elif m.swap:
-				sub.text += "\nYou can carry only one ability"
-		World.P.WIN:
-			top.text = "FLOOR %d CLEARED" % world.level
-			big.text = "ROOF REACHED"
-			sub.text = _payslip()
-			note.text = "The helicopter takes you away. The next evening there is another branch to clean up: the coffee was shipped to all of them." + _chief()
-		World.P.OVER:
-			big.text = "TERMINATED"
-			top.text = "FLOOR %d  -  %d:%02d of siege  -  %d killed" % [world.level, int(t) / 60, int(t) % 60, world.kills]
-			sub.text = "%s points of this floor are lost, the ones from cleared floors are safe" % Balance.num(world.points)
-			note.text = "Head office states that it has never heard of you. The next night, it sends you back in."
-	_task(dt)
-	var s := ""
-	for p: Player in world.players.values():
-		var c := "ff5544" if p.hp < 35 else "aaffaa"
-		var n := clampi(ceili(20.0 * p.hp / (100.0 + p.stat("hp"))), 0, 20)
-		s += "[color=#%s]%s%s[/color] [color=#%s]%s[/color][color=#444444]%s[/color] %s\n" % [Player.RINGS[p.slot].to_html(false), p.called(), " (you)" if p.local else "", c, "|".repeat(n), "|".repeat(20 - n),
-			("DOWN %d%%" % int(p.revive * 100)) if p.down else str(int(p.hp)) + ("  [color=#ff5544]GRABBED[/color]" if p.held != 0 else "") + ("  [color=#ff5544]FIRED %d s[/color]" % ceili(p.sacked) if p.sacked > 0.0 else "")]
-	left.text = s
-	var w: Dictionary = DB.WEAPONS[m.weapon]
-	var a: Array = m.ammo[m.weapon]
-	_show_cards(m)
-	boss.visible = world.boss > 0.0 and world.phase == World.P.SIEGE
-	boss.value = world.boss * 100.0
-	var count := "%s[/b] / %s" % ["..." if m.reloading > 0.0 else str(a[0]), "inf" if a[1] < 0 else str(a[1])]
-	if DB.WEAPONS[m.weapon].has("melee"):
-		count = "%d[/b]" % a[0]
-	if m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)):
-		count = "[color=#ff5544]%s[/color]" % count.replace("[/b]", "[/color][/b][color=#ff5544]")
-	right.text = _active(m) + _gadgets(m) + "[right][b]%s  %s\n1 %s   2 Revolver\n%s[/right]" % [w.name, count,
-		DB.WEAPONS[m.main].name if m.left_in(m.main) > 0 else "[color=#ff5544]%s: no ammo[/color]" % DB.WEAPONS[m.main].name, _bag(m)]
-	toast.text = m.msg if m.msg_t > 0.0 else ""
-	toast.modulate.a = clampf(m.msg_t, 0.0, 1.0)
-	hint.text = _hint(m)
-	if m.hp < _hp:
-		hurt.color.a = 0.35
+	fps.text = "%d fps\n%d zombies\nsimulation %.1f ms" % [Engine.get_frames_per_second(), world.alive_z, world.sim_ms]
+	if world.phase != _phase:
+		_turn(world.phase)
+		if help.visible and world.phase >= World.P.CLEAR:
+			show_help(false)
+	_play.visible = world.phase <= World.P.SIEGE
+	if m.hp < _hp - 0.01:
+		var c := Color(0.55, 0.72, 0.85) if Fx.gentle else Color(0.75, 0.02, 0.02)
+		_rim.colors = PackedColorArray([Color(c, 0.0), c])
+		_hurt.modulate.a = 0.3 if Fx.calm else 0.75
 	_hp = m.hp
-	hurt.color.a = move_toward(hurt.color.a, 0.18 if m.down else 0.0, dt * 0.8)
+	_hurt.modulate.a = move_toward(_hurt.modulate.a, 0.45 if m.down else 0.0, dt * 1.4)
+	_hurt.visible = _play.visible
+	if not _play.visible:
+		return
+	_big.text = ""
+	_note.text = ""
+	if world.phase == World.P.PREP:
+		_prep(m)
+	else:
+		_siege()
+	if hushed:
+		_big.text = ""
+		_note.text = ""
+	_objective()
+	_memo_sheet(dt)
+	_combo_line(dt)
+	_squad()
+	_weapon(m)
+	_backpack(m)
+	_toast_box.visible = m.msg_t > 0.0 and m.msg != ""
+	_toast.text = m.msg
+	_toast_box.self_modulate.a = clampf(m.msg_t * 2.0, 0.0, 1.0)
+	_toast.modulate.a = _toast_box.self_modulate.a
+	_hints(m)
+
+
+## A new phase: what was brought home is counted here, because the world only knows about this floor.
+func _turn(p: int) -> void:
+	if p == World.P.PREP and world.level == 1:
+		run = {"floors": 0, "points": 0, "kills": 0}
+	elif p in [World.P.CLEAR, World.P.WIN] and _phase >= 0:
+		run.floors += 1
+		run.points += world.share
+		run.kills += world.kills
+	_phase = p
+	if verdict:
+		verdict.queue_free()
+		verdict = null
+	if p >= World.P.CLEAR and p != World.P.CLEAR:
+		verdict = Verdict.new()
+		add_child(verdict)
+		move_child(verdict, help.get_index())
+		verdict.fill(world, run)
+		verdict.leave.connect(leave.emit)
+		verdict.again.connect(world.again)
+		get_tree().create_timer(0.8).timeout.connect(_offer_focus)      # not under the finger that was still shooting
+
+
+func _offer_focus() -> void:
+	if verdict and not hushed:
+		verdict.first.grab_focus()
+
+
+## The pause opens or closes over this.
+func hush(on: bool) -> void:
+	hushed = on
+	if not on:
+		_offer_focus()
+
+
+func _prep(m: Player) -> void:
+	var left := maxf(0.0, Balance.BARRICADE - world.phase_t)
+	_name.text = "Floor %d of %d: barricade" % [world.level, DB.LAST_FLOOR]
+	_time.text = _clock(left)
+	_time.add_theme_color_override("font_color", Ui.AMBER if left < 10.0 else Ui.PAPER)
+	_line.set_to(0.0, false)
+	_boss.visible = false
+	_edge(Color.TRANSPARENT)
+	var n := world.ready_set.size()
+	var all := world.players.size()
+	if all > 1 and world.ready_set.has(m.peer):
+		_say("Ready. Waiting for the others: %d of %d" % [n, all], Ui.GREEN)
+	else:
+		_say("Collect ammo and traps, block doors and red entrances" + ("   (%d of %d ready)" % [n, all] if all > 1 else ""), Ui.MUTED)
+
+
+static func _clock(secs: float) -> String:
+	return "%d:%02d" % [ceili(secs) / 60, ceili(secs) % 60]
+
+
+func _say(t: String, col: Color) -> void:
+	_what.text = t
+	_what.add_theme_color_override("font_color", col)
+
+
+func _edge(col: Color) -> void:
+	var sb: StyleBoxFlat = _top.get_theme_stylebox("panel")
+	if sb.border_color != col:
+		sb.border_color = col
+		sb.set_border_width_all(2 if col.a > 0.0 else 0)
 
 
 ## What phase it is, how long it lasts and whether the team can leave.
-func _siege(t: float) -> void:
+func _siege() -> void:
+	var t := world.phase_t
 	var g := Balance.STAGES[world.stage]
-	var left_s := Balance.left_in(t)
+	var left := Balance.left_in(t)
 	var ceo := world.boss > 0.0
-	top.text = "%s%s   %s points" % [g.name, "" if left_s == INF else "  %d:%02d" % [ceili(left_s) / 60, ceili(left_s) % 60], Balance.num(world.points)]
+	_name.text = g.name[0] + g.name.substr(1).to_lower()
+	_time.text = "" if left == INF else _clock(left)
+	_time.add_theme_color_override("font_color", Ui.PAPER)
+	_line.set_to(t, true)
+	_edge(Color.TRANSPARENT)
+	_boss.visible = ceo
+	_boss.position.y = _top.position.y + _top.size.y + 10
+	_boss_bar.value = world.boss * 100.0
 	if world.trial != "":
-		top.text = "HIT TEST   killed %d" % world.kills
-		sub.text = "E to swap weapon, Esc to leave"
+		_name.text = "Hit test"
+		_time.text = str(world.kills)
+		_say("E swaps weapon, Esc leaves", Ui.MUTED)
 	elif world.leaving >= 0.0:
-		sub.text = "Nobody leave the square!"
-		big.text = "LEAVING IN %d" % ceili(world.leaving)
+		_say("Nobody leaves the square!", Ui.GREEN)
+		_edge(Ui.GREEN)
+		_big.text = "Leaving in %d" % ceili(world.leaving)
 	elif world.exit_open:
-		sub.text = "EXIT OPEN: everyone into the lit square, or stay for better cards" if g.id != "open" else "EXIT OPEN: everyone into the lit square. The horde keeps growing"
-		sub.modulate = Color(0.5, 1.0, 0.65)
+		_say("Exit open: everyone into the lit square, or stay for better cards" if g.id != "open" else "Exit open: everyone into the lit square. The horde keeps growing", Ui.GREEN)
+		_edge(Ui.GREEN)
 	elif ceo and g.exit:
-		sub.text = "Kill the CEO to open the exit"
-		sub.modulate = Color(1.0, 0.6, 0.5)
+		_say("Exit blocked: the CEO is still on duty", Color("f0a0a0"))
+		_edge(Ui.RED)
 	elif Balance.quiet(t):
-		sub.text = "Nobody else is coming in: clean up and barricade again"
-		sub.modulate = Color(0.7, 0.9, 1.0)
+		_say("Nobody else is coming in: clean up and barricade again", Ui.BLUE)
 	else:
-		sub.text = "The next exit needs the CEO dead" if ceo else "Next exit in %d s" % ceili(left_s)
+		_say("The next exit needs the CEO dead" if ceo else "The exit opens in %d s" % ceili(left), Ui.MUTED)
 	if world.leaving < 0.0 and world.stage > 0 and world.trial == "" and t - Balance.starts_at(world.stage) < 2.5:
-		big.text = g.name
+		_big.text = _name.text
 
 
-## The last promotion of all.
-func _chief() -> String:
-	return "\n\nYou are now Chief Dead Officer. Nobody has ever met the previous one. On the desk there is a cup of coffee, still warm." if world.promoted == Balance.RANKS.size() - 1 else ""
-
-
-func _payslip() -> String:
-	var goal_part := " +20%" if world.goal_done() else ""
-	var s := "%d killed  -  best streak %d  -  %s points%s" % [world.kills, world.combo_best, Balance.num(world.points), goal_part]
-	var n := world.players.size()
-	s += "\nYour share: %s points" % Balance.num(world.share) + (" (split between %d)" % n if n > 1 else "")
-	if world.promoted > 0:
-		s += "\nPROMOTED: %s. Choose a benefit from your profile in the main menu" % Balance.RANKS[world.promoted][1]
-		var fresh := Arsenal.mains().filter(func(i: int) -> bool: return DB.WEAPONS[i].rank == world.promoted).map(func(i: int) -> String: return DB.WEAPONS[i].name)
-		s += "\nNew weapons from the next run: " + ", ".join(fresh)
-	return s
-
-
-func _ready_text(m: Player) -> String:
-	var n := world.ready_set.size()
-	if world.players.size() == 1:
-		return "ENTER when you are ready"
-	return ("READY, waiting for the others  %d/%d" if world.ready_set.has(m.peer) else "ENTER when you are ready  %d/%d") % [n, world.players.size()]
-
-
-## Memo and objective at the top left; the streak at the right, pulsing with every kill and fading when it is about to end.
-func _task(dt: float) -> void:
-	task.visible = world.phase <= World.P.CLEAR
+func _objective() -> void:
 	var g := world.goal
 	var n := world.goal_n
-	var memo := "" if world.memo.id == "" else "MEMO: %s\n%s\n\n" % [world.memo.name.to_upper(), world.memo.desc]
-	if world.phase == World.P.PREP:
-		memo += _staff()
-	task.text = "%sOBJECTIVE (+20%% points)\n%s%s" % [memo, Shift.goal_text(g), "   DONE" if world.goal_done() else ("   failed" if n < 0 else ("" if g.n == 1 else "   %d/%d" % [n, g.n]))]
-	task.modulate = Color(0.6, 1.0, 0.65) if world.goal_done() else (Color(0.6, 0.6, 0.6) if n < 0 else Color(1.0, 0.92, 0.7))
-	if world.phase == World.P.PREP and world.memo.id != "" and world.phase_t < 7.0 and world.phase_t > 0.3:
-		big.text = "INTERNAL MEMO\n%s" % world.memo.name.to_upper()
-		note.text = "\n\u201c%s\u201d" % world.memo.text
-	if world.combo > _combo:
-		_pop = 1.0
-	_combo = world.combo
-	_pop = move_toward(_pop, 0.0, dt * 5.0)
-	combo.visible = _combo >= 3 and world.phase == World.P.SIEGE
-	combo.text = "x%d" % _combo
-	combo.pivot_offset = combo.size * 0.5
-	combo.scale = Vector2.ONE * (1.0 + minf(_combo / 90.0, 0.6) + _pop * 0.35)
-	combo.modulate = Color(1, 1, 1).lerp(Color(1.0, 0.3, 0.15), minf(_combo / 50.0, 1.0))
-	combo.modulate.a = clampf(world.combo_t / 1.2, 0.15, 1.0)
+	var done := world.goal_done()
+	_goal.text = Shift.goal_text(g)
+	_goal_n.text = "Done" if done else ("Failed" if n < 0 else ("" if g.n == 1 or g.id == "door" else "%d of %d" % [n, g.n]))
+	_goal_n.add_theme_color_override("font_color", Ui.GREEN if done else (Color("f0a0a0") if n < 0 else Ui.PAPER))
+	_goal.add_theme_color_override("font_color", Ui.MUTED if done or n < 0 else Ui.PAPER)
+	_goal_bar.visible = not done and n >= 0 and g.n > 1 and g.id != "door"
+	_goal_bar.value = 100.0 * n / g.n
+	_memo.visible = world.memo.id != ""
+	_memo.text = "%s: %s" % [world.memo.name, world.memo.desc[0].to_lower() + world.memo.desc.substr(1)] if world.memo.id != "" else ""
+	_points.text = Balance.num(world.points)
+	var rate := Balance.points(world.phase_t) if world.phase == World.P.SIEGE else 1.0
+	_rate.text = "team points" + ("  x%s" % str(rate).trim_suffix(".0") if rate > 1.0 else "")
+	_rate.add_theme_color_override("font_color", Ui.AMBER if rate > 1.0 else Ui.MUTED)
 
 
-## Who is on duty tonight. Newcomers are introduced with their line and, if there is one, a practical tip.
-func _staff() -> String:
+## Internal memo and new colleagues, on paper, for the first part of the barricade.
+func _memo_sheet(dt: float) -> void:
+	var on := world.phase == World.P.PREP and world.phase_t > 0.4 and world.phase_t < SHEET_SECS and world.trial == ""
+	var key := "%d %s" % [world.level, world.memo.id]
+	if on and key != _sheet_of:
+		_sheet_of = key
+		_sheet.modulate.a = 0.0
+		_write_sheet()
+	_sheet.modulate.a = move_toward(_sheet.modulate.a, 1.0 if on else 0.0, dt * 3.0)
+	_sheet.visible = _sheet.modulate.a > 0.0 and _sheet_of != ""
+	if not on and not _sheet.visible:
+		_sheet_of = ""
+
+
+func _write_sheet() -> void:
+	Ui.empty(_sheet_col)
+	var soft := Color("4b6472")
+	if world.memo.id != "":
+		Ui.label(_sheet_col, "Internal memo", 17, soft, true)
+		Ui.label(_sheet_col, world.memo.name, 25, Ui.INK, true)
+		Ui.words(_sheet_col, "\u201c%s\u201d" % world.memo.text, 19, Ui.INK)
 	var known: Array[String] = []
-	var fresh := ""
+	var fresh: Array[Dictionary] = []
 	for i in world.roster:
 		var z: Dictionary = DB.ZOMBIES[i]
 		if z.id == "crawler":
 			continue
 		if z.lvl == world.level:
-			fresh += _intro(z)
+			fresh.append(z)
 		else:
 			known.append(z.name)
-	if world.level == DB.LAST_FLOOR:
-		fresh += "THE CEO\n\u201cHe fell on floor 5. He's back: he'd had a double dose of coffee.\u201d\n%s\n\n" % DB.ZOMBIES[DB.BOSS].tip
-	elif world.level % DB.BOSS_EVERY == 0:
-		fresh += _intro(DB.ZOMBIES[DB.BOSS])
-	return fresh + ("ALSO ON DUTY: %s\n\n" % ", ".join(known) if not known.is_empty() else "")
+	if world.level % DB.BOSS_EVERY == 0:
+		var z: Dictionary = DB.ZOMBIES[DB.BOSS].duplicate()
+		if world.level == DB.LAST_FLOOR:
+			z.line = "He fell on floor 5. He's back: he'd had a double dose of coffee."
+		fresh.append(z)
+	for z in fresh:
+		if _sheet_col.get_child_count() > 0:
+			_sheet_col.add_child(HSeparator.new())
+		Ui.label(_sheet_col, "On duty tonight" if z.id == "ceo" else "New colleague", 17, soft, true)
+		Ui.label(_sheet_col, z.name, 25, Ui.INK, true)
+		Ui.words(_sheet_col, "\u201c%s\u201d" % z.line, 19, Ui.INK)
+		if z.tip != "":
+			var tip := Ui.words(_sheet_col, z.tip, 19, Color("1f7a4d"))
+			tip.add_theme_font_override("font", Ui.bold())
+	if not known.is_empty():
+		if _sheet_col.get_child_count() > 0:
+			_sheet_col.add_child(HSeparator.new())
+		Ui.words(_sheet_col, "%s on duty: %s" % ["Also" if not fresh.is_empty() else "Tonight", ", ".join(known)], 18, soft)
+	Ui.ghost(_sheet_col)
 
 
-func _intro(z: Dictionary) -> String:
-	return "NEW COLLEAGUE: %s\n\u201c%s\u201d\n%s\n" % [z.name.to_upper(), z.line, z.tip + "\n" if z.tip != "" else ""]
+## The streak pulses with every kill and fades when it is about to end.
+func _combo_line(dt: float) -> void:
+	if world.combo > _combo:
+		_pop = 1.0
+	_combo = world.combo
+	_pop = move_toward(_pop, 0.0, dt * 5.0)
+	_streak.visible = _combo >= 3 and world.phase == World.P.SIEGE and not help.visible
+	_streak.text = "x%d" % _combo
+	_streak.pivot_offset = Vector2(_streak.size.x, _streak.size.y * 0.5)
+	_streak.scale = Vector2.ONE * (1.0 + minf(_combo / 90.0, 0.6) + _pop * 0.3)
+	_streak.modulate = Color.WHITE.lerp(Color(1.0, 0.45, 0.35), minf(_combo / 50.0, 1.0))
+	_streak.modulate.a = clampf(world.combo_t / 1.2, 0.15, 1.0)
 
 
-## Controls panel, opens and closes with H.
-func _help() -> void:
-	var t := RichTextLabel.new()
-	t.bbcode_enabled = true
-	t.fit_content = true
-	t.custom_minimum_size = Vector2(1060, 0)
-	t.add_theme_font_size_override("normal_font_size", 19)
-	t.add_theme_font_size_override("bold_font_size", 19)
-	var rows := [["Move  /  run", "WASD  /  Shift", "left stick / press it"], ["Aim  /  shoot", "mouse  /  left button", "right stick / RT"],
-		["Grab furniture, revive, swap item", "E", "A"], ["Reload (or rotate the furniture you hold)", "R", "X"], ["Topple cabinets and bookshelves", "F", "Y"],
-		["Backpack item: hold, release to use it  /  change item", "G or right button  /  T", "LT / D-pad down"], ["Main weapon  /  revolver", "1  /  2  (Tab swaps)", "B"],
-		["Active ability (from reward cards)", "Space", "D-pad up"], ["Done barricading", "Enter", "D-pad left"], ["Turn the view  /  zoom", "Q and C  /  wheel", "LB and RB"], ["This help  /  menu", "H  /  Esc", "Back / Start"]]
-	var s := "[center][font_size=30]CONTROLS[/font_size][/center]\n\n[table=3]"
-	for r in rows:
-		s += "[cell]%s     [/cell][cell][b][color=#ffcc55]%s[/color][/b]     [/cell][cell][color=#99aabb]%s[/color][/cell]" % r
-	s += "[/table]\n\nYour main weapon lasts the whole run: out of ammo, you use the revolver until you find a [b]box[/b]. Bats, axes and extinguishers break.\n"
-	s += "The backpack has %d places for bombs, traps and melee weapons: walk over them to pick them up. Bombs hurt your team, and you.\n" % Backpack.PLACES
-	s += "Leave only while the square in front of the exit is lit: everyone standing in it for 3 seconds.\n"
-	s += "Copiers and servers explode when shot; an extinguisher takes one shot, and a pile of them hurts more.\n"
-	s += "Zombies walk around furniture, and break through when every way is blocked."
-	t.text = s
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.03, 0.04, 0.06, 0.93)
-	st.border_color = Color(1, 0.8, 0.35, 0.6)
-	st.set_border_width_all(2)
-	st.set_content_margin_all(20)
-	st.set_corner_radius_all(8)
-	help.add_theme_stylebox_override("panel", st)
-	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	help.add_child(t)
-	var c := CenterContainer.new()
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(help)
-	c.z_index = 10
-	add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	help.visible = false
+func _squad() -> void:
+	for q: int in mates.keys():
+		if not world.players.has(q):
+			mates[q].box.queue_free()
+			mates.erase(q)
+	for p: Player in world.players.values():
+		if not mates.has(p.peer):
+			var v := Ui.col(_team, 3)
+			var h := Ui.row(v, 8)
+			var ring := Ui.label(h, "\u2022", 26, Player.RINGS[p.slot], true)
+			ring.custom_minimum_size.y = 24
+			ring.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			var who := Ui.label(h, "", 20 if p.local else 18, Ui.PAPER, true)
+			who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			who.clip_text = true
+			mates[p.peer] = {"box": v, "name": who, "hp": Ui.label(h, "", 20, Ui.PAPER, true), "bar": _bar(v, 12 if p.local else 7)}
+			if p.local:
+				_team.move_child(v, 0)
+			Ui.ghost(v)
+		var r: Dictionary = mates[p.peer]
+		var most: float = 100.0 + p.stat("hp")
+		var weak := p.hp < 35.0
+		r.name.text = p.called() + (" (you)" if p.local else "")
+		var bad := "Down %d%%" % int(p.revive * 100) if p.down else "Fired %d s" % ceili(p.sacked) if p.sacked > 0.0 else "Grabbed" if p.held != 0 else ""
+		r.hp.text = bad if bad != "" else str(ceili(p.hp))
+		r.hp.add_theme_color_override("font_color", Color("ff8c8c") if bad != "" or weak else Ui.PAPER)
+		r.bar.value = p.revive * 100.0 if p.down else 100.0 * p.hp / most
+		_paint(r.bar, Ui.AMBER if p.down else Ui.RED if weak else Ui.GREEN)
 
 
-func _active(m: Player) -> String:
-	if m.active < 0:
-		return ""
-	return "[right][color=#ffcc55]SPACE %s %s[/color][/right]\n" % [Perks.LIST[m.active].name, "ready" if m.active_cd <= 0.0 else "%d s" % ceili(m.active_cd)]
-
-
-func _cards() -> void:
-	boss.show_percentage = false
-	boss.custom_minimum_size = Vector2(620, 16)
-	boss.modulate = Color(1, 0.3, 0.25)
-	boss.visible = false
-	add_child(boss)
-	boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 92)
-	cards.add_theme_constant_override("separation", 26)
-	var c := CenterContainer.new()
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(cards)
-	add_child(c)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-## Three cards: click, or 1, 2, 3. Then the one taken is shown; if it is a second ability, 1 swaps and 2 keeps.
-func _show_cards(m: Player) -> void:
-	var now: Array = []
-	if world.phase == World.P.CLEAR and not world.gadgets.shown:
-		now = [m.offer, m.revealed, m.swap, m.active] if m.revealed < 0 or m.swap else [m.offer, m.revealed, m.swap]
-	if now == _shown:
-		return
-	_shown = now.duplicate(true)
-	for c in cards.get_children():
-		cards.remove_child(c)
-		c.queue_free()
-	if now.is_empty():
-		return
-	if not m.offer.is_empty():
-		Sfx.ui("card")
-		for i in m.offer.size():
-			_card(m.offer[i], str(i + 1), _pick.bind(i))
-	elif m.swap:
-		_card(m.revealed, "1  SWAP: take the new one", _pick.bind(0))
-		_card(m.active, "2  KEEP the one you have", _pick.bind(1))
-	elif m.revealed >= 0:
-		_card(m.revealed, "YOUR PROMOTION", func() -> void: pass)
-
-
-func _card(id: int, top_line: String, f: Callable) -> void:
-	var down := id < 0
-	var d: Dictionary = {} if down else Perks.LIST[id]
-	var cat: Dictionary = Perks.CATS[-1 - id if down else d.cat]
-	var col: Color = cat.color if down else Perks.RARITY[d.rar]
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(310, 330)
-	b.focus_mode = Control.FOCUS_NONE
-	for st in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.05, 0.06, 0.09, 0.95) if st == "normal" else Color(0.12, 0.14, 0.2, 0.97)
-		sb.border_color = col
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(10)
-		b.add_theme_stylebox_override(st, sb)
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 10)
-	b.add_child(v)
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
-	var line := func(t: String, size: int, c: Color, stretch := false) -> void:
-		var l := Label.new()
-		l.text = t
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", size)
-		l.add_theme_color_override("font_color", c)
-		if stretch:
-			l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(l)
-	line.call(top_line, 17, Color(1, 1, 1, 0.65))
-	if down:
-		line.call("?", 90, col, true)
-		line.call(cat.name.to_upper(), 26, col)
-		line.call(cat.desc, 18, Color(1, 1, 1, 0.8))
+func _weapon(m: Player) -> void:
+	_skill.visible = m.active >= 0
+	if m.active >= 0:
+		var d: Dictionary = Perks.LIST[m.active]
+		var ready := m.active_cd <= 0.0
+		_skill_chip.text = Ui.key("ability")
+		_skill_name.text = d.name + ("" if ready else "  %d s" % ceili(m.active_cd))
+		_skill_name.add_theme_color_override("font_color", Ui.AMBER if ready else Ui.MUTED)
+		_skill_bar.value = 100.0 if ready else 100.0 * (1.0 - m.active_cd / maxf(d.cd, 0.1))
+	_mounted(m)
+	var w: Dictionary = DB.WEAPONS[m.weapon]
+	var a: Array = m.ammo[m.weapon]
+	var melee: bool = w.has("melee")
+	_gun.text = w.name
+	var spray: bool = melee and w.mag > 60                # an extinguisher is a tank, not so many hits
+	_rounds.text = "..." if m.reloading > 0.0 and not melee else "%d%%" % ceili(100.0 * a[0] / w.mag) if spray else str(a[0])
+	_more.text = ("left" if spray else "hits left" if melee else "no limit" if a[1] < 0 else "/ %d" % a[1])
+	var low: bool = m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)) or not melee and a[0] == 0
+	_rounds.add_theme_color_override("font_color", Color("ff8c8c") if low else Ui.PAPER)
+	var dry := m.left_in(m.main) <= 0
+	if m.weapon == m.main:
+		_other_chip.text = Ui.key("revolver")
+		_other.text = "Revolver"
 	else:
-		line.call(d.name.to_upper(), 23, col.lerp(Color.WHITE, 0.35))
-		line.call("%s  -  %s" % [cat.name, Perks.RARITY_NAME[d.rar]], 15, Color(cat.color, 0.9))
-		line.call(("SPACE: " if d.get("active", false) else "") + d.desc, 19, Color.WHITE, true)
-		line.call("\u201c%s\u201d" % d.note, 15, Color(1.0, 0.92, 0.7, 0.8))
-	b.pressed.connect(f)
-	cards.add_child(b)
-
-
-func _pick(i: int) -> void:
-	var m := world.me()
-	if world.phase != World.P.CLEAR or m == null:
-		return
-	if m.swap and i < 2:
-		world.rpc_id(1, "sv_swap", i == 0)
-	elif not m.swap and i < m.offer.size():
-		world.rpc_id(1, "sv_pick", i)
-	else:
-		return
-	Sfx.ui("click")
-
-
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and not _shown.is_empty():
-		var k: int = e.physical_keycode - KEY_1
-		if k >= 0 and k < 3:
-			_pick(k)
-	if e.is_action_pressed("help"):
-		help.visible = not help.visible
-
-
-## The three places of the backpack; the selected one is in colour.
-func _bag(m: Player) -> String:
-	var s := PackedStringArray()
-	for i in Backpack.PLACES:
-		if i >= m.bag.size():
-			s.append("[color=#777777]- empty -[/color]")
-			continue
-		var e: Array = m.bag[i]
-		var t: String = Backpack.data(e).name + (" (%d)" % e[2] if e[0] == "weapon" else "")
-		s.append("[color=#66ddff]> G  %s[/color]" % t if i == m.sel else t)
-	return "\n".join(s)
+		_other_chip.text = Ui.key("main")
+		_other.text = "%s%s" % [DB.WEAPONS[m.main].name, ": no ammo" if dry else "  %d" % m.left_in(m.main)]
+	_other.add_theme_color_override("font_color", Color("ff8c8c") if dry and m.weapon != m.main else Ui.MUTED)
 
 
 ## Gadgets mounted, with their level, and vouchers put aside.
-func _gadgets(m: Player) -> String:
+func _mounted(m: Player) -> void:
 	var g := world.gadgets
-	var s := ""
-	for i in Gadgets.of(m.main).size():
-		var l := g.level(m.peer, Gadgets.of(m.main)[i].id)
-		if l == 0:
-			continue
-		var r := Gadgets.icon(m.main, i)
-		s += "[img width=34 height=34 region=%d,%d,96,96 color=%s]res://assets/gadgets.png[/img][color=#aabbcc]%s[/color]  " % [r.position.x, r.position.y, "#ffcc4c" if i == 3 else "#66ccff", "" if i == 3 else "I".repeat(l)]
 	var n: int = g.vouchers.get(m.peer, 0)
+	var key := str([m.main, g.owned.get(m.peer), n])
+	if key == _gear_of:
+		return
+	_gear_of = key
+	Ui.empty(_gear)
+	var all := Gadgets.of(m.main)
+	for i in all.size():
+		var l := g.level(m.peer, all[i].id)
+		if l > 0:
+			Ui.icon(_gear, m.main, i, 30, Ui.AMBER if i == 3 else Ui.BLUE)
+			if i < 3:
+				Ui.label(_gear, "I".repeat(l), 17, Ui.MUTED, true)
 	if n > 0:
-		s += "[color=#ffdd77]%d %s[/color]" % [n, "voucher" if n == 1 else "vouchers"]
-	return "" if s == "" else "[right]%s[/right]\n" % s
+		Ui.label(_gear, "%d %s" % [n, "voucher" if n == 1 else "vouchers"], 18, Ui.AMBER, true)
+	_gear.visible = _gear.get_child_count() > 0
+	Ui.ghost(_gear)
 
 
-func _hint(m: Player) -> String:
+## The three places of the backpack; the selected one has a border and its name written underneath.
+func _backpack(m: Player) -> void:
+	for i in Backpack.PLACES:
+		var s: Dictionary = _thumbs[i]
+		var full := i < m.bag.size()
+		var e: Array = m.bag[i] if full else []
+		s.pic.put(str(Backpack.data(e).id) if full else "", full and e[0] == "trap")
+		var most: int = DB.WEAPONS[e[1]].mag if full and e[0] == "weapon" else 0
+		s.n.text = "" if most == 0 else "%d%% " % ceili(100.0 * e[2] / most) if most > 60 else "%d " % e[2]
+		s.box.border_color = Ui.GREEN if full and i == m.sel else Ui.LINE
+	var some := not m.bag.is_empty()
+	_bag_chip.get_parent().visible = some
+	_bag_chip.text = Ui.key("trap")
+	_bag_name.text = Backpack.data(m.bag[mini(m.sel, m.bag.size() - 1)]).name if some else "Empty backpack"
+	_bag_name.add_theme_color_override("font_color", Ui.PAPER if some else Ui.MUTED)
+
+
+## What can be done here and now, with the right keys.
+func _hints(m: Player) -> void:
+	var h := _can(m)
+	var key := str(h) + str(Ui.pad)
+	if key == _hint_of:
+		return
+	_hint_of = key
+	Ui.empty(_hint)
+	for d: Array in h:
+		if d[0] != "":
+			Ui.chip(_hint, Ui.key(d[0]), 19)
+		var l := Ui.label(_hint, d[1], 21)
+		if d != h[-1]:
+			l.text += "   "
+	_hint_box.visible = not h.is_empty()
+	_hint_box.size = Vector2.ZERO
+	Ui.ghost(_hint)
+
+
+func _can(m: Player) -> Array:
 	if m.down:
-		return "You are down: a colleague can revive you" if world.players.size() > 1 else "Down..."
+		return [["", "You are down: a colleague can revive you" if world.players.size() > 1 else "You are down"]]
 	if world.downed_near(m):
-		return "Hold E to revive"
+		return [["use", "Hold to revive"]]
 	if m.grab >= 0:
 		var g: Dictionary = world.room.furn.get(m.grab, {})
-		return "WASD push / pull    R rotate    %sE let go" % ("F topple    " if not g.is_empty() and DB.FURN[g.type].topple and not g.toppled else "")
+		var out := [["move", "Push or pull"], ["rotate", "Rotate"]]
+		if not g.is_empty() and DB.FURN[g.type].topple and not g.toppled:
+			out.append(["topple", "Topple"])
+		return out + [["use", "Let go"]]
 	var i := world.item_near(m.pos)
 	if i >= 0:
 		var it: Dictionary = world.items[i]
 		if it.kind == "ammo" and m.left_in(m.main) >= Arsenal.most(m.main):
-			return "You cannot carry more ammo"
+			return [["", "You cannot carry more ammo"]]
 		if it.kind == "weapon" and Arsenal.is_main(it.type):
-			return "E take %s" % DB.WEAPONS[it.type].name if it.type != m.main else ""
+			return [["use", "Take the %s" % DB.WEAPONS[it.type].name]] if it.type != m.main else []
 		if it.kind != "ammo" and m.bag.size() >= Backpack.PLACES:
-			return "E take %s (leave %s)" % [Backpack.data([it.kind, it.type]).name, Backpack.data(m.held_item()).name]
+			return [["use", "Take the %s and leave the %s" % [Backpack.data([it.kind, it.type]).name, Backpack.data(m.held_item()).name]]]
 	if m.hover >= 0 and world.room.furn.has(m.hover):
-		return "E grab" + ("    F topple" if DB.FURN[world.room.furn[m.hover].type].topple and not world.room.furn[m.hover].toppled else "")
-	return "H controls"
+		var f: Dictionary = world.room.furn[m.hover]
+		return [["use", "Grab"]] + ([["topple", "Topple"]] if DB.FURN[f.type].topple and not f.toppled else [])
+	if world.phase == World.P.PREP:
+		return [["ready", "Not ready yet" if world.ready_set.has(m.peer) else "Ready"], ["help", "Controls"]]
+	return []
+
+
+## The words for a career step: the new title, what it opens, and for the last one the coffee on the desk.
+static func promotion(rank: int) -> Array[String]:
+	var out: Array[String] = ["Promoted: %s. Choose a benefit in your personnel file, from the menu." % Balance.RANKS[rank][1]]
+	var fresh := Arsenal.mains().filter(func(i: int) -> bool: return DB.WEAPONS[i].rank == rank).map(func(i: int) -> String: return DB.WEAPONS[i].name)
+	if not fresh.is_empty():
+		out.append("New in the stationery cupboard, from the next run: %s." % ", ".join(fresh))
+	if rank == Balance.RANKS.size() - 1:
+		out.append("Nobody has ever met the previous one. On the desk there is a cup of coffee, still warm.")
+	return out
+
+
+## Controls and house rules, opens and closes with H.
+func _build_help() -> void:
+	help.theme = Ui.theme()
+	add_child(help)
+	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var v := Ui.panel(help, "Controls", true)
+	_halt = Ui.label(v, "", 19, Color("4b6472"), true)
+	Handbook.keys(v)
+	v.add_child(HSeparator.new())
+	for r: String in Handbook.RULES:
+		Ui.words(v, r, 18, Ui.INK)
+	Ui.ghost(help)
+	help.visible = false
+
+
+## Only one's own health stays on screen next to it.
+func show_help(on: bool) -> void:
+	if help.visible == on:
+		return
+	help.visible = on
+	_halt.text = "The game is paused." if world.alone() else "Online, the game goes on: find somewhere safe."
+	reading.emit(on)
+	for c: Control in _play.get_children():
+		if c != _team.get_parent():
+			c.modulate.a = 0.0 if on else 1.0
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("help") and _play.visible and not hushed or help.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
+		show_help(not help.visible)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
+		fps.visible = not fps.visible

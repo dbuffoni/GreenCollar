@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cuilk4ei4s1ox"
-path="res://.godot/imported/pistol_body_low_normal.png-0c67d6b822f54b38475eddfb1edbfd0b.ctex"
+uid="uid://dpc18lg3x2utq"
+path="res://.godot/imported/portal.jpg-cd6b0509bbf717c83315d8a913152955.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "6acd3c8b3c6a06c7314fefabd427b687"
 }
 
 [deps]
 
-source_file="res://assets/props/pistol_body_low_normal.png"
-dest_files=["res://.godot/imported/pistol_body_low_normal.png-0c67d6b822f54b38475eddfb1edbfd0b.ctex"]
+source_file="res://assets/portal.jpg"
+dest_files=["res://.godot/imported/portal.jpg-cd6b0509bbf717c83315d8a913152955.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

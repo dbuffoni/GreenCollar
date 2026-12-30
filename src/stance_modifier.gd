@@ -82,6 +82,11 @@ static func tilt_of(w: String) -> float:
 	return STANCES.get(w, {}).get("tilt", 0.0)
 
 
+## How far the chest is turned away from the aim with this weapon.
+static func face_of(w: String) -> float:
+	return BODIES[FAMILY.get(w, "long")].face
+
+
 ## How far the fingers of the left hand close: tight on the weapon.
 func left_curl() -> float:
 	return weight * 0.8

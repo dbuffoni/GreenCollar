@@ -1,12 +1,16 @@
 class_name StepModifier
 extends SkeletonModifier3D
-## Real steps while furniture is being moved: a foot on the floor stays exactly where it landed, the other one swings to where the body is going.
+## Real steps while furniture is being moved or the body turns on the spot: a foot on the floor stays exactly where it landed, the other one swings to where the body is going.
 ## Any speed and any direction: the hips turn towards the way they go, the torso stays on the furniture. Runs before GripModifier.
 var weight := 0.0
 var vel := Vector2.ZERO              # of the body, in the world
 var front := 9.0                     # how far ahead the furniture is
+var spot := false                    # standing with free hands: the feet belong where the idle animation has them
+var lead := 0.0                      # how much further the body is about to turn: a step lands facing that way
+var look := 0.0                      # where the aim is, compared with the body: the pelvis goes half way
 var landings := 0                    # steps taken so far, for the sound
 const LANE := 0.105                  # half the distance between the feet
+const SPREAD := 0.45                 # on the spot, how much further than in the idle pose one foot may turn from the other
 const TOE := 0.13                    # from the ball of the foot to the tip of the shoe, and a little air
 var _legs: Array = []
 var _hips := -1
@@ -14,6 +18,7 @@ var _spine := -1
 var _phase := 0.0
 var _turn_hips := 0.0
 var _drop := 0.0
+var _calm := 0.0                     # seconds since the body stopped turning
 var _v := Vector2.ZERO
 
 
@@ -52,7 +57,10 @@ func _process_modification_with_delta(dt: float) -> void:
 			l.merge({"on": true, "at": Vector2(p.x, p.z), "from": Vector2(p.x, p.z), "yaw": facing, "yaw0": facing, "up": 0.0, "tilt": 0.0, "swing": false}, true)
 	_v = _v.lerp(vel, 1.0 - exp(-dt * 25.0))
 	var seat := world * sk.get_bone_global_pose(_hips).origin
-	_walk(dt, body, facing, Vector2(seat.x, seat.z))
+	if spot:
+		_shuffle(dt, sk, world, body, facing)
+	else:
+		_walk(dt, body, facing, Vector2(seat.x, seat.z))
 	# hips towards the way it goes, torso still
 	var g := sk.get_bone_global_pose(_hips)
 	var spine := sk.get_bone_global_pose(_spine)
@@ -122,6 +130,54 @@ func _walk(dt: float, body: Vector2, facing: float, seat: Vector2) -> void:
 			l.tilt = move_toward(l.tilt, 0.0, dt * 4.0)
 
 
+## On the spot: one foot at a time, the one that is most out of place, and only when it is worth a step.
+## Small steps: a foot never turns far from the other one, and the pelvis stays between the feet and the aim.
+func _shuffle(dt: float, sk: Skeleton3D, world: Transform3D, body: Vector2, facing: float) -> void:
+	var idle: Array = []                                       # where the idle animation has each foot: [from the body, yaw]
+	var gone: Array = []                                       # how far each foot has turned from there
+	for l: Dictionary in _legs:
+		var toe := sk.get_bone_global_pose(l.ToeBase).origin
+		var foot := toe - sk.get_bone_global_pose(l.Foot).origin
+		var rest: Vector3 = l.ToeBase0.origin - l.Foot0.origin
+		var p := world * toe
+		var yaw := facing + clampf(angle_difference(atan2(rest.x, rest.z), atan2(foot.x, foot.z)), -0.6, 0.6)
+		idle.append([Vector2(p.x, p.z) - body, yaw])
+		gone.append(angle_difference(yaw, l.yaw))
+	_turn_hips = lerp_angle(_turn_hips, clampf(((gone[0] + gone[1]) * 0.5 + look) * 0.5, -0.6, 0.6), 1.0 - exp(-dt * 14.0))
+	_calm = _calm + dt if absf(look) < 0.12 and absf(lead) < 0.05 else 0.0
+	var behind: float = absf(gone[0] + gone[1]) * 0.5              # a sudden turn: longer and quicker steps
+	var spread := SPREAD + clampf((behind - 0.7) * 1.0, 0.0, 0.75)
+	var secs := lerpf(0.16, 0.10, smoothstep(0.4, 1.2, behind))
+	var worst := -1
+	var most := 0.55 if _calm > 0.2 else 1.0                     # the turn is over: back into the idle pose, even with a tiny step
+	var goals: Array = []
+	for i in 2:
+		var l: Dictionary = _legs[i]
+		var out := spread if l.side > 0.0 else SPREAD * 0.8       # toes may open outwards a lot, inwards only a little
+		var inn := SPREAD * 0.8 if l.side > 0.0 else spread
+		var by := clampf(lead, gone[1 - i] - inn, gone[1 - i] + out)
+		var home: Vector2 = body + idle[i][0].rotated(-by)         # Vector2 turns the other way round
+		goals.append([home, idle[i][1] + by])
+		var wrong := maxf(l.at.distance_to(home) / 0.13, absf(angle_difference(l.yaw, idle[i][1] + by)) / 0.32)
+		if (by - gone[i]) * l.side > 0.0: wrong *= 1.3             # the foot that opens outwards goes first: legs never cross
+		if wrong > most and not l.swing:
+			most = wrong
+			worst = i
+	if worst >= 0 and (not _legs[1 - worst].swing or behind > 0.7 and _legs[1 - worst].t > 0.6):
+		_lift(_legs[worst])
+	for i in 2:
+		var l: Dictionary = _legs[i]
+		if l.swing:
+			l.t = minf(l.t + dt / secs, 1.0)
+			if l.t < 0.7 or not l.has("goal"):             # about to touch the floor: it no longer changes its mind
+				l.goal = goals[i]
+			_swing(l, l.goal[0], l.goal[1], l.t, 0.05)
+			if l.t >= 1.0: _land(l)
+		else:
+			l.up = 0.0
+			l.tilt = move_toward(l.tilt, 0.0, dt * 4.0)
+
+
 func _lift(l: Dictionary) -> void:
 	if not l.swing:
 		l.merge({"swing": true, "from": l.at, "yaw0": l.yaw, "tilt0": l.tilt, "t": 0.0}, true)
@@ -137,7 +193,7 @@ func _land(l: Dictionary) -> void:
 func _swing(l: Dictionary, to: Vector2, yaw: float, u: float, high: float) -> void:
 	l.t = u
 	l.at = l.from.lerp(to, smoothstep(0.0, 1.0, u))
-	l.yaw = lerp_angle(l.yaw0, yaw, u)
+	l.yaw = lerp_angle(l.yaw0, yaw, smoothstep(0.0, 1.0, u))
 	l.up = sin(PI * u) * high
 	l.tilt = lerpf(l.tilt0, 0.0, smoothstep(0.1, 0.8, u))
 

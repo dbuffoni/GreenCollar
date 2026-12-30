@@ -104,6 +104,8 @@ var line: MeshInstance3D       # red, only while a colleague is in the way of th
 var _box := BoxMesh.new()
 var _disc := CylinderMesh.new()
 var _slung := false
+var _turning := false        # standing, the feet are stepping round towards the aim
+var _askew := 0.0            # seconds the torso has been twisted away from the feet
 var _stride := 0.0           # distance covered since the last step
 var _raise := 0.0
 var _clip_speed := {}
@@ -1048,7 +1050,11 @@ func _animate(dt: float) -> void:
 	if grab >= 0 and world.room.furn.has(grab):                       # looks at the furniture being pushed
 		if not _hold.is_empty():
 			ty = atan2(-_hold.n.x, -_hold.n.y)
-	if not down:
+	var standing := sp <= 0.3 and grab < 0 and not down and _act_t <= 0.0
+	if standing:
+		_turn_on_spot(dt)
+	elif not down:
+		_turning = false
 		body_yaw = lerp_angle(body_yaw, ty, 1.0 - exp(-dt * 12.0))
 	_model.rotation.y = body_yaw
 	($Torch as Node3D).rotation.y = PI + aim_yaw
@@ -1076,11 +1082,18 @@ func _animate(dt: float) -> void:
 		_place_hands()
 	_shift = _shift.lerp(_stand_off(a) if pushing else Vector2.ZERO, 1.0 - exp(-dt * 10.0))
 	_model.position = Vector3(_shift.x, 0, _shift.y)
-	_feet.weight = move_toward(_feet.weight, 1.0 if on or pushing and pose == "alive" and sp > 0.3 else 0.0, dt * 8.0)
-	_feet.vel = vel
+	var planted := standing and pose == "alive"
+	_feet.weight = move_toward(_feet.weight, 1.0 if planted or on or pushing and pose == "alive" and sp > 0.3 else 0.0, dt * 8.0)
+	_feet.vel = Vector2.ZERO if planted else vel
+	_feet.spot = planted
+	_feet.lead = move_toward(_feet.lead, clampf(angle_difference(body_yaw, aim_yaw), -0.3, 0.3) if _turning else 0.0, dt * 5.0)
+	_feet.look = angle_difference(body_yaw, aim_yaw)
+	if planted and _feet.landings != _beat:
+		_beat = _feet.landings
+		if _turning: Sfx.at("step", position, -6.0)
 	_feet.front = _hold.dist + _shift.dot(_hold.n) if pushing and not _hold.is_empty() else 9.0
 	_swing = maxf(0.0, _swing - dt)
-	_aim.yaw = aim_yaw - body_yaw + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
+	_aim.yaw = clampf(angle_difference(body_yaw, aim_yaw), -1.75, 1.75) + (sin((_swing / 0.28 - 0.5) * PI) * 1.3 if _swing > 0.0 else 0.0)
 	_stance.id = DB.WEAPONS[weapon].id
 	_stance.weight = _upper * (1.0 - _hands.weight)
 	_stance.yaw = _aim.yaw
@@ -1130,6 +1143,22 @@ func _animate(dt: float) -> void:
 		if form:
 			_gun.add_child(FinalForm.build(DB.WEAPONS[weapon].id))
 		_stance.gun = _gun
+
+
+## Aiming while standing: the torso follows the aim and the feet stay put. Past a certain twist, or after a while, the body steps round.
+func _turn_on_spot(dt: float) -> void:
+	var off := angle_difference(body_yaw, aim_yaw)
+	var lean: float = StanceModifier.face_of(DB.WEAPONS[weapon].id) * 0.5      # the chest is already turned: less room on that side, more on the other
+	_askew = _askew + dt if absf(off) > 0.2 else 0.0
+	if absf(off - lean) > 0.5 or _askew > 0.5:
+		_turning = true
+	if not _turning:
+		return
+	var rate := 4.5 + maxf(0.0, absf(off) - 0.6) * 9.0            # the further behind, the faster
+	body_yaw += clampf(off, -rate * dt, rate * dt)
+	if absf(off) < 0.06:
+		_turning = false
+		_askew = 0.0
 
 
 ## How colleagues call them.

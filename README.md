@@ -100,6 +100,7 @@ the door itself holds exactly as long as before.
 Furniture shoves whatever furniture it meets, in a row or branching out (`Room.train`); a wall, a player in the way or a piece somebody else is moving
 stops the whole row. The pace is `Balance.HAUL`, 20% above the times in `DB.FURN`, and every further piece takes 20% off (`HAUL_MORE`).
 Feet really step (`step_modifier.gd`): the one on the floor stays where it landed, at any speed and in any direction (`tests/test_skate.gd`).
+Aiming while standing works the same way: the torso follows the aim, the feet stay put and step round only past a certain twist (`tests/test_turn.gd`).
 Diagonals are real steps, a piece pushed against a wall next to a doorway slips into it, and a turn asked for while it moves waits for the end of the step.
 
 **Solid world.** Walls and furniture are solid for everyone. Zombies come in only through doors; furniture right behind a door makes it hold about four times

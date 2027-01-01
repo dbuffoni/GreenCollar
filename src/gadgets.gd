@@ -295,7 +295,7 @@ func buy(q: int, what: String) -> bool:
 		w.arsenal.fill(q)
 		var s := DB.secondary(w.horde.rng, w.level + 1)
 		var uses: int = w.players[q].mag_of(s[1]) if s[0] == "weapon" else 1
-		if w.backpack.put(q, s[0], s[1], uses, []) == null:
+		if not w.backpack.put(q, s[0], s[1], uses):
 			late.append([q, s[0], s[1]])
 			w.rpc("cl_say", q, "No room for the %s: it will be waiting for you upstairs" % Backpack.data(s).name)
 	else:

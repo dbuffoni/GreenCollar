@@ -55,14 +55,15 @@ func _initialize() -> void:
 				if i.kind == "weapon" and not DB.WEAPONS[i.type].has("melee"): bad += 1
 			for k in n: kinds[k] = kinds.get(k, 0) + n[k]
 			var more: int = n.trap + n.weapon + n.bomb
-			if n.ammo != 2 or more < r.rooms.size() - 2 or more > r.rooms.size() - 1: bad += 1
-		ok(bad == 0, "floor %d: two boxes, one secondary item per room, no main weapons %s" % [lvl, kinds])
+			if n.ammo != 0 or r.depot.is_empty() or more < r.rooms.size() - 2 or more > r.rooms.size() - 1: bad += 1
+		ok(bad == 0, "floor %d: a cabinet and no loose boxes, one secondary item per room, no main weapons %s" % [lvl, kinds])
 	print("counting")
 	main.arm = "pistol"
 	main._solo()
 	await create_timer(0.3).timeout
 	w = main.world; p = w.me(); p.set_process(false)
 	for i in w.items.keys(): w.cl_item_gone(i)
+	w.dispenser.cl_cabinet(Dispenser.S.REFILL, 40.0, 40.0)
 	ok(p.weapon == p.main and str(p.ammo[p.main]) == "[17, 221]" and same(), "the run starts full")
 	fire(5)
 	ok(p.ammo[p.main][0] == 12 and same(), "host and player count the same shots")
@@ -70,11 +71,44 @@ func _initialize() -> void:
 	ok(str(p.ammo[p.main]) == "[17, 216]" and same(), "and the same reloads %s %s" % [p.ammo[p.main], w.arsenal.kit[1].ammo])
 	w._new_item("ammo", 0, p.pos, [])
 	var id: int = w.items.keys()[-1]
-	w.sv_take(id, [])
+	w.sv_take(id)
 	ok(p.left_in(p.main) == 238 and same() and w.items.is_empty(), "a box never goes above the maximum")
 	w._new_item("ammo", 0, p.pos, [])
-	w.sv_take(w.items.keys()[-1], [])
+	w.sv_take(w.items.keys()[-1])
 	ok(w.items.size() == 1 and not p._pickup(false) and same(), "with full pockets it stays on the ground")
+	print("cabinet")
+	for i in w.items.keys(): w.cl_item_gone(i)
+	var d := w.dispenser
+	for lvl in [1, 2, 3]:
+		var bad := 0
+		for k in 40:
+			var r := Room.new(); r.generate(k, lvl)
+			var way := r.way_to(r.start)
+			if r.depot.is_empty() or r.kind_at(r.depot.out) != Room.FREE or not Medic.reachable(r, way, r.depot.out): bad += 1
+		ok(bad == 0, "floor %d: in 40 plans the cabinet can always be reached on foot" % lvl)
+	var spans := []
+	for n in [1, 2, 3, 4, 7]: d.begin(n); spans.append(d.span); w.cl_item_gone(d.box)
+	ok(spans == [40.0, 25.0, 18.0, 15.0, 15.0], "a refill takes %s seconds" % [spans])
+	d.begin(1)
+	ok(d.state == Dispenser.S.READY and w.items.has(d.box) and w.items.size() == 1, "one box is waiting when the floor begins")
+	var first := d.box
+	p.teleport(w.room.depot.out); p.ammo[p.main] = [1, 0]; w.arsenal.kit[1].ammo = [1, 0]
+	w.sv_take(first); w.sv_take(first)
+	ok(p.left_in(p.main) == 1 + DB.WEAPONS[p.main].box and same() and d.state == Dispenser.S.REFILL, "asked twice, given once")
+	d._physics_process(5.0); ok(d.left == 40.0, "the clock waits for the siege")
+	w.phase = World.P.SIEGE; d._physics_process(39.0); d.tick(0.1)
+	ok(d.state == Dispenser.S.REFILL and w.items.is_empty() and "1s" in d.text(), "39 seconds are not enough")
+	d.hurry(); d.tick(0.1)
+	ok(d.state == Dispenser.S.READY and w.items.size() == 1, "a kill streak brings it at once")
+	d.hurry(); d.tick(0.1); d.tick(0.1)
+	ok(w.items.size() == 1, "and never two together")
+	w.sv_take(d.box); d.left = 0.0
+	var at: int = w.room.idx(Room.cell_of(w.room.depot.out)); w.room.kind[at] = Room.LOW; d.tick(0.1)
+	ok(d.state == Dispenser.S.BLOCKED and w.items.is_empty() and d.text() == "Collection area blocked", "furniture in front of it blocks it")
+	w.room.kind[at] = Room.FREE; d.tick(0.3)
+	ok(d.state == Dispenser.S.READY and w.items.size() == 1, "and it comes out when the place is free")
+	w.phase = World.P.PREP; w.cl_item_gone(d.box); d.cl_cabinet(Dispenser.S.REFILL, 40.0, 40.0)
+	p.ammo[p.main] = Arsenal.full(p.main, p.mag_of(p.main)); w.arsenal.kit[1].ammo = p.ammo[p.main].duplicate()
 	print("crossed messages")
 	w.arsenal.kit[1].ammo = [2, 10]
 	p.ammo[p.main] = [1, 10]                             # it fired, and the host already has it on the floor

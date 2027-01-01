@@ -1,11 +1,13 @@
 class_name Settings
 extends Control
-## The options of this computer. Only what really works.
+## The options of this computer: general, and the controls of each device (Bindings). Only what really works.
 signal closed
 signal detail                      # the 3D detail has changed
 const DETAIL := [[800, "Low"], [1200, "Normal"], [2160, "High"]]
 
-var volume := HSlider.new()
+var tabs: Array[Button] = []
+var _sheet: VBoxContainer
+var volume: HSlider
 var full: Button
 var calm: Button
 var gentle: Button
@@ -13,11 +15,39 @@ var _detail := {}
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Employee portal", "Settings", "They apply to this computer, whoever is on duty.", 0.48)
-	var v := Ui.panel(body)
-	(v.get_parent() as Control).custom_minimum_size.x = 860
-	(v.get_parent() as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_theme_constant_override("separation", 22)
+	var body := Ui.page(self, "Employee portal", "Settings", "They apply to this computer, whoever is on duty.")
+	var h := Ui.row(body)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := Ui.col(h, 10)
+	left.custom_minimum_size.x = 260
+	for d: Array in [["General", _general], ["Keyboard and mouse", _controls.bind(Controls.KEYS)], ["Controller", _controls.bind(Controls.PAD)]]:
+		var i := tabs.size()
+		tabs.append(Ui.button(left, d[0], func() -> void: _turn(i, d[1])))
+	Ui.gap(left)
+	Ui.button(left, "Back", closed.emit)
+	_sheet = Ui.panel(h)
+	(_sheet.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_turn(0, _general)
+	tabs[0].grab_focus()
+
+
+func _turn(i: int, f: Callable) -> void:
+	for k in tabs.size():
+		tabs[k].theme_type_variation = "Primary" if k == i else ""
+	Ui.empty(_sheet)
+	f.call()
+
+
+func _controls(dev: String) -> void:
+	var b := Bindings.new()
+	b.dev = dev
+	_sheet.add_child(b)
+
+
+func _general() -> void:
+	var v := Ui.col(_sheet, 22)
+	_detail.clear()
+	volume = HSlider.new()
 	var a := _line(v, "Volume")
 	volume.max_value = 100
 	volume.step = 5
@@ -52,12 +82,7 @@ func _ready() -> void:
 	var how := Ui.words(g, "No blood, and nobody comes apart. It changes only your screen", 18, Ui.MUTED)
 	how.custom_minimum_size.x = 290
 	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	Ui.gap(body)
-	var back := Ui.button(body, "Back", closed.emit)
-	back.custom_minimum_size.x = 260
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_show()
-	volume.grab_focus()
 
 
 func _line(to: Control, what: String) -> HBoxContainer:

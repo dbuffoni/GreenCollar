@@ -30,6 +30,8 @@ class Z:
 	var entry := -1
 	var lat := 0.0
 	var kb := Vector2.ZERO
+	var shove := Vector2.ZERO      # sent back by a kick, m/s, for shove_t seconds
+	var shove_t := 0.0
 	var stun := 0.0
 	var timer := 0.0
 	var target := 0
@@ -722,6 +724,9 @@ func _part(rects: Array[Rect2i], d: Vector2, place: Callable, back: Callable) ->
 
 
 func _move(z: Z, want: Vector2, dt: float) -> void:
+	if z.shove_t > 0.0:
+		_swept(z, dt)
+		return
 	var c := Room.cell_of(z.pos)
 	var sep := Vector2.ZERO
 	for y in range(c.y - 1, c.y + 2):
@@ -771,6 +776,36 @@ func _move(z: Z, want: Vector2, dt: float) -> void:
 		var d := z.pos - o.pos
 		if o != z and d.length_squared() < 0.36:
 			z.pos = room.slide(z.pos, (d.normalized() if d != Vector2.ZERO else Vector2.RIGHT) * (0.6 - d.length()))
+
+
+## A kick: straight back over a set distance, and it ends against the first thing in the way.
+func kick_back(z: Z, dir: Vector2, far: float, secs: float) -> void:
+	z.kb = Vector2.ZERO
+	z.trip = 0.0
+	z.stun_as = S.STUN
+	z.stun = maxf(z.stun, secs + 0.1)
+	z.shove = dir * far / secs
+	z.shove_t = secs
+
+
+func _swept(z: Z, dt: float) -> void:
+	var step := z.shove * minf(dt, z.shove_t)
+	z.shove_t -= dt
+	if z.shove_t < 0.001:
+		z.shove_t = 0.0
+	var n := maxi(1, ceili(step.length() / 0.06))
+	for i in n:
+		var q := z.pos + step / n
+		if not room.fits(q, RADIUS - 0.02) or players.values().any(func(p: Vector2) -> bool: return _closer(z.pos, q, p, 0.5)) \
+				or list.any(func(o: Z) -> bool: return o != z and _closer(z.pos, q, o.pos, 0.45)):
+			z.shove_t = 0.0
+			return
+		z.pos = q
+
+
+static func _closer(from: Vector2, to: Vector2, p: Vector2, gap: float) -> bool:
+	var d := to.distance_squared_to(p)
+	return d < gap * gap and d < from.distance_squared_to(p)
 
 
 func damage(z: Z, dmg: float, dir: Vector2, kb: float, stun := 0.0, by := {}) -> bool:

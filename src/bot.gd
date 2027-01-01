@@ -10,6 +10,7 @@ var _goal := Vector2.ZERO
 var _click := 0.0
 var _did := 0
 var _bomb_t := 0.0
+var _swap_t := 0.0
 var _shop_t := 0.4
 var _shove := 0.0            # time left pushing a piece of furniture out of the way
 var _dir := Vector2.ZERO
@@ -43,7 +44,7 @@ func think(dt: float) -> Dictionary:
 	_plan_t -= dt
 	_click -= dt
 	var c := {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false,
-		"rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": p.aim_yaw}
+		"rotate": false, "kick": false, "reload": false, "trap": false, "ability": false, "aim": p.aim_yaw}
 	if p.down or w.room == null:
 		return c
 	var fallen := w.downed_nearest(p)
@@ -51,6 +52,9 @@ func think(dt: float) -> Dictionary:
 		_prep(c)
 		return c
 	_shove -= dt
+	_swap_t -= dt
+	if p.treating():
+		return c
 	if p.grab >= 0:                       # moves the furniture blocking its way, then lets go
 		c.move = _dir
 		c.use_just = _shove <= 0.0
@@ -74,7 +78,15 @@ func think(dt: float) -> Dictionary:
 			if c.fire_just:
 				_click = 0.24
 	var close: bool = DB.WEAPONS[p.main].has("radius") and near < DB.WEAPONS[p.main].radius + 1.0      # a grenade there would hurt the bot too
-	c["weapon"] = p.special if p.special > 0 and near < 2.2 else (p.main if p.left_in(p.main) > 0 and not close else 0)
+	if close and p.weapon == p.main:
+		c.fire = false
+	c.kick = near < 0.9 + Horde.RADIUS and tgt != Vector2.INF
+	if p.special > 0 and (near < 2.2 and p.hand_slot() < 0 or near > 4.0 and p.hand_slot() >= 0) and _swap_t <= 0.0:      # a bat comes out up close, and goes back
+		_swap_t = 1.0
+		p.sel = p.hand_slot() if p.hand_slot() >= 0 else Backpack.find(p.bag, "weapon")
+		c.trap = true
+	elif near > 4.5:
+		_bandage(c)
 	var to := w.room.start
 	var loot := _want()
 	if loot >= 0 and near > 2.5:
@@ -114,10 +126,31 @@ func think(dt: float) -> Dictionary:
 	return c
 
 
+## Nobody close by: a kit for a colleague in a bad way, or for itself.
+func _bandage(c: Dictionary) -> void:
+	var k := Backpack.find(p.bag, "med")
+	if k < 0 or p.world.phase > World.P.SIEGE:
+		return
+	var who: Player = p if p.hp < 55.0 else null
+	for o: Player in p.world.players.values():
+		if o != p and not o.down and o.hp < 45.0 and o.pos.distance_to(p.pos) < Balance.AID.reach - 0.2 and p.world.medic.by(o.peer) == 0:
+			who = o
+	if who == null:
+		return
+	if who != p:
+		c.aim = atan2(who.pos.x - p.pos.x, who.pos.y - p.pos.y)
+	p.aim_yaw = c.aim
+	p.aided = -1
+	if p.world.medic.target(p, Vector2(sin(c.aim), cos(c.aim))) == who.peer:
+		p.sel = k
+		c.trap = true
+		c.fire = false
+
+
 ## A bomb where at least four of them are close together, and no colleague is.
 func _bomb(c: Dictionary) -> void:
 	var w := p.world
-	var k := p.bag.find_custom(func(e: Array) -> bool: return e[0] == "bomb")
+	var k := Backpack.find(p.bag, "bomb")
 	if k < 0:
 		return
 	var r: float = DB.BOMBS[p.bag[k][1]].radius
@@ -155,7 +188,7 @@ func _want() -> int:
 	var bd := 14.0
 	for i in p.world.items:
 		var it: Dictionary = p.world.items[i]
-		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind != "ammo" and p.bag.size() < Backpack.PLACES):
+		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind != "ammo" and Backpack.gap(p.bag) >= 0 and it.from != p.peer):
 			var d: float = it.pos.distance_to(p.pos)
 			if d < bd:
 				bd = d
@@ -203,7 +236,7 @@ func _prep(c: Dictionary) -> void:
 	if c.move == Vector2.ZERO and _click <= 0.0:
 		_click = 0.8
 		_did += 1
-		var k := p.bag.find_custom(func(o: Array) -> bool: return o[0] == "trap")
+		var k := Backpack.find(p.bag, "trap")
 		if k >= 0:
 			p.sel = k
 			c.trap = true

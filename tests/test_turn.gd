@@ -6,7 +6,7 @@ class Still extends Bot:
 	var yaw := 0.0
 	func think(_dt: float) -> Dictionary:
 		return {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false,
-			"rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": yaw}
+			"rotate": false, "kick": false, "reload": false, "trap": false, "ability": false, "aim": yaw}
 
 var ways := {
 	"still": func(_t: float) -> float: return 0.0,

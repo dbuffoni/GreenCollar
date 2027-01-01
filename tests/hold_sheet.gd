@@ -93,7 +93,7 @@ func _initialize() -> void:
 		drive = Vector2.ZERO
 		await note(type, 0.35)
 		if DB.FURN[type].topple:
-			p.act("topple"); p._topple_t = 0.42
+			w._topple(last, 1); p.grab = -1
 			for i in 40: await process_frame
 			p.aim_yaw = PI
 			for i in 20: await process_frame
@@ -114,7 +114,7 @@ func _initialize() -> void:
 
 var drive := Vector2.ZERO
 func _process(_d: float) -> bool:
-	if p and p.grab >= 0 and drive != Vector2.ZERO and p._topple_t <= 0.0: p._push(drive)
+	if p and p.grab >= 0 and drive != Vector2.ZERO and not p.kicking(): p._push(drive)
 	return false
 
 ## A free area of 4 × 5 m to fit furniture and manoeuvre.

@@ -66,6 +66,9 @@ var furn := {}        # id -> Node3D
 var sides: Array[Node3D] = []
 var entry_nodes: Array[Dictionary] = []
 var inner: Array[Dictionary] = []
+var depot: Node3D              # the ammunition cabinet
+var _lamp: MeshInstance3D
+var _screen: Label3D
 var items := {}
 var turrets := {}
 static var _warm: Array[String] = []
@@ -183,6 +186,7 @@ func build(r: Room) -> void:
 			sign3d.position = Vector3(0, 2.42, 0.165)
 			node.add_child(sign3d)
 		entry_nodes.append({"leaf": leaf, "light": l, "node": node, "glass": glass, "wear": 0.0, "open": false})
+	_depot(r)
 	for f in r.furn.values():
 		add_furn(f)
 	for i in r.rooms.size():
@@ -200,6 +204,66 @@ func build(r: Room) -> void:
 			_flicker.append(l)
 	_inner_walls()
 	walls.finish()
+
+
+## The ammunition cabinet, with its lamp and the seconds on its screen.
+func _depot(r: Room) -> void:
+	depot = null
+	if r.depot.is_empty():
+		return
+	depot = prop("dispenser")
+	depot.position = Vector3(r.depot.pos.x, 0, r.depot.pos.y)
+	depot.rotation.y = atan2(r.depot.dir.x, r.depot.dir.y)
+	add_child(depot)
+	_lamp = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.055
+	ball.height = 0.11
+	_lamp.mesh = ball
+	_lamp.position = Vector3(0, 1.87, -0.02)
+	var m := StandardMaterial3D.new()
+	m.emission_enabled = true
+	_lamp.material_override = m
+	_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := OmniLight3D.new()
+	l.omni_range = 2.6
+	_lamp.add_child(l)
+	depot.add_child(_lamp)
+	_screen = Label3D.new()
+	_screen.font = Ui.bold()
+	_screen.font_size = 64
+	_screen.outline_size = 0
+	_screen.pixel_size = 0.0014
+	_screen.position = Vector3(0.295, 1.235, 0.222)
+	depot.add_child(_screen)
+	cabinet(true, false)
+
+
+## ready: a box is waiting. out: it has just come out.
+func cabinet(ready: bool, out: bool) -> void:
+	if depot == null:
+		return
+	var col := Color(0.25, 1.0, 0.45) if ready else Color(1.0, 0.55, 0.12)
+	var m: StandardMaterial3D = _lamp.material_override
+	m.albedo_color = col
+	m.emission = col
+	m.emission_energy_multiplier = 3.0 if ready else 1.2
+	var l: OmniLight3D = _lamp.get_child(0)
+	l.light_color = col
+	l.light_energy = 1.3 if ready else 0.45
+	_screen.modulate = col
+	if out and not items.is_empty():                     # the box slides out of the mouth and lands on the floor
+		var n: Node3D = items.values()[-1].get_node("M")
+		var to := n.position
+		n.position = Vector3(-room.depot.dir.x, 0, -room.depot.dir.y) * 0.62 + Vector3(0, 0.55, 0)
+		var tw := n.create_tween()
+		tw.tween_property(n, "position", to, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## What is written on the screen of the cabinet.
+func cabinet_text(t: String) -> void:
+	if depot and _screen.text != t:
+		_screen.text = t
 
 
 ## Coverings, and a rug where people are meant to feel at home.
@@ -488,10 +552,10 @@ func add_item(id: int, k: String, type: int, p: Vector2) -> void:
 	n.position = Vector3(p.x, 0, p.y)
 	var m := prop("ammo" if k == "ammo" else Backpack.data([k, type]).id)
 	m.name = "M"
-	m.scale = Vector3.ONE * (1.7 if k == "weapon" else 1.3 if k == "ammo" else 1.6 if k == "bomb" else (1.4 if DB.TRAPS[type].size.x == 1 else (0.5 if DB.TRAPS[type].size.x == 2 else 0.4)))
+	m.scale = Vector3.ONE * (1.7 if k == "weapon" else 1.3 if k == "ammo" else 1.6 if k == "bomb" else 1.5 if k == "med" else (1.4 if DB.TRAPS[type].size.x == 1 else (0.5 if DB.TRAPS[type].size.x == 2 else 0.4)))
 	m.position.y = 0.75
 	n.add_child(m)
-	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.35, 1.0, 0.45) if k == "ammo" else Color(1.0, 0.35, 0.2) if k == "bomb" else Color(0.3, 0.85, 1.0)
+	var col := Color(1.0, 0.75, 0.2) if k == "weapon" else Color(0.35, 1.0, 0.45) if k == "ammo" else Color(1.0, 0.35, 0.2) if k == "bomb" else Color(0.95, 1.0, 1.0) if k == "med" else Color(0.3, 0.85, 1.0)
 	var d := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = 0.30

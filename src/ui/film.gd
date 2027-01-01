@@ -30,7 +30,7 @@ func _ready() -> void:
 	video.stream = load(path)
 	video.finished.connect(end)
 	fit.add_child(video)
-	skip = Ui.button(self, "Skip   Esc", end, "", 44)
+	skip = Ui.button(self, "Skip   %s" % (Controls.label("joy:1") if Controls.pad_shown() else "Esc"), end, "", 44)
 	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
 	skip.modulate.a = 0.75
 	skip.grab_focus()

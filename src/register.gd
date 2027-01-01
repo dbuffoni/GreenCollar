@@ -31,7 +31,7 @@ func _clear(title: String, sub: String) -> void:
 	field = null
 	rows = {}
 	fires = {}
-	_box = Ui.col(Ui.page(self, "Human resources", title, sub, 0.48, "" if Save.people().is_empty() or Save.name_of() == "" else "Esc / B   Back"), 14)
+	_box = Ui.col(Ui.page(self, "Human resources", title, sub, 0.48, "" if Save.people().is_empty() or Save.name_of() == "" else "-"), 14)
 	_box.custom_minimum_size.x = 900
 	_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 

@@ -72,7 +72,9 @@ func _initialize() -> void:
 	var c: Dictionary = m.world.me()._human()
 	ok(c.move == Vector2.ZERO and not c.fire, "with the menu open the character ignores the commands, online too")
 	m.world.hands_off(false); m.world._hush = 0.0
-	ok(m.world.me()._human().fire, "and obeys again when it closes")
+	ok(not m.world.me()._human().fire and m.world.me()._human().move != Vector2.ZERO, "when it closes it walks again, but what was held does not shoot")
+	Input.action_release("fire"); await process_frame; await process_frame; m.world.me()._human(); Input.action_press("fire")
+	ok(m.world.me()._human().fire, "until it is pressed again")
 	Input.action_release("fire"); Input.action_release("up"); m.world.hands_off(true)
 	await esc()
 	await create_timer(0.3).timeout
@@ -87,7 +89,9 @@ func _initialize() -> void:
 	ok(not hd.help.visible and not paused and m.world.phase_t > th and not m.world.hushed(), "H again resumes")
 	await press(KEY_H); await esc(); await create_timer(0.1).timeout
 	ok(not hd.help.visible and not paused and not m.pause.visible, "Esc too closes the controls, without opening the menu")
-	await joy(JOY_BUTTON_BACK); ok(hd.help.visible and paused, "Back on the gamepad opens them")
+	await joy(JOY_BUTTON_BACK); ok(hd.status.visible and not hd.help.visible and not paused, "a tap on View shows the team status, and the game goes on")
+	await joy(JOY_BUTTON_BACK); ok(not hd.status.visible, "and another closes it")
+	await press(KEY_F1); ok(hd.help.visible and paused, "F1 opens the controls too")
 	await joy(JOY_BUTTON_B); await create_timer(0.1).timeout
 	ok(not hd.help.visible and not paused, "and B closes them")
 	await esc(); await press(KEY_H)

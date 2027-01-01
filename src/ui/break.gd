@@ -10,6 +10,8 @@ var first: Button
 var _go: Button
 var _info: Label
 var _sure := false
+var _plain := ""
+var _full := ""
 
 
 func _ready() -> void:
@@ -37,8 +39,15 @@ func show_for(alone: bool, address: String) -> void:
 	_sure = false
 	_go.text = "Leave the shift"
 	_go.theme_type_variation = ""
-	_info.text = "The game is paused." if alone else "Online, the game goes on: find somewhere safe." + ("\nColleagues can join at: " + address if address != "" else "")
+	_plain = "The game is paused." if alone else "Online, the game goes on: find somewhere safe."
+	_full = _plain + ("\nColleagues can join at: " + address if address != "" and not alone else "")
+	_info.text = _full
 	first.grab_focus()
+
+
+## While a picture is taken the address stays out of it.
+func discreet(on: bool) -> void:
+	_info.text = _plain if on else _full
 
 
 ## Asks twice: the points of this floor would go.

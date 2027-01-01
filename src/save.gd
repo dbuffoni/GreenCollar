@@ -8,6 +8,7 @@ const LONGEST := 16                            # letters in a name
 const PERSONAL := ["character", "weapon"]      # options that belong to the person, not to the computer
 ## Things shown once to each person: id -> only for newcomers. Ask with due(), then call mark().
 const ONCE := {"story": true, "training": true}
+const EDITION := {"training": 1}      # raise it when a new edition deserves to be offered to newcomers again
 
 ## Tests and bots do not write.
 static var off: bool:
@@ -220,14 +221,18 @@ static func newcomer() -> bool:
 
 
 static func seen(id: String) -> bool:
-	return _int(read("seen", id, 0)) > 0
+	return _int(read("seen", _edition(id), 0)) > 0
 
 
 ## Remembers when: skipped or watched, it is not offered again.
 static func mark(id: String) -> void:
 	if not seen(id):
-		_put("seen", id, maxi(1, int(Time.get_unix_time_from_system())))
+		_put("seen", _edition(id), maxi(1, int(Time.get_unix_time_from_system())))
 		write()
+
+
+static func _edition(id: String) -> String:
+	return "%s_%d" % [id, EDITION[id]] if EDITION.has(id) else id
 
 
 ## Should it be offered to this person now?

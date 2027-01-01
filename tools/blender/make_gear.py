@@ -598,6 +598,17 @@ def ammo():
     box((0, -.1090, .178), (.050, .008, .036), "steel", .002)
 
 
+def firstaid():       # a soft case with a cross on it, and a strip of bandage that nobody rolled back
+    box((0, 0, .110), (.300, .120, .200), "red", .028); box((0, -.002, .110), (.306, .018, .206), "gun", .010); box((0, .004, .110), (.304, .006, .204), "steel", .004)
+    for s in (-1, 1):
+        y = s * .0612; rod((0, y, .108), .068, .003, "paper", "Y", 36); box((0, y + s * .0022, .108), (.094, .002, .032), "red", 0); box((0, y + s * .0022, .108), (.032, .002, .094), "red", 0)
+    wire([(-.060, 0, .206), (-.056, 0, .240), (-.030, 0, .250), (.030, 0, .250), (.056, 0, .240), (.060, 0, .206)], .0085, "poly")
+    for x in (-.060, .060): box((x, 0, .209), (.026, .034, .010), "poly", .003)
+    box((.110, -.0620, .190), (.030, .006, .024), "bright", .002); box((-.110, -.0620, .190), (.030, .006, .024), "bright", .002)
+    label("USE ONCE", (0, -.0624, .030), .0170, "paper", 1, "Y"); rod((.128, -.050, .026), .026, .046, "paper", "X", 24); rod((.1520, -.050, .026), .010, .002, "grey", "X", 14, bev=0)
+    plate([(.0, .0), (.046, .0), (.046, .110), (.0, .104)], .0016, "paper", 0, 0, at=(.105, -.130, .0015), axis="Z")
+
+
 # ---------- the part a weapon gains with its fourth gadget (FinalForm), in the weapon's own coordinates ----------
 def form_pistol():       # three more barrels around the first one
     for a in (35, 90, 145):

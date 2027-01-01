@@ -15,7 +15,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Performance review", " ", " ", 0.0, "")
+	var body := Ui.page(self, L10n.text("office.review"), " ", " ", 0.0, "")
 	_title = body.get_meta("title")
 	_sub = body.get_meta("sub")
 	_slip = Ui.panel(body)
@@ -38,7 +38,7 @@ func _process(dt: float) -> void:
 	if not on:
 		return
 	_t += dt
-	_title.text = "Floor %d cleared" % w.level
+	_title.text = L10n.text("results.title", {"n": w.level})
 	var pay := str([w.kills, w.combo_best, w.points, w.share, w.promoted, w.goal_done()])
 	if pay != _paid:
 		_paid = pay
@@ -46,9 +46,9 @@ func _process(dt: float) -> void:
 	_table(m)
 	var choosing := not m.offer.is_empty() or m.swap
 	if w.players.size() > 1:
-		_wait.text = "%d s to choose, then head office chooses for you" % ceili(maxf(0.0, Balance.PICK_SECS - _t)) if choosing else "Waiting for your colleagues"
+		_wait.text = L10n.text("results.pick", {"seconds": ceili(maxf(0.0, Balance.PICK_SECS - _t))}) if choosing else L10n.text("shop.wait")
 	else:
-		_wait.text = "Take your time: nobody is timing you" if choosing else ""
+		_wait.text = L10n.text("results.calm") if choosing else ""
 	if _t > CALM and choosing and get_viewport().gui_get_focus_owner() == null:
 		cards.get_child(0).grab_focus()
 
@@ -56,11 +56,11 @@ func _process(dt: float) -> void:
 func _payslip() -> void:
 	Ui.empty(_slip)
 	var h := Ui.row(_slip, 20)
-	Ui.figure(h, Balance.num(w.kills), "Zombies, with the team")
-	Ui.figure(h, str(w.combo_best), "Best streak")
-	Ui.figure(h, "Done, +20%" if w.goal_done() else "Not done", "Objective", Ui.GREEN if w.goal_done() else Ui.MUTED)
-	Ui.figure(h, Balance.num(w.points), "Team points")
-	Ui.figure(h, Balance.num(w.share), "Your share, already safe", Ui.GREEN)
+	Ui.figure(h, L10n.compact(w.kills), L10n.text("profile.zombies"))
+	Ui.figure(h, str(w.combo_best), L10n.text("profile.streak"))
+	Ui.figure(h, L10n.text("results.goal_done" if w.goal_done() else "common.not_done"), L10n.text("hud.objective"), Ui.GREEN if w.goal_done() else Ui.MUTED)
+	Ui.figure(h, L10n.compact(w.points), L10n.text("results.points"))
+	Ui.figure(h, L10n.compact(w.share), L10n.text("results.share"), Ui.GREEN)
 	Ui.empty(_news)
 	if w.promoted > 0:
 		for l: String in Hud.promotion(w.promoted):
@@ -74,19 +74,19 @@ func _table(m: Player) -> void:
 	_shown = now.duplicate(true)
 	Ui.empty(cards)
 	if not m.offer.is_empty():
-		_sub.text = "The parent company sends you a field promotion. Choose one."
+		_sub.text = L10n.text("results.choose")
 		Sfx.ui("card")
 		for i in m.offer.size():
 			_card(m.offer[i], str(i + 1), "", pick.bind(i))
 	elif m.swap:
-		_sub.text = "You can carry only one ability. Which one stays?"
-		_card(m.revealed, "1", "Take the new one", pick.bind(0))
-		_card(m.active, "2", "Keep the one you have", pick.bind(1))
+		_sub.text = L10n.text("results.swap")
+		_card(m.revealed, "1", L10n.text("results.take_new"), pick.bind(0))
+		_card(m.active, "2", L10n.text("results.keep_old"), pick.bind(1))
 	elif m.revealed >= 0:
-		_sub.text = "Your promotion."
+		_sub.text = L10n.text("results.yours")
 		_card(m.revealed, "", "", func() -> void: pass)
 	else:
-		_sub.text = "You are going up."
+		_sub.text = L10n.text("results.up")
 	for b: Button in cards.get_children():
 		b.disabled = m.offer.is_empty() and not m.swap
 
@@ -119,7 +119,7 @@ func _card(id: int, key: String, what: String, f: Callable) -> void:
 	v.add_child(band)
 	var h := Ui.row(band, 12)
 	h.add_child(Sign.new(cat, 26, Ui.INK))
-	Ui.label(h, c.name, 22, Ui.INK, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Ui.label(h, L10n.of("cat", str(cat)), 22, Ui.INK, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if key != "" and not Ui.pad:
 		Ui.chip(h, key, 18)
 	var pad := MarginContainer.new()
@@ -132,18 +132,18 @@ func _card(id: int, key: String, what: String, f: Callable) -> void:
 		Ui.gap(t)
 		t.add_child(Sign.new(cat, 84, Color(c.color, 0.9)))
 		Ui.gap(t)
-		Ui.label(t, "Face down", 32, ink, true)
-		Ui.words(t, c.desc + ". You find out which one when you take it.", 20, soft)
+		Ui.label(t, L10n.text("results.hidden"), 32, ink, true)
+		Ui.words(t, L10n.text("results.hidden_what", {"what": L10n.of("cat", str(cat), "desc")}), 20, soft)
 	else:
 		if what != "":
 			Ui.label(t, what, 19, Color("1f7a4d"), true)
-		Ui.words(t, d.name, 32, ink).add_theme_font_override("font", Ui.bold())
-		Ui.label(t, Perks.RARITY_NAME[d.rar] + ("  \u2022  ability, one at a time" if d.get("active", false) else ""), 18, soft, true)
-		Ui.words(t, d.desc + ".", 24, ink)
+		Ui.words(t, L10n.of("card", d.id), 32, ink, true)
+		Ui.words(t, L10n.text("results.ability", {"rarity": L10n.text("rarity.%d" % d.rar)}) if d.get("active", false) else L10n.text("rarity.%d" % d.rar), 18, soft, true)
+		Ui.words(t, L10n.of("card", d.id, "desc") + ".", 24, ink)
 		Ui.gap(t)
 		t.add_child(Sign.new(cat, 84, Color(c.color.darkened(0.15), 0.55)))
 		Ui.gap(t)
-		Ui.words(t, "\u201c%s\u201d" % d.note, 18, soft)
+		Ui.words(t, Ui.quote(L10n.of("card", d.id, "note")), 18, soft)
 	Ui.ghost(v)
 	b.pressed.connect(func() -> void:
 		if _t > CALM:

@@ -4,8 +4,8 @@ extends Node3D
 const SECS := 5.0
 const RATE := 1.0            # a second, after the first two
 const KINDS: Array[Dictionary] = [
-	{"id": "move", "name": "Move here"}, {"id": "barricade", "name": "Barricade here"}, {"id": "supplies", "name": "Supplies here"},
-	{"id": "danger", "name": "Danger"}, {"id": "help", "name": "Need assistance"}, {"id": "exit", "name": "Head to the exit"},
+	{"id": "move"}, {"id": "barricade"}, {"id": "supplies"},
+	{"id": "danger"}, {"id": "help"}, {"id": "exit"},
 ]
 
 var w: World
@@ -63,7 +63,7 @@ func cl_ping(q: int, kind: int, p: Vector2) -> void:
 	ring.material_override = m
 	n.add_child(ring)
 	var l := Label3D.new()
-	l.text = "%s\n%s" % [KINDS[kind].name, who.called()]
+	l.text = "%s\n%s" % [L10n.text("ping.%s" % KINDS[kind].id), who.called()]
 	l.font = Ui.bold()
 	l.font_size = 44
 	l.outline_size = 14

@@ -2,8 +2,9 @@ class_name Settings
 extends Control
 ## The options of this computer: general, the controls of each device (Bindings), the server for online games. Only what really works.
 signal closed
+signal file                        # to the personnel file, where the language is
 signal detail                      # the 3D detail has changed
-const DETAIL := [[800, "Low"], [1200, "Normal"], [2160, "High"]]
+const DETAIL := [[800, "settings.low"], [1200, "settings.normal"], [2160, "settings.high"]]
 
 var tabs: Array[Button] = []
 var _sheet: VBoxContainer
@@ -11,22 +12,23 @@ var volume: HSlider
 var full: Button
 var calm: Button
 var gentle: Button
+var language: Button
 var _detail := {}
 var line: Line                     # for the connection test
 var playing := false               # there is a team already: no tests meanwhile
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Employee portal", "Settings", "They apply to this computer, whoever is on duty.")
+	var body := Ui.page(self, L10n.text("office.portal"), L10n.text("common.settings"), L10n.text("settings.sub"))
 	var h := Ui.row(body)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := Ui.col(h, 10)
 	left.custom_minimum_size.x = 260
-	for d: Array in [["General", _general], ["Keyboard and mouse", _controls.bind(Controls.KEYS)], ["Controller", _controls.bind(Controls.PAD)], ["Network", _network]]:
+	for d: Array in [["general", _general], ["keys", _controls.bind(Controls.KEYS)], ["pad", _controls.bind(Controls.PAD)], ["network", _network]]:
 		var i := tabs.size()
-		tabs.append(Ui.button(left, d[0], func() -> void: _turn(i, d[1])))
+		tabs.append(Ui.button(left, L10n.text("settings." + d[0]), func() -> void: _turn(i, d[1])))
 	Ui.gap(left)
-	Ui.button(left, "Back", closed.emit)
+	Ui.button(left, L10n.text("common.back"), closed.emit)
 	_sheet = Ui.panel(h)
 	(_sheet.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_turn(0, _general)
@@ -56,57 +58,64 @@ func _general() -> void:
 	var v := Ui.col(_sheet, 22)
 	_detail.clear()
 	volume = HSlider.new()
-	var a := _line(v, "Volume")
+	var a := _line(v, L10n.text("settings.volume"))
 	volume.max_value = 100
 	volume.step = 5
 	volume.value = Save.option("volume", 100)
 	volume.custom_minimum_size = Vector2(440, 40)
 	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	a.add_child(volume)
-	var pc := Ui.label(a, "%d%%" % volume.value, 21, Ui.PAPER, true)
+	var pc := Ui.label(a, L10n.percent(volume.value / 100.0), 21, Ui.PAPER, true)
 	volume.value_changed.connect(func(x: float) -> void:
-		pc.text = "%d%%" % x
+		pc.text = L10n.percent(x / 100.0)
 		Sfx.volume(int(x))
 		Save.set_option("volume", int(x)))
-	full = Ui.button(_line(v, "Full screen"), "", _full)
+	full = Ui.button(_line(v, L10n.text("settings.full")), "", _full)
 	full.custom_minimum_size.x = 140
-	var d := _line(v, "3D detail")
+	var d := _line(v, L10n.text("settings.detail"))
 	for x: Array in DETAIL:
-		var b := Ui.button(d, x[1], func() -> void:
+		var b := Ui.button(d, L10n.text(x[1]), func() -> void:
 			Save.set_option("lines", x[0])
 			detail.emit()
 			_show())
 		b.custom_minimum_size.x = 140
 		_detail[x[0]] = b
-	var c := _line(v, "Reduce flashes")
+	var c := _line(v, L10n.text("settings.calm"))
 	calm = Ui.button(c, "", _calm)
 	calm.custom_minimum_size.x = 140
-	var why := Ui.words(c, "Weaker lights, no flickering, a steadier view", 18, Ui.MUTED)
+	var why := Ui.words(c, L10n.text("settings.calm_what"), 18, Ui.MUTED)
 	why.custom_minimum_size.x = 290
 	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var g := _line(v, "Non-violent mode")
+	var g := _line(v, L10n.text("settings.gentle"))
 	gentle = Ui.button(g, "", _gentle)
 	gentle.custom_minimum_size.x = 140
-	var how := Ui.words(g, "No blood, and nobody comes apart. It changes only your screen", 18, Ui.MUTED)
+	var how := Ui.words(g, L10n.text("settings.gentle_what"), 18, Ui.MUTED)
 	how.custom_minimum_size.x = 290
 	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var t := _line(v, L10n.text("register.language"))
+	language = Ui.button(t, L10n.text("settings.language_go"), file.emit)
+	language.custom_minimum_size.x = 140
+	language.disabled = playing
+	var where := Ui.words(t, L10n.text("settings.language_what"), 18, Ui.MUTED)
+	where.custom_minimum_size.x = 290
+	where.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_show()
 
 
 ## Codes are never kept here: they are asked for each time.
 func _network() -> void:
 	var v := Ui.col(_sheet, 22)
-	Ui.words(v, "Only for online games. Playing alone or on your own network needs none of this.", 20, Ui.MUTED)
-	var where := _entry(_line(v, "Server"), "server", "", "Paste the card you were given", 440)
+	Ui.words(v, L10n.text("settings.net_what"), 20, Ui.MUTED)
+	var where := _entry(_line(v, L10n.text("online.server")), "server", "", L10n.text("settings.card"), 440)
 	where.max_length = Card.LONGEST
-	var door := _entry(_line(v, "Port"), "server_port", str(Wire.PORT), str(Wire.PORT), 140)
-	var id := Ui.words(_line(v, "Identity"), "", 21, Ui.MUTED)
+	var door := _entry(_line(v, L10n.text("settings.port")), "server_port", str(Wire.PORT), str(Wire.PORT), 140)
+	var id := Ui.words(_line(v, L10n.text("settings.identity")), "", 21, Ui.MUTED)
 	id.custom_minimum_size.x = 560
 	id.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var who := func(damaged: bool) -> void:
 		var key := str(Save.option("server_key", ""))
 		var ok := not damaged and Card.certificate(key) != null
-		id.text = "That card is damaged: copy the whole line" if damaged else "Known: %s" % Card.print_of(key) if ok else "Unknown: paste the card of the server in the first field"
+		id.text = L10n.text("settings.damaged") if damaged else L10n.text("settings.known", {"print": Card.print_of(key)}) if ok else L10n.text("settings.unknown")
 		id.add_theme_color_override("font_color", Ui.PAPER if ok else Ui.AMBER)
 	who.call(false)
 	where.text_changed.connect(func(x: String) -> void:
@@ -121,24 +130,24 @@ func _network() -> void:
 		else:                                              # a card is not an address
 			Save.set_option("server", "")
 		who.call(c.is_empty()))
-	_switch(_line(v, "Reconnect by itself"), "reconnect", true, "Your place is kept for two minutes")
-	_switch(_line(v, "Show the delay"), "latency", false, "Milliseconds to the server, in a corner")
-	_switch(_line(v, "Connection details"), "figures", false, "Everything about the line, for whoever runs the server")
+	_switch(_line(v, L10n.text("settings.again")), "reconnect", true, L10n.text("settings.again_what"))
+	_switch(_line(v, L10n.text("settings.latency")), "latency", false, L10n.text("settings.latency_what"))
+	_switch(_line(v, L10n.text("settings.figures")), "figures", false, L10n.text("settings.figures_what"))
 	var t := _line(v, "")
-	var test := Ui.button(t, "Test the connection", func() -> void: pass)
+	var test := Ui.button(t, L10n.text("settings.test"), func() -> void: pass)
 	test.custom_minimum_size.x = 260
 	var said := Ui.words(t, "", 21, Ui.MUTED)
 	said.custom_minimum_size.x = 420
 	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	test.disabled = playing or line == null
 	if playing:
-		said.text = "Not while you are in a team"
+		said.text = L10n.text("settings.in_team")
 	test.pressed.connect(func() -> void:
 		where.text_changed.emit(where.text)
 		if not Online.known():
-			said.text = "Paste the card first"
+			said.text = L10n.text("settings.paste_first")
 			return
-		said.text = "Looking for it..."
+		said.text = L10n.text("common.looking")
 		Online.call_up(line, ["test"]))
 	if line:
 		var tell := func(ok: bool, text: String) -> void:
@@ -167,7 +176,7 @@ func _switch(to: Control, what: String, plain: bool, why: String) -> void:
 	b.custom_minimum_size.x = 140
 	var show := func() -> void:
 		var on: bool = Save.option(what, plain)
-		b.text = "On" if on else "Off"
+		b.text = L10n.text("common.on" if on else "common.off")
 		b.theme_type_variation = "Primary" if on else ""
 	b.pressed.connect(func() -> void:
 		Save.set_option(what, not Save.option(what, plain))
@@ -203,11 +212,11 @@ func _gentle() -> void:
 
 
 func _show() -> void:
-	gentle.text = "On" if Fx.gentle else "Off"
+	gentle.text = L10n.text("common.on" if Fx.gentle else "common.off")
 	gentle.theme_type_variation = "Primary" if Fx.gentle else ""
-	calm.text = "On" if Fx.calm else "Off"
+	calm.text = L10n.text("common.on" if Fx.calm else "common.off")
 	calm.theme_type_variation = "Primary" if Fx.calm else ""
-	full.text = "On" if Save.option("fullscreen", false) else "Off"
+	full.text = L10n.text("common.on" if Save.option("fullscreen", false) else "common.off")
 	full.theme_type_variation = "Primary" if Save.option("fullscreen", false) else ""
 	for k: int in _detail:
 		_detail[k].theme_type_variation = "Primary" if k == int(Save.option("lines", 1200)) else ""

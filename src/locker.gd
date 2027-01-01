@@ -3,25 +3,6 @@ extends Control
 ## The stationery cupboard: the main weapon for the run, and everything else one may find on the way. Locked weapons can be looked at and say which promotion opens them.
 signal chosen(weapon: int)
 signal closed
-## What each thing of the backpack does, in one line.
-const ABOUT := {
-	"revolver": "Always with you, and it never runs out. It takes over when the main weapon is empty.",
-	"extinguisher": "A cold cloud that slows and pushes back. Left on the floor, one shot makes it explode.",
-	"bat": "Short reach, long flight. The third hit in a row counts double.",
-	"axe": "The strongest hit there is, for whoever can stand that close. Takes limbs off.",
-	"electric": "Shocks and stuns whoever walks on it. Works better on a wet floor.",
-	"mine": "Goes off under the first foot. Staples everywhere.",
-	"water": "Slows them down, and carries electricity.",
-	"oil": "They slip and fall. It also burns very well.",
-	"tacks": "Small damage at every step, and a slower step.",
-	"tripwire": "Drops whoever crosses it, eight times.",
-	"copybomb": "A wide blast. Keep your distance, and your colleagues' too.",
-	"vending": "Falls on whoever comes near. Exact change only.",
-	"fan": "Cuts and pushes back whoever touches it.",
-	"sentry": "Shoots by itself for forty seconds.",
-	"decoy": "Rings until they break it. They all want to answer.",
-	"laser": "A beam that burns whoever crosses it.",
-}
 
 var now := 1
 var buttons := {}                  # weapon index -> Button
@@ -34,13 +15,13 @@ var _shown := -1
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Issued equipment", "Stationery cupboard", "One weapon for the whole run. The revolver always comes with you.")
+	var body := Ui.page(self, L10n.text("office.equipment"), L10n.text("locker.title"), L10n.text("locker.sub"))
 	var tabs := Ui.row(body.get_parent(), 10)             # beside the title: the list needs all the height
 	body.get_parent().move_child(tabs, 2)
 	var title: Label = body.get_parent().get_child(3)
 	title.reparent(tabs)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for d: Array in [["Main weapons", _mains], ["Found on the way", _finds]]:
+	for d: Array in [[L10n.text("locker.mains"), _mains], [L10n.text("locker.finds"), _finds]]:
 		var b := Ui.button(tabs, d[0], d[1], "", 44)
 		b.custom_minimum_size.x = 240
 		_tabs.append(b)
@@ -60,7 +41,7 @@ func _ready() -> void:
 	pad.add_theme_constant_override("margin_right", 9)
 	sc.add_child(pad)
 	_list = Ui.col(pad, 5)
-	Ui.button(left, "Back", closed.emit, "", 46)
+	Ui.button(left, L10n.text("common.back"), closed.emit, "", 46)
 	var mid := Ui.col(h, 14)
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := PanelContainer.new()
@@ -103,7 +84,7 @@ func _mains() -> void:
 func _mark() -> void:
 	for i: int in buttons:
 		var free := Arsenal.allowed(i, Save.points())
-		buttons[i].text = DB.WEAPONS[i].name
+		buttons[i].text = DB.called(i)
 		buttons[i].theme_type_variation = "RowOn" if i == now else "Row"
 		buttons[i].icon = null
 		if not free:
@@ -125,18 +106,18 @@ func _show(i: int) -> void:
 	var d := DB.WEAPONS[i]
 	var free := Arsenal.allowed(i, Save.points())
 	_stage.prop(d.id)
-	_head(d.name, "Yours for the next run" if i == now else "Available" if free else "Opens with a promotion", Ui.GREEN if free else Ui.AMBER, d.note + ".")
+	_head(DB.called(i), L10n.text("locker.yours" if i == now else "locker.free" if free else "locker.locked"), Ui.GREEN if free else Ui.AMBER, L10n.of("weapon", d.id, "note") + ".")
 	var every := func(i2: int) -> float: return DB.WEAPONS[i2].dmg * DB.WEAPONS[i2].pellets
-	for r: Array in [["Damage", "%s%s" % [Balance.num(d.dmg), " x %d" % d.pellets if d.pellets > 1 else ""], sqrt(every.call(i) / 280.0)],
-			["Shots per second", "%.1f" % (1.0 / _beat(i)), sqrt((1.0 / _beat(i)) / 20.0)], ["Magazine", str(d.mag), sqrt(d.mag / 120.0)],
-			["Reload", "%.1f s" % d.reload, 1.0 / d.reload], ["Range", "%s m" % Balance.num(d.range), d.range / 30.0], ["Rounds in all", str(Arsenal.most(i)), sqrt(Arsenal.most(i) / 540.0)]]:
+	for r: Array in [[L10n.text("locker.damage"), "%s%s" % [L10n.compact(d.dmg), " x %d" % d.pellets if d.pellets > 1 else ""], sqrt(every.call(i) / 280.0)],
+			[L10n.text("locker.rate"), L10n.num(1.0 / _beat(i), 1), sqrt((1.0 / _beat(i)) / 20.0)], [L10n.text("locker.mag"), str(d.mag), sqrt(d.mag / 120.0)],
+			[L10n.text("locker.reload"), L10n.seconds(d.reload, 1), 1.0 / d.reload], [L10n.text("locker.range"), L10n.text("unit.metres", {"n": L10n.compact(d.range)}), d.range / 30.0], [L10n.text("locker.rounds"), str(Arsenal.most(i)), sqrt(Arsenal.most(i) / 540.0)]]:
 		Ui.meter(_side, r[0], r[1], r[2])
 	Ui.gap(_side)
 	if free:
-		var b := Ui.button(_side, "Equipped" if i == now else "Equip", _equip.bind(i), "" if i == now else "Primary")
+		var b := Ui.button(_side, L10n.text("locker.equipped" if i == now else "locker.equip"), _equip.bind(i), "" if i == now else "Primary")
 		b.disabled = i == now
 	else:
-		Ui.words(_side, "%s, at %s points" % [Balance.RANKS[d.rank][1], Balance.num(Balance.RANKS[d.rank][0])], 21, Ui.AMBER)
+		Ui.words(_side, L10n.text("locker.opens_at", {"rank": Balance.title(d.rank), "points": L10n.num(Balance.RANKS[d.rank])}), 21, Ui.AMBER)
 	_gadgets(i)
 
 
@@ -159,10 +140,10 @@ func _gadgets(i: int) -> void:
 		v.add_theme_constant_override("separation", 4)
 		var h := Ui.row(v, 8)
 		Ui.icon(h, i, k, 30, Ui.AMBER if last else Ui.BLUE)
-		var t := Ui.words(h, g.name, 18, Ui.AMBER if last else Ui.PAPER)
+		var t := Ui.words(h, L10n.of("gadget", g.id), 18, Ui.AMBER if last else Ui.PAPER)
 		t.add_theme_font_override("font", Ui.bold())
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		Ui.words(v, g.what, 16, Ui.MUTED)
+		Ui.words(v, L10n.of("gadget", g.id, "what"), 16, Ui.MUTED)
 
 
 # ---------- everything else ----------
@@ -171,10 +152,10 @@ func _finds() -> void:
 	_what.visible = false
 	var first: Button
 	var melee := DB.WEAPONS.filter(func(d: Dictionary) -> bool: return d.get("melee", false))
-	for g: Array in [["In your pocket", [DB.WEAPONS[0]], "weapon"], ["Melee, until it breaks", melee, "weapon"], ["Traps", DB.TRAPS, "trap"], ["Bombs", DB.BOMBS, "bomb"]]:
-		Ui.label(_list, g[0], 17, Ui.BLUE, true)
+	for g: Array in [["locker.pocket", [DB.WEAPONS[0]], "weapon"], ["locker.melee", melee, "weapon"], ["locker.traps", DB.TRAPS, "trap"], ["locker.bombs", DB.BOMBS, "bomb"]]:
+		Ui.label(_list, L10n.text(g[0]), 17, Ui.BLUE, true)
 		for d: Dictionary in g[1]:
-			var b := Ui.button(_list, d.name, func() -> void: pass, "Row", 38)
+			var b := Ui.button(_list, L10n.of(g[2], d.id), func() -> void: pass, "Row", 38)
 			b.focus_entered.connect(_find.bind(d, g[2], b))
 			if first == null:
 				first = b
@@ -186,25 +167,24 @@ func _find(d: Dictionary, kind: String, b: Button) -> void:
 		if c is Button:
 			c.theme_type_variation = "RowOn" if c == b else "Row"
 	_stage.prop(d.get("prop", d.id), kind == "trap")
-	_head(d.name, {"weapon": "Sidearm" if d.id == "revolver" else "Melee: takes a place in the backpack", "trap": "Trap: takes a place in the backpack", "bomb": "Bomb: takes a place in the backpack"}[kind],
-		Ui.GREEN, ABOUT.get(d.id, str(d.get("tip", "")).left(1).to_upper() + str(d.get("tip", "")).substr(1) + "."))
+	_head(L10n.of(kind, d.id), L10n.text("locker.tag_sidearm" if d.id == "revolver" else "locker.tag_" + kind), Ui.GREEN, L10n.text("about." + d.id))
 	if d.get("dmg", 0.0) > 0.0:
-		Ui.meter(_side, "Damage", Balance.num(d.dmg), sqrt(d.dmg / 320.0))
+		Ui.meter(_side, L10n.text("locker.damage"), L10n.compact(d.dmg), sqrt(d.dmg / 320.0))
 	if d.get("radius", 0.0) > 0.0:
-		Ui.meter(_side, "Blast", "%.1f m" % d.radius, d.radius / 4.0)
+		Ui.meter(_side, L10n.text("locker.blast"), L10n.text("unit.metres", {"n": L10n.num(d.radius, 1)}), d.radius / 4.0)
 	if kind == "weapon" and d.id != "revolver":
-		Ui.meter(_side, "Lasts", "%d %s" % [d.mag, "puffs" if d.id == "extinguisher" else "hits"], sqrt(d.mag / 160.0))
+		Ui.meter(_side, L10n.text("locker.lasts"), L10n.text("locker.puffs" if d.id == "extinguisher" else "locker.hits", {"n": d.mag}), sqrt(d.mag / 160.0))
 	if kind == "trap" and d.get("charges", 0) > 1:
-		Ui.meter(_side, "Lasts", "%d times" % d.charges, sqrt(d.charges / 60.0))
+		Ui.meter(_side, L10n.text("locker.lasts"), L10n.text("locker.times", {"n": d.charges}), sqrt(d.charges / 60.0))
 	if d.lvl > 1:
-		Ui.words(_side, "Found from floor %d on" % d.lvl, 19, Ui.AMBER)
+		Ui.words(_side, L10n.text("locker.found", {"n": d.lvl}), 19, Ui.AMBER)
 
 
 func _head(title: String, tag: String, col: Color, text: String) -> void:
 	for c in _side.get_children():
 		_side.remove_child(c)
 		c.queue_free()
-	Ui.words(_side, title, 30).add_theme_font_override("font", Ui.bold())
-	Ui.words(_side, tag, 18, col).add_theme_font_override("font", Ui.bold())
+	Ui.words(_side, title, 30, Ui.PAPER, true)
+	Ui.words(_side, tag, 18, col, true)
 	Ui.words(_side, text, 20, Ui.MUTED)
 	Ui.gap(_side).custom_minimum_size.y = 4

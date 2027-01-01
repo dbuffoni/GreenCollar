@@ -6,8 +6,8 @@ drag furniture into barricades, place traps and hold out against endless hordes:
 Ten floors of 4-5 rooms, ten zombie characters, 16 weapons, dismemberment, and a CEO to deal with on floors 5 and 10.
 
 ## Project instructions (for Claude)
-- **Language, permanent rule:** talk to the project owner in Italian. The software itself is English only, with British spelling: game texts, code,
-  comments, tests, logs, file names, documentation and commit messages. `tests/test_language.sh` fails if Italian comes back.
+- **Language, permanent rule:** talk to the project owner in Italian. The software itself is written in English, with British spelling: code, comments, tests, logs, file names,
+  documentation, commit messages and the original of every game text. Translations live only in `localization/`: `tests/test_language.sh` fails if Italian appears anywhere else.
 - Be direct; when there is a choice, give one reasoned recommendation. Game texts use dry corporate humour.
 - **In the Claude project** we discuss ideas, rules, balance and code: nothing can run there, so proposals must be marked as untested.
   **Claude Code**, on the local machine, changes the code, runs the tests and produces assets. A finished decision ends with a block to hand over:
@@ -94,11 +94,11 @@ gets one at random. Cards last for one run.
 **Points and career.** Kills are worth points for the whole team; the floor objective adds 20%. Points are divided among the players when the floor is
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
-**Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
-start asks for a name, then shows the orientation film and offers the training; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+**Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, language, career, choices and record of service. The first
+start asks for a language and a name, then shows the orientation film and offers the training; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
 write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
-`Save.newcomer()` is true until somebody has finished a run or cleared a floor. The film (`src/ui/film.gd`) is `assets/film/intro.ogv` (Ogg Theora, the only video Godot plays): it is **not in the repository**, and without it the game
-goes straight to the menu. What must be shown once (film, training) goes in `Save.ONCE`: ask
+`Save.newcomer()` is true until somebody has finished a run or cleared a floor. The film (`src/ui/film.gd`) is `assets/film/intro.ogv` (Ogg Theora, the only video Godot plays): it is **not in the repository**, and without it the same
+story is told on a page. Its captions are English: for the other languages `film.gd` lays translated ones over them, at the same seconds. A film of its own for a language is `intro.it.ogv` or `intro.fr.ogv`, captions included. What must be shown once (film, training) goes in `Save.ONCE`: ask
 with `Save.due(id)`, then `Save.mark(id)`, whether it was watched or skipped.
 
 **Objectives, memos, streaks** (`shift.gd`). Every floor has an optional objective and, from the second, an internal memo that changes the rules (lights off,
@@ -208,10 +208,20 @@ animation up close with their props, and P photographs the scene into `GreenColl
     $GODOT --path . -- trial=bat                                                          # hit test with that weapon
     $GODOT --path . -s res://tests/test_review.gd -- /folder Z04.A32@0.43 sheet=Z07       # photos and a full sheet
 
+## Languages
+English, Italian and French. The language belongs to the person, not to the computer or the team: it is chosen on the employment contract, and changed in the personnel file. Online, everybody reads their own.
+
+- Every text is a row of `localization/strings.csv` (key, English, Italian, French). In the code: `L10n.text("hud.waiting", {"n": 1, "of": 4})`, `L10n.plural("unit.points", n)`, `L10n.of("weapon", id)`; numbers through
+  `L10n.num`, `percent`, `seconds`. **Never write a text for players in the code.** After changing the file: `$GODOT --headless --path . --import`.
+- A new weapon, card or zombie needs its rows: `tests/test_locale.gd` lists what is missing, and also texts left in the code, empty placeholders, rows nobody reads, and anything that falls off the screen.
+- Names and tone: `localization/glossary.md`. Still English on purpose: developer mode, logs, what is painted on walls, objects and in the film.
+- `$GODOT --path . -- lang=it` shows a language without touching the save; `lang=pseudo` makes every text a third longer.
+
 ## Code (`src/`)
 - `balance.gd` every formula and pacing number; `db.gd` weapons, traps, zombies, furniture, characters and loot: **content is added here**.
 - `room.gd` a floor as pure data (0.5 m grid, generated from a seed, paths); `horde.gd` the simulation, on the server.
 - `world.gd` the game and the network: the host decides zombies, furniture, traps, damage, points and cards.
+- `locale.gd` (`L10n`) the languages.
 - `perks.gd` the 24 cards and the deck; `shift.gd` memos, objectives and streaks; `save.gd` profile, records and options in `user://save.cfg`.
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.

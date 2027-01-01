@@ -9,3 +9,6 @@ __pycache__/
 
 # The card of somebody's own server (src/net/card.gd): it says where their house is
 /server.txt
+
+# Made from localization/strings.csv when the project is imported
+localization/*.translation

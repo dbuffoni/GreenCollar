@@ -9,14 +9,15 @@ sleep 3
 G() { timeout 52 "$GODOT" --headless --path . -- "$@"; }
 for t in a b; do
   f=(ca="$T/fast/ca.crt" server=localhost:27910 invite="$T/code_$t" bot leave=1 speed=4)
-  G "${f[@]}" guest=create crew=2 called=Ann_$t drop=12 quit=184 >"$D/ann_$t" 2>&1 &
-  G "${f[@]}" guest=join called=Joe_$t drop=20,22,30 quit=180 >"$D/joe_$t" 2>&1 &
+  G "${f[@]}" guest=create crew=2 lang=it called=Ann_$t drop=12 quit=184 >"$D/ann_$t" 2>&1 &
+  G "${f[@]}" guest=join lang=fr called=Joe_$t drop=20,22,30 quit=180 >"$D/joe_$t" 2>&1 &
 done
 python3 tests/multiplayer/bad_line.py 27921 27920 75 15 2 51 27 36 >"$D/line" 2>&1 &
 b=(ca="$T/bad/ca.crt" server=localhost:27921 invite="$T/code_bad" bot leave=9999 quit=46)
-G "${b[@]}" guest=create crew=2 called=Ann >"$D/ann_bad" 2>&1 & G "${b[@]}" guest=join called=Joe >"$D/joe_bad" 2>&1 & wait
+G "${b[@]}" guest=create crew=2 called=Ann >"$D/ann_bad" 2>&1 & G "${b[@]}" guest=join lang=fr called=Joe >"$D/joe_bad" 2>&1 & wait
 rc=0; no() { echo "FAILED: $1"; rc=1; }
 grep -lE 'SCRIPT ERROR|sync_failed":[1-9]|SYNC mismatch|AMMO REFUSED' "$D"/* && no 'errors in the logs above'
+grep -l 'localization:' "$D"/* && no 'texts missing in the logs above'          # Ann reads Italian or English, Joe French, the server English
 [ "$(grep -c seat_resumed "$D/server_fast")" -ge 6 ] || no 'some dropped line did not come back'
 [ "$(grep -c seat_resumed "$D/server_bad")" = 2 ] || no 'nine seconds of darkness were too many'
 [ "$(grep -c '^OUTCOME' "$D/server_fast")" -ge 2 ] || no 'the two teams did not finish a floor each'

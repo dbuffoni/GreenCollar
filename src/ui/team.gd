@@ -19,17 +19,17 @@ var _others: Array[Button] = []
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Night shift", "Team assembly", "Up to four interns. Nobody has asked for more.")
+	var body := Ui.page(self, L10n.text("office.night"), L10n.text("team.title"), L10n.text("team.sub"))
 	var h := Ui.row(body)
-	var a := Ui.panel(h, "On your own")
-	Ui.words(a, "No colleagues to share the points with. Once per floor you get back up by yourself.", 20, Ui.MUTED)
+	var a := Ui.panel(h, L10n.text("team.alone"))
+	Ui.words(a, L10n.text("team.alone_what"), 20, Ui.MUTED)
 	Ui.gap(a)
-	alone = Ui.button(a, "Play alone", solo.emit, "Primary")
-	var b := Ui.panel(h, "On this network")
+	alone = Ui.button(a, L10n.text("team.play_alone"), solo.emit, "Primary")
+	var b := Ui.panel(h, L10n.text("team.lan"))
 	var here := addresses()
-	Ui.words(b, "Your computer hosts. Colleagues join at any moment at:\n" + (here if here != "" else "no local network found"), 20, Ui.MUTED)
+	Ui.words(b, L10n.text("team.lan_what") + "\n" + (here if here != "" else L10n.text("team.no_lan")), 20, Ui.MUTED)
 	Ui.gap(b)
-	_others.append(Ui.button(b, "Host local game", host.emit))
+	_others.append(Ui.button(b, L10n.text("team.host"), host.emit))
 	var r := Ui.row(b, 10)
 	ip = LineEdit.new()
 	ip.text = Save.option("address", "127.0.0.1")
@@ -38,26 +38,26 @@ func _ready() -> void:
 	ip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(ip)
 	ip.text_submitted.connect(func(_t: String) -> void: _enter())
-	enter = Ui.button(r, "Join", _enter)
+	enter = Ui.button(r, L10n.text("team.join"), _enter)
 	enter.custom_minimum_size.x = 120
-	var c := Ui.panel(h, "Online")
-	Ui.words(c, "Through a server, wherever your colleagues are. An invitation code is all they need.", 20, Ui.MUTED)
+	var c := Ui.panel(h, L10n.text("team.online"))
+	Ui.words(c, L10n.text("team.online_what"), 20, Ui.MUTED)
 	Ui.gap(c)
-	_others.append(Ui.button(c, "Create online game", online.emit.bind(true)))
-	_others.append(Ui.button(c, "Join online game", online.emit.bind(false)))
+	_others.append(Ui.button(c, L10n.text("team.create"), online.emit.bind(true)))
+	_others.append(Ui.button(c, L10n.text("team.join_online"), online.emit.bind(false)))
 	for x: Control in [a, b, c]:
 		x.get_parent().custom_minimum_size.y = 330
 	var who := Ui.row(Ui.panel(body), 60)
-	for d: Array in [["Clocking in", Save.name_of() if Save.name_of() != "" else "Nobody in particular", Save.rank()], ["Character", DB.HEROES[hero].name, DB.HEROES[hero].perk],
-			["Weapon", DB.WEAPONS[weapon].name, "and the revolver, always"]]:
+	for d: Array in [[L10n.text("team.clocking"), Save.name_of() if Save.name_of() != "" else L10n.text("common.nobody"), Save.rank()], [L10n.text("team.character"), L10n.of("hero", DB.HEROES[hero].code), L10n.of("hero", DB.HEROES[hero].code, "perk")],
+			[L10n.text("team.weapon"), DB.called(weapon), L10n.text("team.revolver")]]:
 		var v := Ui.col(who, 2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		Ui.label(v, d[0], 17, Ui.BLUE, true)
 		Ui.label(v, d[1], 26, Ui.PAPER, true)
-		Ui.label(v, d[2], 19, Ui.MUTED)
+		Ui.words(v, d[2], 19, Ui.MUTED)
 	note = Ui.words(body, "", 22, Ui.AMBER)
 	Ui.gap(body)
-	var back := Ui.button(body, "Back", closed.emit)
+	var back := Ui.button(body, L10n.text("common.back"), closed.emit)
 	back.custom_minimum_size.x = 260
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	alone.grab_focus()
@@ -78,7 +78,7 @@ func _enter() -> void:
 func connecting(on: bool, text: String) -> void:
 	busy = on
 	note.text = text
-	enter.text = "Cancel" if on else "Join"
+	enter.text = L10n.text("common.cancel") if on else L10n.text("team.join")
 	alone.disabled = on
 	ip.editable = not on
 	for b in _others:

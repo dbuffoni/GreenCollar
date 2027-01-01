@@ -173,14 +173,32 @@ static func name_of(who := 0) -> String:
 	return clean(read("who", "name", "", who))
 
 
-static func rename(text: String) -> void:
+## locale: only for somebody who had neither a name nor a language.
+static func rename(text: String, locale := "") -> void:
 	if clean(text) != "":
 		_put("who", "name", clean(text))
+		if locale != "":
+			_put("who", "language", L10n.normalize(locale))
 		write()
 
 
+## The language of a person; English if they never chose, or if what is written makes no sense. It never goes to a server.
+static func language(who := 0) -> String:
+	return L10n.normalize(read("who", "language", "", who))
+
+
+## False for people of before the game spoke other languages: they are asked once (main.gd).
+static func has_language(who := 0) -> bool:
+	return L10n.supported(read("who", "language", "", who))
+
+
+static func set_language(locale: String) -> void:
+	_put("who", "language", L10n.normalize(locale))
+	write()
+
+
 ## Signs on a new person and makes them the active one. 0 if there is no place left or no name.
-static func hire(text: String) -> int:
+static func hire(text: String, locale := "en") -> int:
 	if not off:
 		_state().staff = null                        # the places taken by another window count too
 	var all := people()
@@ -190,6 +208,7 @@ static func hire(text: String) -> int:
 	while all.has(i):
 		i += 1
 	staff().set_value("%d.who" % i, "name", clean(text))
+	staff().set_value("%d.who" % i, "language", L10n.normalize(locale))
 	staff().set_value("%d.who" % i, "since", int(Time.get_unix_time_from_system()))
 	_state().touched[i] = true
 	choose(i)
@@ -304,7 +323,7 @@ static func set_benefits(b: Array) -> void:
 
 
 static func rank(who := 0) -> String:
-	return Balance.RANKS[Balance.rank(points(who))][1]
+	return Balance.title(Balance.rank(points(who)))
 
 
 # ---------- options ----------
@@ -321,12 +340,8 @@ static func set_option(k: String, v: Variant) -> void:
 
 
 # ---------- texts ----------
-## 7380 -> "2 h 3 min"
-static func hours(secs: int) -> String:
-	return "%d min" % (secs / 60) if secs < 3600 else "%s h %d min" % [Balance.num(secs / 3600), secs / 60 % 60]
-
-
 static func summary() -> String:
 	if newcomer():
-		return "First day at work: %s" % rank()
-	return "%s   |   %s points   |   best floor %d   |   zombies %s   |   roof reached %d" % [rank(), Balance.num(points()), num("best_floor"), Balance.num(num("zombies")), num("escapes")]
+		return L10n.text("save.first_day", {"rank": rank()})
+	return "   |   ".join([rank(), L10n.plural("unit.points", points()), L10n.text("register.best_floor", {"n": num("best_floor")}), L10n.text("save.zombies", {"n": L10n.num(num("zombies"))}),
+		L10n.text("save.roof", {"n": num("escapes")})])

@@ -1,5 +1,5 @@
 class_name Controls
-## Every command of the game in one place: what it is called, which keys and buttons give it, when it counts, and how it is written on screen.
+## Every command of the game in one place: which keys and buttons give it, when it counts, and how it is written on screen.
 ## A binding is a short text: "key:69" (physical key), "mouse:1", "joy:0", "axis:5:1" (axis and side). The rest of the game only knows the names of the actions.
 ## Saved in Save.option("controls"), on this computer only.
 const VERSION := 1
@@ -12,46 +12,48 @@ const ZONE := [5, 45]              # aim dead zone, percent
 ## in: moments in which the action counts. Two actions may share a key only if they never count at the same moment.
 ## free: hands empty; held: holding furniture; target: aiming an item or treating; prep: barricading. must: it can never be left without a key.
 const LIST: Array[Dictionary] = [
-	{"id": "up", "name": "Move up", "in": ["free", "held", "target"], "must": true, "keys": ["key:87", "key:4194320"], "pad": ["axis:1:-1"]},
-	{"id": "down", "name": "Move down", "in": ["free", "held", "target"], "must": true, "keys": ["key:83", "key:4194322"], "pad": ["axis:1:1"]},
-	{"id": "left", "name": "Move left", "in": ["free", "held", "target"], "must": true, "keys": ["key:65", "key:4194319"], "pad": ["axis:0:-1"]},
-	{"id": "right", "name": "Move right", "in": ["free", "held", "target"], "must": true, "keys": ["key:68", "key:4194321"], "pad": ["axis:0:1"]},
-	{"id": "aim_up", "name": "Aim up", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:3:-1"]},
-	{"id": "aim_down", "name": "Aim down", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:3:1"]},
-	{"id": "aim_left", "name": "Aim left", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:2:-1"]},
-	{"id": "aim_right", "name": "Aim right", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:2:1"]},
-	{"id": "fire", "name": "Shoot", "in": ["free", "target"], "must": true, "keys": ["mouse:1"], "pad": ["axis:5:1"]},
-	{"id": "sprint", "name": "Run", "in": ["free", "target"], "keys": ["key:4194325"], "pad": ["joy:9"], "classic": ["joy:7"]},
-	{"id": "use", "name": "Interact: grab, release, revive, exchange", "in": ["free", "held", "target"], "must": true, "keys": ["key:69"], "pad": ["joy:0"]},
-	{"id": "reload", "name": "Reload", "in": ["free"], "must": true, "keys": ["key:82"], "pad": ["joy:2"]},
-	{"id": "rotate", "name": "Rotate the furniture held", "in": ["held"], "must": true, "keys": ["key:82"], "pad": ["joy:2"]},
-	{"id": "kick", "name": "Kick: push back, topple", "in": ["free", "held"], "must": true, "keys": ["key:70"], "pad": ["joy:1"], "classic": ["joy:3"]},
-	{"id": "trap", "name": "Backpack item: hold to aim, release to use", "in": ["free", "target"], "must": true, "keys": ["mouse:2", "key:71"], "pad": ["axis:4:1"]},
-	{"id": "cancel", "name": "Cancel aiming or treatment", "in": ["target"], "must": true, "keys": ["key:4194305"], "pad": ["joy:1"]},
-	{"id": "next_trap", "name": "Next item", "in": ["free", "held", "target"], "must": true, "keys": ["key:84"], "pad": ["joy:3"], "classic": ["joy:12"]},
-	{"id": "slot1", "name": "Backpack slot 1", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:49"], "pad": []},
-	{"id": "slot2", "name": "Backpack slot 2", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:50"], "pad": []},
-	{"id": "slot3", "name": "Backpack slot 3", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:51"], "pad": []},
-	{"id": "ability", "name": "Active ability", "in": ["free", "target"], "must": true, "keys": ["key:32"], "pad": ["joy:10"], "classic": ["joy:11"]},
-	{"id": "cam_left", "name": "Turn the view left", "in": ["free", "held", "target"], "keys": ["key:81"], "pad": ["joy:13"], "classic": ["joy:9"]},
-	{"id": "cam_right", "name": "Turn the view right", "in": ["free", "held", "target"], "keys": ["key:67"], "pad": ["joy:14"], "classic": ["joy:10"]},
-	{"id": "zoom_in", "name": "Zoom in", "in": ["free", "held", "target"], "keys": ["mouse:4"], "pad": ["joy:11"], "classic": []},
-	{"id": "zoom_out", "name": "Zoom out", "in": ["free", "held", "target"], "keys": ["mouse:5"], "pad": ["joy:12"], "classic": []},
-	{"id": "ready", "name": "Ready, while barricading", "in": ["free", "held", "target"], "must": true, "keys": ["key:4194309", "key:4194310"], "pad": ["joy:8"], "classic": ["joy:13"]},
-	{"id": "team", "name": "Team status", "in": ["free", "held", "target"], "keys": ["key:4194306"], "pad": ["joy:4"], "classic": ["joy:14"]},
-	{"id": "ping", "name": "Signal: tap to mark, hold to choose", "in": ["free", "held", "target"], "keys": ["mouse:3"], "pad": []},
-	{"id": "help", "name": "Controls", "in": ["free", "held", "target"], "keys": ["key:72", "key:4194332"], "pad": [], "classic": ["joy:4"]},
-	{"id": "pause", "name": "Pause", "in": ["free", "held"], "must": true, "keys": ["key:4194305"], "pad": ["joy:6"]},
+	{"id": "up", "in": ["free", "held", "target"], "must": true, "keys": ["key:87", "key:4194320"], "pad": ["axis:1:-1"]},
+	{"id": "down", "in": ["free", "held", "target"], "must": true, "keys": ["key:83", "key:4194322"], "pad": ["axis:1:1"]},
+	{"id": "left", "in": ["free", "held", "target"], "must": true, "keys": ["key:65", "key:4194319"], "pad": ["axis:0:-1"]},
+	{"id": "right", "in": ["free", "held", "target"], "must": true, "keys": ["key:68", "key:4194321"], "pad": ["axis:0:1"]},
+	{"id": "aim_up", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:3:-1"]},
+	{"id": "aim_down", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:3:1"]},
+	{"id": "aim_left", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:2:-1"]},
+	{"id": "aim_right", "in": ["free", "held", "target"], "only": PAD, "must": true, "keys": [], "pad": ["axis:2:1"]},
+	{"id": "fire", "in": ["free", "target"], "must": true, "keys": ["mouse:1"], "pad": ["axis:5:1"]},
+	{"id": "sprint", "in": ["free", "target"], "keys": ["key:4194325"], "pad": ["joy:9"], "classic": ["joy:7"]},
+	{"id": "use", "in": ["free", "held", "target"], "must": true, "keys": ["key:69"], "pad": ["joy:0"]},
+	{"id": "reload", "in": ["free"], "must": true, "keys": ["key:82"], "pad": ["joy:2"]},
+	{"id": "rotate", "in": ["held"], "must": true, "keys": ["key:82"], "pad": ["joy:2"]},
+	{"id": "kick", "in": ["free", "held"], "must": true, "keys": ["key:70"], "pad": ["joy:1"], "classic": ["joy:3"]},
+	{"id": "trap", "in": ["free", "target"], "must": true, "keys": ["mouse:2", "key:71"], "pad": ["axis:4:1"]},
+	{"id": "cancel", "in": ["target"], "must": true, "keys": ["key:4194305"], "pad": ["joy:1"]},
+	{"id": "next_trap", "in": ["free", "held", "target"], "must": true, "keys": ["key:84"], "pad": ["joy:3"], "classic": ["joy:12"]},
+	{"id": "slot1", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:49"], "pad": []},
+	{"id": "slot2", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:50"], "pad": []},
+	{"id": "slot3", "in": ["free", "held", "target"], "only": KEYS, "keys": ["key:51"], "pad": []},
+	{"id": "ability", "in": ["free", "target"], "must": true, "keys": ["key:32"], "pad": ["joy:10"], "classic": ["joy:11"]},
+	{"id": "cam_left", "in": ["free", "held", "target"], "keys": ["key:81"], "pad": ["joy:13"], "classic": ["joy:9"]},
+	{"id": "cam_right", "in": ["free", "held", "target"], "keys": ["key:67"], "pad": ["joy:14"], "classic": ["joy:10"]},
+	{"id": "zoom_in", "in": ["free", "held", "target"], "keys": ["mouse:4"], "pad": ["joy:11"], "classic": []},
+	{"id": "zoom_out", "in": ["free", "held", "target"], "keys": ["mouse:5"], "pad": ["joy:12"], "classic": []},
+	{"id": "ready", "in": ["free", "held", "target"], "must": true, "keys": ["key:4194309", "key:4194310"], "pad": ["joy:8"], "classic": ["joy:13"]},
+	{"id": "team", "in": ["free", "held", "target"], "keys": ["key:4194306"], "pad": ["joy:4"], "classic": ["joy:14"]},
+	{"id": "ping", "in": ["free", "held", "target"], "keys": ["mouse:3"], "pad": []},
+	{"id": "help", "in": ["free", "held", "target"], "keys": ["key:72", "key:4194332"], "pad": [], "classic": ["joy:4"]},
+	{"id": "pause", "in": ["free", "held"], "must": true, "keys": ["key:4194305"], "pad": ["joy:6"]},
 ]
 const RESERVED := ["key:4194334", "key:4194335", "key:4194336", "key:4194337", "key:4194343", "key:4194328", "key:4194326", "key:4194327"]      # F3 to F6, F12, Alt, Control, system key
-## Names of the buttons for each family of controllers, by number.
+## Names of the buttons for each family of controllers, by number: what is printed on them, or a text of key.* for what is not a word of the maker.
 const BUTTONS := {
-	"xbox": ["A", "B", "X", "Y", "View", "Guide", "Menu", "L3", "R3", "LB", "RB", "D-pad up", "D-pad down", "D-pad left", "D-pad right"],
-	"playstation": ["Cross", "Circle", "Square", "Triangle", "Create", "PS", "Options", "L3", "R3", "L1", "R1", "D-pad up", "D-pad down", "D-pad left", "D-pad right"],
-	"generic": ["South", "East", "West", "North", "Select", "Home", "Start", "L3", "R3", "L1", "R1", "D-pad up", "D-pad down", "D-pad left", "D-pad right"],
+	"xbox": ["A", "B", "X", "Y", "View", "Guide", "Menu", "L3", "R3", "LB", "RB", "pad_up", "pad_down", "pad_left", "pad_right"],
+	"playstation": ["cross", "circle", "square", "triangle", "Create", "PS", "Options", "L3", "R3", "L1", "R1", "pad_up", "pad_down", "pad_left", "pad_right"],
+	"generic": ["south", "east", "west", "north", "Select", "Home", "Start", "L3", "R3", "L1", "R1", "pad_up", "pad_down", "pad_left", "pad_right"],
 }
 const TRIGGERS := {"xbox": ["LT", "RT"], "playstation": ["L2", "R2"], "generic": ["L2", "R2"]}
-const MOUSE := {1: "Left click", 2: "Right click", 3: "Middle click", 4: "Wheel up", 5: "Wheel down", 8: "Mouse 4", 9: "Mouse 5"}
+## Keys with a word on them, which changes with the language of whoever plays. Letters and signs are what is printed on this keyboard.
+const KEYCAPS := {KEY_ESCAPE: "esc", KEY_SPACE: "space", KEY_ENTER: "enter", KEY_KP_ENTER: "kp_enter", KEY_TAB: "tab", KEY_SHIFT: "shift", KEY_BACKSPACE: "backspace", KEY_DELETE: "delete",
+	KEY_INSERT: "insert", KEY_HOME: "home", KEY_END: "end", KEY_PAGEUP: "page_up", KEY_PAGEDOWN: "page_down", KEY_CAPSLOCK: "caps", KEY_UP: "up", KEY_DOWN: "down", KEY_LEFT: "left", KEY_RIGHT: "right"}
 const FAMILIES := ["auto", "keyboard", "xbox", "playstation", "generic"]
 
 static var _now := {}                 # {"keys": {action: [bindings]}, "pad": {...}}
@@ -301,15 +303,18 @@ static func label(b: String) -> String:
 			if DisplayServer.get_name() != "headless" and code < KEY_SPECIAL:      # the letter printed on this keyboard, not on an American one
 				var here := DisplayServer.keyboard_get_keycode_from_physical(code)
 				code = here if here != KEY_NONE else code
-			return {KEY_ESCAPE: "Esc", KEY_KP_ENTER: "Keypad Enter", KEY_UP: "Up", KEY_DOWN: "Down", KEY_LEFT: "Left", KEY_RIGHT: "Right"}.get(code, OS.get_keycode_string(code))
-		"mouse": return MOUSE.get(int(p[1]), "Mouse %s" % p[1])
+			return L10n.text("key.%s" % KEYCAPS[code]) if KEYCAPS.has(code) else OS.get_keycode_string(code)
+		"mouse":
+			var n := int(p[1])
+			return L10n.text("key.mouse%d" % n) if n <= 5 else L10n.text("key.mouse_n", {"n": n - 4 if n >= 8 else n})      # the side buttons are 8 and 9 for the engine, 4 and 5 for people
 		"joy":
 			var l: Array = BUTTONS[family()]
-			return l[int(p[1])] if int(p[1]) < l.size() else "Button %s" % p[1]
+			var name: String = l[int(p[1])] if int(p[1]) < l.size() else ""
+			return L10n.text("key.button_n", {"n": p[1]}) if name == "" else name if name[0] == name[0].to_upper() else L10n.text("key." + name)
 		"axis":
 			if int(p[1]) >= 4:
-				return TRIGGERS[family()][int(p[1]) - 4] if int(p[1]) < 6 else "Axis %s" % p[1]
-			return "%s stick %s" % [["Left", "Right"][int(p[1]) / 2], [["left", "right"], ["up", "down"]][int(p[1]) % 2][int(p[2] == "1")]]
+				return TRIGGERS[family()][int(p[1]) - 4] if int(p[1]) < 6 else L10n.text("key.axis_n", {"n": p[1]})
+			return L10n.text("key.stick%s_%d" % [p[1], int(p[2] == "1")])
 	return "?"
 
 
@@ -326,15 +331,15 @@ static func glyph(id: String, dev := "") -> String:
 		dev = PAD if pad_shown() else KEYS
 	if id in ["move", "aim"]:
 		if dev == KEYS and id == "aim":
-			return "Mouse"
+			return L10n.text("key.mouse")
 		var four: Array = ["up", "left", "down", "right"].map(func(d: String) -> String: return ("aim_" if id == "aim" else "") + d)
 		var all: Array = four.map(func(d: String) -> String: return label(bound(dev, d)[0]))
 		if dev == PAD:
-			var stick := "Left stick" if all[0].begins_with("Left stick") else "Right stick"
-			return stick if all.all(func(t: String) -> bool: return t.begins_with(stick)) else " ".join(all)
+			var axes: Array = four.map(func(d: String) -> int: return int(bound(dev, d)[0].get_slice(":", 1)) / 2 if bound(dev, d)[0].begins_with("axis:") else -1)
+			return L10n.text("key.stick_left" if axes[0] == 0 else "key.stick_right") if axes[0] in [0, 1] and axes.count(axes[0]) == 4 else " ".join(all)
 		return "".join(all) if all.all(func(t: String) -> bool: return t.length() == 1) else " ".join(all)
 	if id == "ping" and dev == PAD and bound(PAD, "ping").is_empty() and not bound(PAD, "team").is_empty():
-		return "Hold " + label(bound(PAD, "team")[0])
+		return L10n.text("key.hold", {"key": label(bound(PAD, "team")[0])})
 	var b := bound(dev, id)
 	return label(b[0]) if not b.is_empty() else ""
 
@@ -343,7 +348,8 @@ static func glyph(id: String, dev := "") -> String:
 static func all_of(id: String, dev: String) -> String:
 	if id in ["move", "aim"] or id == "ping" and dev == PAD:
 		return glyph(id, dev)
-	return " or ".join(bound(dev, id).map(func(b: String) -> String: return label(b)))
+	var b: Array = bound(dev, id).map(func(x: String) -> String: return label(x))
+	return L10n.text("key.or", {"a": b[0], "b": b[1]}) if b.size() == 2 else "".join(b)
 
 
 # ---------- reading the hands ----------

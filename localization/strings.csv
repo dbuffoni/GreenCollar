@@ -1,0 +1,1126 @@
+keys,en,it,fr
+common.back,Back,Indietro,Retour
+common.cancel,Cancel,Annulla,Annuler
+common.on,On,Sì,Oui
+common.off,Off,No,Non
+common.sure,Sure?,Sicuro?,Vraiment ?
+common.ready,Ready,Tutto pronto,Prêt
+common.settings,Settings,Impostazioni,Paramètres
+common.nobody,Nobody in particular,Nessuno in particolare,Personne en particulier
+common.no_name,No name,Senza nome,Sans nom
+common.none_yet,None yet,Ancora nessuno,Aucun pour l'instant
+common.leave_team,Leave the team,Lascia la squadra,Quitter l'équipe
+common.of,{n} of {of},{n} di {of},{n} sur {of}
+common.done,Done,Fatto,Fait
+common.not_done,Not done,Non raggiunto,Non atteint
+common.training,Employee training,Formazione del personale,Formation du personnel
+common.handbook,Company handbook,Manuale aziendale,Manuel de l'entreprise
+common.looking,Looking for it...,Lo sto cercando...,Recherche en cours...
+common.connecting,Connecting...,Connessione in corso...,Connexion en cours...
+common.reconnecting,Reconnecting...,Riconnessione in corso...,Reconnexion en cours...
+unit.percent,{n}%,{n}%,{n} %
+unit.seconds,{n} s,{n} s,{n} s
+unit.metres,{n} m,{n} m,{n} m
+unit.min,{n} min,{n} min,{n} min
+unit.hours,{h} h {m} min,{h} h {m} min,{h} h {m} min
+unit.points.one,{n} point,{n} punto,{n} point
+unit.points.other,{n} points,{n} punti,{n} points
+unit.vouchers.one,{n} voucher,{n} buono,{n} bon
+unit.vouchers.other,{n} vouchers,{n} buoni,{n} bons
+page.stamp,PROJECT EVERGREEN  •  INTERNAL USE ONLY,PROGETTO EVERGREEN  •  SOLO PER USO INTERNO,PROJET EVERGREEN  •  USAGE INTERNE UNIQUEMENT
+office.hr,Human resources,Risorse umane,Ressources humaines
+office.portal,Employee portal,Portale del personale,Portail du personnel
+office.night,Night shift,Turno di notte,Équipe de nuit
+office.reference,Reference,Consultazione,Documentation
+office.supply,Supply department,Ufficio acquisti,Service des achats
+office.review,Performance review,Valutazione del rendimento,Évaluation des performances
+office.recruitment,Recruitment office,Ufficio selezione,Service du recrutement
+office.equipment,Issued equipment,Dotazione di servizio,Équipement fourni
+office.records,Personnel records,Archivio del personale,Archives du personnel
+office.file,Personnel file,Fascicolo personale,Dossier du personnel
+office.evacuation,Evacuation,Evacuazione,Évacuation
+office.incident,Incident report,Rapporto sull'incidente,Rapport d'incident
+register.title,New hire,Nuova assunzione,Nouvelle recrue
+register.badge,Name badge,Cartellino,Badge nominatif
+register.intro,Head office only keeps numbers. Your colleagues may prefer a name.,La sede centrale conserva solo numeri. I colleghi potrebbero preferire un nome.,Le siège ne conserve que des numéros. Vos collègues préféreront peut-être un nom.
+register.language,Language,Lingua,Langue
+register.contract,Employment contract,Contratto di lavoro,Contrat de travail
+register.terms,"The undersigned accepts night shifts, stairs and whatever is on them. The remaining forty pages are available on request.","Chi firma accetta turni di notte, scale e tutto ciò che vi si trova sopra. Le restanti quaranta pagine sono disponibili su richiesta.","La personne soussignée accepte le travail de nuit, les escaliers et tout ce qui s'y trouve. Les quarante pages restantes sont disponibles sur demande."
+register.name,Your name,Il tuo nome,Votre nom
+register.sign,Sign the contract,Firma il contratto,Signez le contrat
+register.sign_blank,"Sign without reading, or a name","Firma senza leggere, e senza nome","Signez sans lire, et sans nom"
+register.privacy,It stays on this computer. Only the people you play online with can see your name.,Resta su questo computer. Il nome lo vede solo chi gioca online con te.,Tout reste sur cet ordinateur. Seules les personnes qui jouent en ligne avec vous voient votre nom.
+register.number,Intern {n},Stagista {n},Stagiaire {n}
+register.clock_in,Who is clocking in?,Chi entra in servizio?,Qui prend son service ?
+register.clock_sub,"Everyone has their own career, character, language and record of service.","Ognuno ha la propria carriera, il proprio personaggio, la propria lingua e il proprio stato di servizio.","Chaque personne a sa carrière, son personnage, sa langue et ses états de service."
+register.first_day,first day at work,primo giorno di lavoro,premier jour de travail
+register.on_duty,{time} on duty,{time} in servizio,{time} de service
+register.best_floor,best floor {n},piano migliore {n},meilleur étage {n}
+register.dismiss,Dismiss,Licenzia,Licencier
+register.dismiss_sure,Sure? All is lost,Sicuro? Si perde tutto,Vraiment ? Tout sera perdu
+register.hire,Hire somebody new,Assumi qualcun altro,Embaucher quelqu'un d'autre
+register.full,No desks left: at most {n} people on this computer.,Scrivanie esaurite: al massimo {n} persone su questo computer.,Plus de bureau libre : {n} personnes au maximum sur cet ordinateur.
+language.offer,The game now speaks your language. Which one?,Il gioco ora parla la tua lingua. Quale?,Le jeu parle maintenant votre langue. Laquelle ?
+save.first_day,First day at work: {rank},Primo giorno di lavoro: {rank},Premier jour de travail : {rank}
+save.zombies,zombies {n},zombi {n},zombies {n}
+save.roof,roof reached {n},tetto raggiunto {n},toit atteint {n}
+portal.sub,Clean up the branch before the union finds out.,Ripulisci la filiale prima che lo scopra il sindacato.,Nettoyez la filiale avant que le syndicat ne l'apprenne.
+portal.start,Start night shift,Inizia il turno di notte,Commencer le service de nuit
+portal.directory,Employee directory,Elenco dei dipendenti,Annuaire du personnel
+portal.quit,Quit,Esci,Quitter
+portal.badge,On duty: {name},In servizio: {name},En service : {name}
+portal.badge_nobody,On duty: nobody in particular,In servizio: nessuno in particolare,En service : personne en particulier
+portal.picker,Recruitment office:  {name},Ufficio selezione:  {name},Recrutement :  {name}
+portal.locker,Stationery cupboard:  {weapon},Armadio cancelleria:  {weapon},Armoire à fournitures :  {weapon}
+portal.to_choose,Personnel file  ({n} to choose),Fascicolo personale  ({n} da scegliere),Dossier du personnel  ({n} à choisir)
+main.nobody,Nobody answers at that address,A quell'indirizzo non risponde nessuno,Personne ne répond à cette adresse
+main.host_left,The host closed the game,Chi ospitava ha chiuso la partita,L'hôte a fermé la partie
+main.port_busy,Port {port} is busy,La porta {port} è occupata,Le port {port} est occupé
+main.bad_address,That is not a valid address,Non è un indirizzo valido,Cette adresse n'est pas valide
+main.connecting,Connecting to {address}...,Connessione a {address}...,Connexion à {address}...
+main.photo,Screenshot saved,Schermata salvata,Capture d'écran enregistrée
+film.skip,Skip,Salta,Passer
+film.continue,Continue,Continua,Continuer
+film.captions_on,Translated captions: on,Sottotitoli tradotti: sì,Sous-titres traduits : oui
+film.captions_off,Translated captions: off,Sottotitoli tradotti: no,Sous-titres traduits : non
+film.title,Welcome to Overmore,Benvenuti in Overmore,Bienvenue chez Overmore
+film.sub,The orientation film is missing. This is what it would have told you.,Il filmato di orientamento manca. Ecco che cosa avrebbe detto.,Le film d'accueil est introuvable. Voici ce qu'il vous aurait dit.
+film.cue1,"At Overmore, we believe in making the most of every hour.\nAll 24 of them.",In Overmore crediamo nel valore di ogni singola ora.\nDi tutte e 24.,"Chez Overmore, nous croyons que chaque heure compte.\nToutes les 24."
+film.cue2,So we developed Project Evergreen:\na modified coffee to keep our people at work.,Così abbiamo creato il Progetto Evergreen:\nun caffè modificato per trattenere il personale al lavoro.,Nous avons donc créé le Projet Evergreen :\nun café modifié pour garder notre personnel au travail.
+film.cue3,We sent it to one of our branches.\nA small pilot with ambitious targets.,Lo abbiamo spedito a una delle nostre filiali.\nUn piccolo progetto pilota con obiettivi ambiziosi.,Nous l'avons envoyé à l'une de nos filiales.\nUn petit projet pilote aux objectifs ambitieux.
+film.cue4,The response was extraordinary.,La risposta è stata straordinaria.,L'accueil a été extraordinaire.
+film.cue5,Our employees no longer felt the need to go home.\nProductivity was through the roof.,I dipendenti non sentivano più il bisogno di tornare a casa.\nLa produttività era alle stelle.,Nos employés n'éprouvaient plus le besoin de rentrer chez eux.\nLa productivité crevait le plafond.
+film.cue6,They worked themselves to death.\nA regrettable side effect.,Si sono ammazzati di lavoro.\nUno spiacevole effetto collaterale.,Ils se sont tués à la tâche.\nUn effet secondaire regrettable.
+film.cue6.mild,They worked until they dropped.\nA regrettable side effect.,Hanno lavorato fino allo sfinimento.\nUno spiacevole effetto collaterale.,Ils ont travaillé jusqu'à l'épuisement.\nUn effet secondaire regrettable.
+film.cue7,"Fortunately, they got back up.\nAttendance figures remained excellent.",Per fortuna si sono rialzati.\nI dati sulle presenze sono rimasti eccellenti.,"Heureusement, ils se sont relevés.\nLes chiffres de présence sont restés excellents."
+film.cue8,"They did, however, become somewhat difficult to manage.",Sono però diventati un po' difficili da gestire.,Ils sont toutefois devenus un peu difficiles à gérer.
+film.cue9,We have classified the situation as a minor operational issue.,Abbiamo classificato la situazione come un piccolo problema operativo.,Nous avons classé la situation comme un incident d'exploitation mineur.
+film.cue10,We simply need to restore control of the branch\nbefore the union finds out.,Basta riprendere il controllo della filiale\nprima che lo scopra il sindacato.,Il suffit de reprendre le contrôle de la filiale\navant que le syndicat ne l'apprenne.
+film.cue11,A straightforward assignment.\nPerfect for our new HR interns.,Un incarico semplice.\nPerfetto per i nostri nuovi stagisti delle Risorse Umane.,Une mission toute simple.\nIdéale pour nos nouveaux stagiaires RH.
+film.cue12,Your project objective is simple: clear all ten floors.\nYou start tonight.,Il tuo obiettivo è semplice: ripulire tutti e dieci i piani.\nSi comincia stanotte.,Votre objectif est simple : nettoyer les dix étages.\nVous commencez ce soir.
+film.cue13,"Should anyone find out, we will deny ever sending you.","Se qualcuno lo scoprisse, negheremo di averti mai mandato.","Si quelqu'un l'apprend, nous nierons vous avoir envoyé là-bas."
+film.cue14,Welcome to Overmore.,Benvenuti in Overmore.,Bienvenue chez Overmore.
+induction.title,Mandatory Employee Training,Formazione obbligatoria del personale,Formation obligatoire du personnel
+induction.sub,“Survival is not mandatory. Training is.”,“Sopravvivere non è obbligatorio. La formazione sì.”,"« Survivre n'est pas obligatoire. La formation, si. »"
+induction.done,Orientation complete,Orientamento completato,Accueil terminé
+induction.done_sub,You are now qualified to be underqualified.,Ora hai tutti i requisiti per non averne abbastanza.,Votre manque de qualification est désormais certifié.
+induction.continue,Continue to Employee Portal,Vai al portale del personale,Continuer vers le portail du personnel
+induction.replay,Replay training,Ripeti la formazione,Recommencer la formation
+induction.note,"About eight minutes, alone, with the real controls. Nothing here counts: no points, no records.","Circa otto minuti, da soli, con i comandi veri. Qui niente conta: né punti né primati.","Environ huit minutes, en solo, avec les vraies commandes. Rien ne compte ici : ni points ni records."
+induction.start,Start the training,Inizia la formazione,Commencer la formation
+induction.from,Continue from module {n},Continua dal modulo {n},Reprendre au module {n}
+induction.restart,Start from the beginning,Ricomincia da capo,Recommencer depuis le début
+induction.later,Not now,Non adesso,Pas maintenant
+induction.skip,Skip the training,Salta la formazione,Passer la formation
+induction.skip_sure,"Sure? It will not be offered again, but it stays in the portal","Sicuro? Non verrà più proposta, ma resta nel portale","Vraiment ? Elle ne sera plus proposée, mais reste dans le portail"
+pause.title,Coffee break,Pausa caffè,Pause café
+pause.resume,Resume,Riprendi,Reprendre
+pause.again,Restart this module,Ricomincia questo modulo,Recommencer ce module
+pause.skip_sure,Sure? It will not be offered again,Sicuro? Non verrà più proposta,Vraiment ? Elle ne sera plus proposée
+pause.leave_drill,Leave the training,Lascia la formazione,Quitter la formation
+pause.leave,Leave the shift,Lascia il turno,Quitter le service
+pause.leave_sure,Sure? The points of this floor are lost,Sicuro? I punti di questo piano andranno persi,Vraiment ? Les points de cet étage seront perdus
+pause.alone,The game is paused.,Il gioco è in pausa.,La partie est en pause.
+pause.online,"Online, the game goes on: find somewhere safe.",Online il gioco continua: mettiti al sicuro.,"En ligne, la partie continue : mettez-vous à l'abri."
+pause.address,Colleagues can join at: {address},I colleghi possono entrare da: {address},Vos collègues peuvent vous rejoindre à : {address}
+team.title,Team assembly,Formazione della squadra,Composition de l'équipe
+team.sub,Up to four interns. Nobody has asked for more.,Fino a quattro stagisti. Nessuno ne ha chiesti di più.,Jusqu'à quatre stagiaires. Personne n'en a demandé davantage.
+team.alone,On your own,In solitaria,En solo
+team.alone_what,No colleagues to share the points with. Once per floor you get back up by yourself.,Nessun collega con cui dividere i punti. Una volta per piano ti rialzi senza aiuto.,"Aucun collègue avec qui partager les points. Une fois par étage, vous vous relevez sans aide."
+team.play_alone,Play alone,Gioca da solo,Jouer en solo
+team.lan,On this network,Su questa rete,Sur ce réseau
+team.lan_what,Your computer hosts. Colleagues join at any moment at:,Ospita il tuo computer. I colleghi entrano quando vogliono da:,Votre ordinateur héberge la partie. Vos collègues la rejoignent à tout moment à :
+team.no_lan,no local network found,nessuna rete locale trovata,aucun réseau local trouvé
+team.host,Host local game,Ospita una partita locale,Héberger une partie locale
+team.join,Join,Entra,Rejoindre
+team.online,Online,Online,En ligne
+team.online_what,"Through a server, wherever your colleagues are. An invitation code is all they need.","Attraverso un server, ovunque siano i colleghi. Basta un codice di invito.","Par un serveur, où que soient vos collègues. Un code d'invitation leur suffit."
+team.create,Create online game,Crea una partita online,Créer une partie en ligne
+team.join_online,Join online game,Entra in una partita online,Rejoindre une partie en ligne
+team.clocking,Clocking in,Entra in servizio,Prend son service
+team.character,Character,Personaggio,Personnage
+team.weapon,Weapon,Arma,Arme
+team.revolver,"and the revolver, always","e il revolver, sempre","et le revolver, toujours"
+online.make_sub,"You open the lobby, the others come in with an invitation.","Tu apri la sala d'attesa, gli altri entrano con un invito.","Vous ouvrez le salon, les autres entrent avec une invitation."
+online.join_sub,Whoever opened the lobby has a code for you.,Chi ha aperto la sala d'attesa ha un codice per te.,La personne qui a ouvert le salon a un code pour vous.
+online.access,Access code of the server,Codice di accesso del server,Code d'accès du serveur
+online.access_what,"Ask whoever runs the server. It is not the invitation, and it is never saved.","Chiedilo a chi gestisce il server. Non è l'invito, e non viene mai salvato.","Demandez-le à la personne qui gère le serveur. Ce n'est pas l'invitation, et il n'est jamais enregistré."
+online.code_what,"Capitals, spaces and hyphens do not matter.","Maiuscole, spazi e trattini non contano.","Majuscules, espaces et tirets n'ont pas d'importance."
+online.show,Show it,Mostralo,Afficher
+online.server,Server,Server,Serveur
+online.hidden,"Your own address is only seen by the server, never by your colleagues.","Il tuo indirizzo lo vede solo il server, mai i colleghi.","Seul le serveur voit votre adresse, jamais vos collègues."
+online.network,Network settings,Impostazioni di rete,Paramètres réseau
+online.card_first,Paste the card of your server in the network settings first.,Prima incolla la scheda del server nelle impostazioni di rete.,Collez d'abord la fiche de votre serveur dans les paramètres réseau.
+online.open,Open the lobby,Apri la sala d'attesa,Ouvrir le salon
+online.no_access,The access code is missing,Manca il codice di accesso,Il manque le code d'accès
+online.no_code,The invitation is missing,Manca l'invito,Il manque l'invitation
+online.bad_code,An invitation looks like GC-XXXX-XXXX,Un invito ha la forma GC-XXXX-XXXX,Une invitation ressemble à GC-XXXX-XXXX
+online.give_up,Give up and leave the shift,Rinuncia e lascia il turno,Abandonner et quitter le service
+online.holding,"The line went dead. Your place is kept for {seconds} more seconds, and nothing can touch you meanwhile.","È caduta la linea. Il tuo posto è riservato per altri {seconds} secondi, e intanto niente può toccarti.","La ligne est coupée. Votre place est gardée encore {seconds} secondes, et rien ne peut vous atteindre entre-temps."
+online.answers,{server} answers: {ms} ms,{server} risponde: {ms} ms,{server} répond : {ms} ms
+net.unavailable,Server unavailable,Server non disponibile,Serveur indisponible
+net.insecure,Secure connection failed,Connessione sicura non riuscita,Échec de la connexion sécurisée
+net.timeout,Connection timed out,Tempo di connessione scaduto,Délai de connexion dépassé
+net.lost,Connection lost,Connessione persa,Connexion perdue
+net.version,Version mismatch: the game and the server must be updated together,Versioni diverse: il gioco e il server vanno aggiornati insieme,Versions différentes : le jeu et le serveur doivent être mis à jour ensemble
+net.access,That is not the access code of this server,Non è il codice di accesso di questo server,Ce n'est pas le code d'accès de ce serveur
+net.invitation,Invalid or expired invitation,Invito non valido o scaduto,Invitation invalide ou expirée
+net.full,Lobby full,Sala d'attesa al completo,Salon complet
+net.started,Shift already started,Il turno è già iniziato,Le service a déjà commencé
+net.busy,The server has no room for another shift,Il server non ha posto per un altro turno,Le serveur n'a plus de place pour un autre service
+net.slow,Too many attempts: wait a minute,Troppi tentativi: aspetta un minuto,Trop de tentatives : attendez une minute
+net.kicked,The supervisor has let you go,Il supervisore ti ha congedato,Le superviseur vous a remercié
+net.closing,Server restarting,Il server si sta riavviando,Le serveur redémarre
+net.unready,Not everyone is ready,Non tutti sono pronti,Tout le monde n'est pas prêt
+net.idle,The lobby closed: nobody started a shift,La sala d'attesa è stata chiusa: nessuno ha iniziato un turno,Le salon a fermé : personne n'a commencé de service
+lobby.title,Lobby,Sala d'attesa,Salon
+lobby.sub,The supervisor starts the shift when everyone is ready.,Il supervisore inizia il turno quando tutti sono pronti.,Le superviseur lance le service quand tout le monde est prêt.
+lobby.invitation,Invitation,Invito,Invitation
+lobby.copy,Copy code,Copia il codice,Copier le code
+lobby.new,New code,Nuovo codice,Nouveau code
+lobby.start,Start shift,Inizia il turno,Commencer le service
+lobby.copied,Copied. Give it only to people you would share a lift with.,Copiato. Dallo solo a chi inviteresti in ascensore con te.,Copié. Ne le donnez qu'aux personnes avec qui vous prendriez l'ascenseur.
+lobby.unready,Not ready after all,"Anzi, non ancora","Finalement, pas encore"
+lobby.free,Free desk,Scrivania libera,Bureau libre
+lobby.boss_you,Supervisor (you),Supervisore (tu),Superviseur (vous)
+lobby.boss,Supervisor,Supervisore,Superviseur
+lobby.you,You,Tu,Vous
+lobby.colleague,Colleague,Collega,Collègue
+lobby.away,Connection lost: the desk is kept,Connessione persa: la scrivania resta riservata,Connexion perdue : le bureau est gardé
+lobby.ready,Ready,Si comincia,Prêt
+lobby.changing,Getting changed,Si sta cambiando,Se change
+lobby.kick,Let go,Congeda,Remercier
+settings.sub,"They apply to this computer, whoever is on duty.","Valgono per questo computer, chiunque sia in servizio.","Ils s'appliquent à cet ordinateur, quelle que soit la personne en service."
+settings.general,General,Generali,Général
+settings.keys,Keyboard and mouse,Tastiera e mouse,Clavier et souris
+settings.pad,Controller,Controller,Manette
+settings.network,Network,Rete,Réseau
+settings.volume,Volume,Volume,Volume
+settings.full,Full screen,Schermo intero,Plein écran
+settings.detail,3D detail,Dettaglio 3D,Détail 3D
+settings.low,Low,Basso,Faible
+settings.normal,Normal,Normale,Normal
+settings.high,High,Alto,Élevé
+settings.calm,Reduce flashes,Riduci i lampeggi,Réduire les flashs
+settings.calm_what,"Weaker lights, no flickering, a steadier view","Luci più deboli, niente sfarfallio, visuale più stabile","Lumières atténuées, pas de clignotement, vue plus stable"
+settings.gentle,Non-violent mode,Modalità non violenta,Mode non violent
+settings.gentle_what,"No blood, and nobody comes apart. It changes only your screen","Niente sangue, e nessuno va in pezzi. Cambia solo il tuo schermo","Pas de sang, et personne ne perd de morceaux. Seul votre écran change"
+settings.language_what,"It belongs to the person, not to the computer: it is in the personnel file","È della persona, non del computer: si trova nel fascicolo personale","Elle dépend de la personne, pas de l'ordinateur : voir le dossier du personnel"
+settings.language_go,Open personnel file,Apri il fascicolo,Ouvrir le dossier
+settings.net_what,Only for online games. Playing alone or on your own network needs none of this.,Solo per le partite online. Per giocare da soli o sulla propria rete non serve.,"Uniquement pour les parties en ligne. En solo ou sur votre réseau, rien de tout cela n'est nécessaire."
+settings.card,Paste the card you were given,Incolla la scheda che hai ricevuto,Collez la fiche reçue
+settings.port,Port,Porta,Port
+settings.identity,Identity,Identità,Identité
+settings.damaged,That card is damaged: copy the whole line,Questa scheda è danneggiata: copia la riga intera,Cette fiche est abîmée : copiez toute la ligne
+settings.known,Known: {print},Conosciuta: {print},Connue : {print}
+settings.unknown,Unknown: paste the card of the server in the first field,Sconosciuta: incolla la scheda del server nel primo campo,Inconnue : collez la fiche du serveur dans le premier champ
+settings.again,Reconnect by itself,Riconnessione automatica,Reconnexion automatique
+settings.again_what,Your place is kept for two minutes,Il tuo posto è riservato per due minuti,Votre place est gardée deux minutes
+settings.latency,Show the delay,Mostra il ritardo,Afficher la latence
+settings.latency_what,"Milliseconds to the server, in a corner","Millisecondi fino al server, in un angolo","Millisecondes jusqu'au serveur, dans un coin"
+settings.figures,Connection details,Dettagli della connessione,Détails de la connexion
+settings.figures_what,"Everything about the line, for whoever runs the server","Tutto sulla linea, per chi gestisce il server","Tout sur la ligne, pour qui gère le serveur"
+settings.test,Test the connection,Prova la connessione,Tester la connexion
+settings.in_team,Not while you are in a team,Non mentre sei in una squadra,Pas tant que vous êtes dans une équipe
+settings.paste_first,Paste the card first,Prima incolla la scheda,Collez d'abord la fiche
+bindings.layout,Layout,Schema,Disposition
+bindings.action,Action,Azione,Action
+bindings.classic,Classic,Classico,Classique
+bindings.custom,Custom,Personalizzato,Personnalisée
+bindings.hold,Hold,Tieni premuto,Maintenir
+bindings.toggle,Toggle,Alterna,Basculer
+bindings.names,Key names,Nomi dei tasti,Noms des touches
+bindings.auto,Automatic,Automatici,Automatiques
+bindings.keyboard,Keyboard,Tastiera,Clavier
+bindings.other,Other,Altri,Autres
+bindings.hints,Helpers on screen,Aiuti a schermo,Aides à l'écran
+bindings.rumble,Vibration,Vibrazione,Vibrations
+bindings.zone,Dead zone,Zona morta,Zone morte
+bindings.curve,Aim response,Risposta della mira,Réponse de la visée
+bindings.clear,Clear,Togli,Effacer
+bindings.reset,Restore defaults,Ripristina i predefiniti,Rétablir par défaut
+bindings.reset_sure,Sure? Every key here goes back,Sicuro? Si ripristinano tutti i tasti,Vraiment ? Toutes les touches seront rétablies
+bindings.ask_keys,{action}\n\nPress the new key or mouse button. Esc cancels.,{action}\n\nPremi il nuovo tasto o pulsante del mouse. Esc annulla.,{action}\n\nAppuyez sur la nouvelle touche ou le nouveau bouton de souris. Échap annule.
+bindings.ask_pad,"{action}\n\nPress the new button, trigger or direction. Esc or a tap on {button} (hold it to choose it) cancels.","{action}\n\nPremi il nuovo pulsante, grilletto o direzione. Esc o un tocco su {button} (tienilo premuto per sceglierlo) annulla.","{action}\n\nAppuyez sur le nouveau bouton, la gâchette ou la direction. Échap ou un appui bref sur {button} (maintenez-le pour le choisir) annule."
+bindings.reserved,{key} is kept for something else. Press another one.,{key} è riservato ad altro. Premine un altro.,{key} est réservé à autre chose. Appuyez sur une autre touche.
+bindings.taken,{key} already does this: {action},{key} fa già questo: {action},{key} sert déjà à ceci : {action}
+bindings.swap,Swap them,Scambiali,Échanger
+bindings.stuck,That would leave something without a key. Nothing has changed.,Così qualcosa resterebbe senza tasto. Non è cambiato nulla.,Une action resterait sans touche. Rien n'a changé.
+bindings.try,Try your keys here,Prova qui i tuoi tasti,Essayez vos touches ici
+bind.up,Move up,Muoviti in su,Aller vers le haut
+bind.down,Move down,Muoviti in giù,Aller vers le bas
+bind.left,Move left,Muoviti a sinistra,Aller à gauche
+bind.right,Move right,Muoviti a destra,Aller à droite
+bind.aim_up,Aim up,Mira in su,Viser vers le haut
+bind.aim_down,Aim down,Mira in giù,Viser vers le bas
+bind.aim_left,Aim left,Mira a sinistra,Viser à gauche
+bind.aim_right,Aim right,Mira a destra,Viser à droite
+bind.fire,Shoot,Spara,Tirer
+bind.sprint,Run,Corri,Courir
+bind.use,"Interact: grab, release, revive, exchange","Interagisci: afferra, lascia, rianima, scambia","Interagir : saisir, lâcher, réanimer, échanger"
+bind.reload,Reload,Ricarica,Recharger
+bind.rotate,Rotate the furniture held,Ruota il mobile afferrato,Tourner le meuble tenu
+bind.kick,"Kick: push back, topple","Calcio: respingi, rovescia","Coup de pied : repousser, renverser"
+bind.trap,"Backpack item: hold to aim, release to use","Oggetto dello zaino: tieni premuto per mirare, rilascia per usare","Objet du sac : maintenir pour viser, relâcher pour utiliser"
+bind.cancel,Cancel aiming or treatment,Annulla la mira o la medicazione,Annuler la visée ou les soins
+bind.next_trap,Next item,Oggetto successivo,Objet suivant
+bind.slot1,Backpack slot 1,"Zaino, posto 1","Sac, emplacement 1"
+bind.slot2,Backpack slot 2,"Zaino, posto 2","Sac, emplacement 2"
+bind.slot3,Backpack slot 3,"Zaino, posto 3","Sac, emplacement 3"
+bind.ability,Active ability,Abilità attiva,Capacité active
+bind.cam_left,Turn the view left,Ruota la visuale a sinistra,Tourner la vue à gauche
+bind.cam_right,Turn the view right,Ruota la visuale a destra,Tourner la vue à droite
+bind.zoom_in,Zoom in,Avvicina la visuale,Zoomer
+bind.zoom_out,Zoom out,Allontana la visuale,Dézoomer
+bind.ready,"Ready, while barricading","Tutto pronto, mentre ci si barrica","Prêt, pendant les barricades"
+bind.team,Team status,Stato della squadra,État de l'équipe
+bind.ping,"Signal: tap to mark, hold to choose","Segnale: tocca per indicare, tieni premuto per scegliere","Signal : appui bref pour marquer, maintenir pour choisir"
+bind.help,Controls,Comandi,Commandes
+bind.pause,Pause,Pausa,Pause
+key.esc,Esc,Esc,Échap
+key.space,Space,Spazio,Espace
+key.enter,Enter,Invio,Entrée
+key.kp_enter,Keypad Enter,Invio (tastierino),Entrée (pavé num.)
+key.tab,Tab,Tab,Tab
+key.shift,Shift,Maiusc,Maj
+key.backspace,Backspace,Backspace,Retour arrière
+key.delete,Delete,Canc,Suppr
+key.insert,Insert,Ins,Inser
+key.home,Home,Inizio,Début
+key.end,End,Fine,Fin
+key.page_up,PageUp,Pag su,Page préc.
+key.page_down,PageDown,Pag giù,Page suiv.
+key.caps,CapsLock,Bloc Maiusc,Verr. maj
+key.up,Up,Su,Haut
+key.down,Down,Giù,Bas
+key.left,Left,Sinistra,Gauche
+key.right,Right,Destra,Droite
+key.mouse,Mouse,Mouse,Souris
+key.mouse1,Left click,Clic sinistro,Clic gauche
+key.mouse2,Right click,Clic destro,Clic droit
+key.mouse3,Middle click,Clic centrale,Clic central
+key.mouse4,Wheel up,Rotella su,Molette haut
+key.mouse5,Wheel down,Rotella giù,Molette bas
+key.mouse_n,Mouse {n},Mouse {n},Souris {n}
+key.button_n,Button {n},Pulsante {n},Bouton {n}
+key.axis_n,Axis {n},Asse {n},Axe {n}
+key.pad_up,D-pad up,Croce su,Croix haut
+key.pad_down,D-pad down,Croce giù,Croix bas
+key.pad_left,D-pad left,Croce sinistra,Croix gauche
+key.pad_right,D-pad right,Croce destra,Croix droite
+key.cross,Cross,Croce,Croix
+key.circle,Circle,Cerchio,Cercle
+key.square,Square,Quadrato,Carré
+key.triangle,Triangle,Triangolo,Triangle
+key.south,South,Sud,Sud
+key.east,East,Est,Est
+key.west,West,Ovest,Ouest
+key.north,North,Nord,Nord
+key.stick_left,Left stick,Levetta sinistra,Stick gauche
+key.stick_right,Right stick,Levetta destra,Stick droit
+key.stick0_0,Left stick left,Levetta sin. a sinistra,"Stick gauche, gauche"
+key.stick0_1,Left stick right,Levetta sin. a destra,"Stick gauche, droite"
+key.stick1_0,Left stick up,Levetta sin. su,"Stick gauche, haut"
+key.stick1_1,Left stick down,Levetta sin. giù,"Stick gauche, bas"
+key.stick2_0,Right stick left,Levetta des. a sinistra,"Stick droit, gauche"
+key.stick2_1,Right stick right,Levetta des. a destra,"Stick droit, droite"
+key.stick3_0,Right stick up,Levetta des. su,"Stick droit, haut"
+key.stick3_1,Right stick down,Levetta des. giù,"Stick droit, bas"
+key.hold,Hold {key},Tieni {key},Maintenir {key}
+key.or,{a} or {b},{a} o {b},{a} ou {b}
+handbook.sub,Nobody has read it to the end. Nobody has reached the end.,Nessuno l'ha letto fino alla fine. Nessuno è arrivato alla fine.,Personne ne l'a lu jusqu'au bout. Personne n'est arrivé au bout.
+handbook.rules,House rules,Regole della casa,Règlement intérieur
+handbook.story_title,Project Evergreen,Progetto Evergreen,Projet Evergreen
+handbook.film,Orientation film,Filmato di orientamento,Film d'accueil
+handbook.gamepad,Gamepad,Gamepad,Manette
+handbook.key1,Move  /  run,Muoviti  /  corri,Se déplacer  /  courir
+handbook.key2,Aim  /  shoot,Mira  /  spara,Viser  /  tirer
+handbook.key3,"Grab or release furniture, exchange an item  /  revive (hold)","Afferra o lascia un mobile, scambia un oggetto  /  rianima (tieni premuto)","Saisir ou lâcher un meuble, échanger un objet  /  réanimer (maintenir)"
+handbook.key4,"Reload, or rotate the furniture you hold","Ricarica, o ruota il mobile che tieni","Recharger, ou tourner le meuble tenu"
+handbook.key5,"Kick: push back, topple","Calcio: respingi, rovescia","Coup de pied : repousser, renverser"
+handbook.key6,"Backpack item: hold to aim, release to use  /  cancel","Oggetto dello zaino: tieni premuto per mirare, rilascia per usare  /  annulla","Objet du sac : maintenir pour viser, relâcher pour utiliser  /  annuler"
+handbook.key7,"Next item  /  slots 1, 2 and 3","Oggetto successivo  /  posti 1, 2 e 3","Objet suivant  /  emplacements 1, 2 et 3"
+handbook.key8,"Active ability, from the reward cards","Abilità attiva, dalle carte premio","Capacité active, grâce aux cartes de récompense"
+handbook.key9,Done barricading,Barricate finite,Barricades terminées
+handbook.key10,Turn the view,Ruota la visuale,Tourner la vue
+handbook.key11,Zoom,Zoom,Zoom
+handbook.key12,Team status  /  signals (hold to choose),Stato della squadra  /  segnali (tieni premuto per scegliere),État de l'équipe  /  signaux (maintenir pour choisir)
+handbook.key13,This page  /  pause,Questa pagina  /  pausa,Cette page  /  pause
+handbook.rule1,"Your main weapon lasts the whole run. When it is empty the revolver comes out by itself, and it goes back as soon as there is ammunition.","L'arma principale dura per tutta la partita. Quando è scarica il revolver esce da solo, e torna a posto appena ci sono munizioni.","Votre arme principale dure toute la partie. Quand elle est vide, le revolver sort tout seul, et se range dès qu'il y a des munitions."
+handbook.rule2,"Ammunition comes from one cabinet on every floor, one box at a time. The next box needs 40 seconds of siege alone, 15 with four of you: share it.","Le munizioni arrivano da un distributore per piano, una scatola alla volta. La successiva richiede 40 secondi di assedio da soli, 15 in quattro: dividetele.","Les munitions viennent d'un seul distributeur par étage, une boîte à la fois. La suivante demande 40 secondes de siège en solo, 15 à quatre : partagez."
+handbook.rule3,"The backpack has 3 places for bombs, traps, melee weapons and first aid kits: walk over them to pick them up. When it is full, choose a place and exchange.","Lo zaino ha 3 posti per bombe, trappole, armi da mischia e kit medici: passaci sopra per raccoglierli. Quando è pieno, scegli un posto e scambia.","Le sac a 3 emplacements pour bombes, pièges, armes de mêlée et trousses de secours : marchez dessus pour les ramasser. S'il est plein, choisissez un emplacement et échangez."
+handbook.rule4,"A kick does no damage: it sends clerks and junior developers back two metres, and topples cabinets, bookshelves, fridges and servers.","Il calcio non fa danni: respinge impiegati e sviluppatori junior di due metri, e rovescia armadietti, librerie, frigoriferi e server.","Le coup de pied ne fait pas de dégâts : il repousse employés et développeurs juniors de deux mètres, et renverse armoires, bibliothèques, réfrigérateurs et serveurs."
+handbook.rule5,"A first aid kit gives back 30 health, to you or to a colleague next to you. Any blow interrupts it, and the kit is not lost.","Un kit medico restituisce 30 di salute, a te o a un collega accanto a te. Qualsiasi colpo interrompe la medicazione, ma il kit non va perso.","Une trousse de secours rend 30 points de santé, à vous ou à un collègue tout proche. Le moindre coup interrompt les soins, sans perdre la trousse."
+handbook.rule6,"Shots, blasts and fire hurt colleagues too, and your own bombs hurt you.","Spari, esplosioni e fuoco feriscono anche i colleghi, e le tue bombe feriscono te.","Tirs, explosions et flammes blessent aussi vos collègues, et vos propres bombes vous blessent."
+handbook.rule7,The first exit opens after 90 seconds. Staying longer makes every zombie worth more points.,"La prima uscita si apre dopo 90 secondi. Più a lungo si resta, più punti vale ogni zombi.","La première sortie s'ouvre au bout de 90 secondes. Plus vous restez, plus chaque zombie rapporte de points."
+handbook.rule8,"Leave only while the square in front of the exit is lit: the whole team, on their feet, inside it for 3 seconds. On floors 5 and 10 it stays dark until the CEO falls.","Si esce solo quando il riquadro davanti all'uscita è illuminato: tutta la squadra, in piedi, al suo interno per 3 secondi. Ai piani 5 e 10 resta spento finché l'amministratore delegato non cade.","On ne sort que si le carré devant la sortie est allumé : toute l'équipe, debout, à l'intérieur pendant 3 secondes. Aux étages 5 et 10, il reste éteint tant que le PDG n'est pas tombé."
+handbook.rule9,"Copiers and servers explode when shot enough; an extinguisher takes one shot, and a pile of them hurts more.","Fotocopiatrici e server esplodono se colpiti abbastanza; a un estintore basta un colpo, e un mucchio fa più male.","Photocopieurs et serveurs explosent à force de tirs ; un seul suffit pour un extincteur, et un tas fait plus mal."
+handbook.rule10,"Zombies walk around furniture, and break through when every way is blocked. Walls never give way.","Gli zombi aggirano i mobili, e li sfondano quando ogni via è bloccata. I muri non cedono mai.","Les zombies contournent les meubles, et les défoncent quand tout est bloqué. Les murs ne cèdent jamais."
+handbook.story,"The parent company, Overmore Inc., ships a modified coffee to one of its branches. It is meant to make employees want to stay in the office and work 24 hours a day. The project is called Project Evergreen, and it works too well: the employees work themselves to death, and then carry on as zombies.\n\nHead office knows what happened. At night it sends in up to four HR interns, hired and shipped out without even time to change clothes. It is a suicide mission: climb the building and clean it up before the union finds out. If they are discovered, the company will deny ever sending them.","La casa madre, Overmore Inc., spedisce un caffè modificato a una delle sue filiali. Dovrebbe far venire ai dipendenti la voglia di restare in ufficio e lavorare 24 ore al giorno. Si chiama Progetto Evergreen, e funziona fin troppo bene: i dipendenti lavorano fino a morirne, e poi continuano da zombi.\n\nLa sede centrale sa che cosa è successo. Di notte manda fino a quattro stagisti delle Risorse Umane, assunti e spediti senza nemmeno il tempo di cambiarsi. È una missione suicida: salire l'edificio e ripulirlo prima che lo scopra il sindacato. Se verranno scoperti, l'azienda negherà di averli mai mandati.","La maison mère, Overmore Inc., expédie un café modifié à l'une de ses filiales. Il doit donner aux employés l'envie de rester au bureau et de travailler 24 heures sur 24. C'est le Projet Evergreen, et il marche trop bien : les employés travaillent jusqu'à en mourir, puis continuent en zombies.\n\nLe siège sait ce qui s'est passé. La nuit, il envoie jusqu'à quatre stagiaires RH, embauchés et expédiés sans même le temps de se changer. C'est une mission suicide : gravir l'immeuble et le nettoyer avant que le syndicat ne l'apprenne. S'ils sont découverts, l'entreprise niera les avoir envoyés."
+directory.sub,{n} of {of} records open. The others open when you reach their floor.,{n} schede aperte su {of}. Le altre si aprono quando raggiungi il loro piano.,{n} dossiers ouverts sur {of}. Les autres s'ouvrent quand vous atteignez leur étage.
+directory.all,All records open. None of them has asked for leave.,Tutte le schede sono aperte. Nessuno di loro ha chiesto ferie.,Tous les dossiers sont ouverts. Aucun d'eux n'a demandé de congés.
+directory.secret,Classified,Riservato,Confidentiel
+directory.seal,CLASSIFIED,RISERVATO,CONFIDENTIEL
+directory.boss_floors,Floors 5 and 10,Piani 5 e 10,Étages 5 et 10
+directory.from,From floor {n},Dal piano {n},À partir de l'étage {n}
+directory.reach,Reach floor {n} to open this record,Raggiungi il piano {n} per aprire questa scheda,Atteignez l'étage {n} pour ouvrir ce dossier
+directory.withheld,Name withheld,Nome omesso,Nom non divulgué
+directory.deny,Human Resources can neither confirm nor deny that this person still works here.,Le Risorse Umane non possono né confermare né smentire che questa persona lavori ancora qui.,Les Ressources humaines ne peuvent ni confirmer ni démentir que cette personne travaille encore ici.
+directory.advice,Field advice,Consigli sul campo,Conseils de terrain
+directory.hp,Resistance,Resistenza,Résistance
+directory.speed,Speed,Velocità,Vitesse
+directory.idle,At the desk,Alla scrivania,Au bureau
+directory.move,On the move,In movimento,En déplacement
+directory.attack,At work: attack,Al lavoro: attacco,Au travail : attaque
+directory.act.ceo,At work: you're fired,Al lavoro: licenziamento,Au travail : licenciement
+directory.act.director,At work: call,Al lavoro: convocazione,Au travail : convocation
+directory.act.manager,At work: acid vomit,Al lavoro: vomito acido,Au travail : vomi acide
+directory.act.junior,At work: jump over the obstacle,Al lavoro: salto dell'ostacolo,Au travail : saut d'obstacle
+directory.act.developer,At work: sabotage,Al lavoro: sabotaggio,Au travail : sabotage
+directory.act.accountant,At work: grab,Al lavoro: presa,Au travail : capture
+directory.act.janitor,At work: furniture throw,Al lavoro: lancio di mobili,Au travail : lancer de meubles
+directory.act.cleaner,At work: bucket splash,Al lavoro: secchiata d'acqua,Au travail : seau d'eau
+directory.act.guard,At work: random shots,Al lavoro: spari a caso,Au travail : tirs au hasard
+profile.sub,Everything head office knows about you. It is more than you told them.,Tutto ciò che la sede centrale sa di te. È più di quanto tu le abbia detto.,Tout ce que le siège sait de vous. C'est plus que ce que vous lui avez dit.
+profile.service,Record of service,Stato di servizio,États de service
+profile.benefits,Permanent benefits,Benefit permanenti,Avantages permanents
+profile.rename,Change name,Cambia nome,Changer de nom
+profile.person,Change person,Cambia persona,Changer de personne
+profile.reset,Redistribute benefits,Ridistribuisci i benefit,Redistribuer les avantages
+profile.next,{points} more to become {rank},Ancora {points} per diventare {rank},Encore {points} pour devenir {rank}
+profile.top,There is nobody above you,Non c'è nessuno sopra di te,Il n'y a personne au-dessus de vous
+profile.since,Hired on,Data di assunzione,Date d'embauche
+profile.nobody_knows,Nobody knows,Nessuno lo sa,Nul ne sait
+profile.time,Time on duty,Tempo in servizio,Temps de service
+profile.runs,Runs,Partite,Parties
+profile.floors,Floors cleared,Piani ripuliti,Étages nettoyés
+profile.best_floor,Best floor,Piano migliore,Meilleur étage
+profile.zombies,"Zombies, with the team","Zombi, con la squadra","Zombies, en équipe"
+profile.streak,Best streak,Serie migliore,Meilleure série
+profile.roof,Roof reached,Tetto raggiunto,Toit atteint
+profile.hero,Usual character,Personaggio abituale,Personnage habituel
+profile.arm,Usual weapon,Arma abituale,Arme habituelle
+profile.to_choose,{n} to choose,{n} da scegliere,{n} à choisir
+profile.each,Every promotion gives one,Uno per ogni promozione,Un par promotion
+profile.all,All chosen,Tutti scelti,Tous choisis
+picker.title,Who takes the night shift?,Chi fa il turno di notte?,Qui prend le service de nuit ?
+picker.sub,Head office has no information about Interns 01 and 02.,La sede centrale non ha informazioni sugli Stagisti 01 e 02.,Le siège n'a aucune information sur les Stagiaires 01 et 02.
+picker.hint,Arrows  Choose      Enter / A  Confirm      Esc / B  Back,Frecce  Scegli      Invio / A  Conferma      Esc / B  Indietro,Flèches  Choisir      Entrée / A  Confirmer      Échap / B  Retour
+locker.title,Stationery cupboard,Armadio della cancelleria,Armoire à fournitures
+locker.sub,One weapon for the whole run. The revolver always comes with you.,Un'arma per tutta la partita. Il revolver viene sempre con te.,Une arme pour toute la partie. Le revolver vous accompagne toujours.
+locker.mains,Main weapons,Armi principali,Armes principales
+locker.finds,Found on the way,Trovati per strada,Trouvés en chemin
+locker.yours,Yours for the next run,Tua per la prossima partita,À vous pour la prochaine partie
+locker.free,Available,Disponibile,Disponible
+locker.locked,Opens with a promotion,Si sblocca con una promozione,Se débloque avec une promotion
+locker.damage,Damage,Danni,Dégâts
+locker.rate,Shots per second,Colpi al secondo,Tirs par seconde
+locker.mag,Magazine,Caricatore,Chargeur
+locker.reload,Reload,Ricarica,Rechargement
+locker.range,Range,Gittata,Portée
+locker.rounds,Rounds in all,Colpi in tutto,Munitions en tout
+locker.blast,Blast,Esplosione,Explosion
+locker.lasts,Lasts,Dura,Durée
+locker.equipped,Equipped,In dotazione,Équipée
+locker.equip,Equip,Prendi,Équiper
+locker.opens_at,"{rank}, at {points} points","{rank}, a {points} punti","{rank}, à {points} points"
+locker.pocket,In your pocket,In tasca,Dans votre poche
+locker.melee,"Melee, until it breaks","Mischia, finché non si rompe","Mêlée, jusqu'à la casse"
+locker.traps,Traps,Trappole,Pièges
+locker.bombs,Bombs,Bombe,Bombes
+locker.tag_sidearm,Sidearm,Arma di riserva,Arme de secours
+locker.tag_weapon,Melee: takes a place in the backpack,Mischia: occupa un posto nello zaino,Mêlée : occupe une place dans le sac
+locker.tag_trap,Trap: takes a place in the backpack,Trappola: occupa un posto nello zaino,Piège : occupe une place dans le sac
+locker.tag_bomb,Bomb: takes a place in the backpack,Bomba: occupa un posto nello zaino,Bombe : occupe une place dans le sac
+locker.puffs,{n} puffs,{n} sbuffi,{n} jets
+locker.hits,{n} hits,{n} colpi,{n} coups
+locker.times,{n} times,{n} volte,{n} fois
+locker.found,Found from floor {n} on,Si trova dal piano {n} in su,Se trouve à partir de l'étage {n}
+about.revolver,"Always with you, and it never runs out. It takes over when the main weapon is empty.","Sempre con te, e non finisce mai. Subentra quando l'arma principale è scarica.","Toujours avec vous, et jamais à court. Il prend le relais quand l'arme principale est vide."
+about.extinguisher,"A cold cloud that slows and pushes back. Left on the floor, one shot makes it explode.","Una nube fredda che rallenta e respinge. Lasciato a terra, esplode con un colpo solo.","Un nuage froid qui ralentit et repousse. Laissé au sol, il explose au premier tir."
+about.bat,"Short reach, long flight. The third hit in a row counts double.","Portata corta, volo lungo. Il terzo colpo di fila vale doppio.","Courte portée, long vol plané. Le troisième coup d'affilée compte double."
+about.axe,"The strongest hit there is, for whoever can stand that close. Takes limbs off.","Il colpo più forte che ci sia, per chi ha il coraggio di stare così vicino. Stacca gli arti.","Le coup le plus puissant, pour qui ose s'approcher autant. Tranche les membres."
+about.axe.mild,"The strongest hit there is, for whoever can stand that close.","Il colpo più forte che ci sia, per chi ha il coraggio di stare così vicino.","Le coup le plus puissant, pour qui ose s'approcher autant."
+about.electric,Shocks and stuns whoever walks on it. Works better on a wet floor.,Dà la scossa e stordisce chi ci cammina sopra. Funziona meglio sul bagnato.,Électrocute et étourdit qui marche dessus. Plus efficace sur sol mouillé.
+about.mine,Goes off under the first foot. Staples everywhere.,Scatta sotto il primo piede. Punti metallici ovunque.,Se déclenche sous le premier pied. Des agrafes partout.
+about.water,"Slows them down, and carries electricity.","Li rallenta, e conduce l'elettricità.","Les ralentit, et conduit l'électricité."
+about.oil,They slip and fall. It also burns very well.,Scivolano e cadono. E brucia anche molto bene.,Ils glissent et tombent. Et ça brûle très bien.
+about.tacks,"Small damage at every step, and a slower step.","Pochi danni a ogni passo, e un passo più lento.","De petits dégâts à chaque pas, et un pas plus lent."
+about.tripwire,"Drops whoever crosses it, eight times.","Fa cadere chi lo attraversa, otto volte.","Fait tomber qui le traverse, huit fois."
+about.copybomb,"A wide blast. Keep your distance, and your colleagues' too.",Un'esplosione ampia. Tieni a distanza te e i colleghi.,"Une vaste explosion. Gardez vos distances, et vos collègues aussi."
+about.vending,Falls on whoever comes near. Exact change only.,Cade addosso a chi si avvicina. Non dà resto.,Tombe sur qui s'approche. Ne rend pas la monnaie.
+about.fan,Cuts and pushes back whoever touches it.,Taglia e respinge chi lo tocca.,Coupe et repousse qui le touche.
+about.sentry,Shoots by itself for forty seconds.,Spara da sola per quaranta secondi.,Tire toute seule pendant quarante secondes.
+about.decoy,Rings until they break it. They all want to answer.,Squilla finché non lo rompono. Vogliono rispondere tutti.,Sonne jusqu'à ce qu'ils le cassent. Ils veulent tous répondre.
+about.laser,A beam that burns whoever crosses it.,Un raggio che brucia chi lo attraversa.,Un rayon qui brûle qui le traverse.
+about.phone,"Rings, draws them in, then explodes.","Squilla, li attira, poi esplode.","Sonne, les attire, puis explose."
+about.coffee,A boiling puddle.,Una pozza bollente.,Une flaque bouillante.
+about.soda,"Pushes everyone away, and the wet floor conducts electricity.","Respinge tutti, e il pavimento bagnato conduce l'elettricità.","Repousse tout le monde, et le sol mouillé conduit l'électricité."
+about.toner,"A cloud that slows them down, and burns.","Una nube che li rallenta, e brucia.","Un nuage qui les ralentit, et qui brûle."
+shop.title,Stationery vouchers,Buoni cancelleria,Bons de fournitures
+shop.go_up,Go up,Sali,Monter
+shop.wait,Waiting for your colleagues,In attesa dei colleghi,En attente de vos collègues
+shop.spend.one,{n} voucher to spend,{n} buono da spendere,{n} bon à dépenser
+shop.spend.other,{n} vouchers to spend,{n} buoni da spendere,{n} bons à dépenser
+shop.mate,"{name}, {weapon}: {gadgets}  ({n} left)","{name}, {weapon}: {gadgets}  (ne restano {n})","{name}, {weapon} : {gadgets}  (reste {n})"
+shop.nothing,nothing mounted yet,ancora niente di montato,rien de monté pour l'instant
+shop.keep,What you do not spend is kept for the next floor.,Ciò che non spendi resta per il piano successivo.,Ce que vous ne dépensez pas reste pour l'étage suivant.
+shop.sub,"Gadgets for your {weapon}, for this run only.","Gadget per la tua arma ({weapon}), solo per questa partita.","Gadgets pour votre arme ({weapon}), pour cette partie seulement."
+shop.promoted,Your promotion is {card}: {what}. Now the gadgets for your {weapon}.,La tua promozione è {card}: {what}. Ora i gadget per la tua arma ({weapon}).,Votre promotion : {card} ({what}). Passons aux gadgets de votre arme ({weapon}).
+shop.rounds,rounds now,colpi adesso,munitions actuelles
+shop.refill,Refill,Rifornimento,Ravitaillement
+shop.refill_what,"Ammo to the maximum, and a random item for the backpack.","Munizioni al massimo, e un oggetto a caso per lo zaino.","Munitions au maximum, et un objet au hasard pour le sac."
+shop.final,Final form,Forma finale,Forme finale
+shop.level1,Level I: {what},Livello I: {what},Niveau I : {what}
+shop.level2,Level II: {what},Livello II: {what},Niveau II : {what}
+shop.take.one,Take it for {n} voucher,Prendilo per {n} buono,À prendre pour {n} bon
+shop.take.other,Take it for {n} vouchers,Prendilo per {n} buoni,À prendre pour {n} bons
+shop.upgrade.one,Upgrade for {n} voucher,Migliora per {n} buono,Améliorer pour {n} bon
+shop.upgrade.other,Upgrade for {n} vouchers,Migliora per {n} buoni,Améliorer pour {n} bons
+shop.no.away,Not on duty,Non in servizio,Pas en service
+shop.no.money,No vouchers left,Buoni finiti,Plus de bons
+shop.no.weapon,Not for this weapon,Non per quest'arma,Pas pour cette arme
+shop.no.mounted,Mounted,Montato,Monté
+shop.no.top,Already at level II,Già al livello II,Déjà au niveau II
+shop.no.three,Mount all three gadgets first,Prima monta tutti e tre i gadget,Montez d'abord les trois gadgets
+shop.no.two,Needs 2 vouchers,Servono 2 buoni,Il faut 2 bons
+results.title,Floor {n} cleared,Piano {n} ripulito,Étage {n} nettoyé
+results.pick,"{seconds} s to choose, then head office chooses for you","{seconds} s per scegliere, poi decide la sede centrale","{seconds} s pour choisir, puis le siège choisit pour vous"
+results.calm,Take your time: nobody is timing you,Con calma: nessuno ti sta cronometrando,Prenez votre temps : personne ne vous chronomètre
+results.goal_done,"Done, +20%","Raggiunto, +20%","Atteint, +20 %"
+results.points,Team points,Punti della squadra,Points de l'équipe
+results.share,"Your share, already safe","La tua parte, già al sicuro","Votre part, déjà à l'abri"
+results.choose,The parent company sends you a field promotion. Choose one.,La casa madre ti manda una promozione sul campo. Scegline una.,La maison mère vous envoie une promotion de terrain. Choisissez-en une.
+results.swap,You can carry only one ability. Which one stays?,Puoi avere una sola abilità. Quale resta?,Vous ne pouvez avoir qu'une capacité. Laquelle gardez-vous ?
+results.take_new,Take the new one,Prendi la nuova,Prendre la nouvelle
+results.keep_old,Keep the one you have,Tieni quella che hai,Garder l'actuelle
+results.yours,Your promotion.,La tua promozione.,Votre promotion.
+results.up,You are going up.,Si sale.,Vous montez.
+results.hidden,Face down,Coperta,Face cachée
+results.hidden_what,{what}. You find out which one when you take it.,{what}. Scopri quale solo quando la prendi.,{what}. Vous saurez laquelle en la prenant.
+results.ability,"{rarity}  •  ability, one at a time","{rarity}  •  abilità, una alla volta","{rarity}  •  capacité, une à la fois"
+verdict.won,Roof reached,Tetto raggiunto,Toit atteint
+verdict.lost,Employment terminated,Rapporto di lavoro cessato,Contrat de travail rompu
+verdict.won_sub,The helicopter takes you away. The next evening there is another branch to clean up: the coffee was shipped to all of them.,L'elicottero ti porta via. La sera dopo c'è un'altra filiale da ripulire: il caffè è stato spedito a tutte.,"L'hélicoptère vous emmène. Le lendemain soir, une autre filiale est à nettoyer : le café a été expédié à toutes."
+verdict.lost_sub,"Head office states that it has never heard of you. The next night, it sends you back in.",La sede centrale dichiara di non averti mai sentito nominare. La notte dopo ti rimanda dentro.,"Le siège déclare n'avoir jamais entendu parler de vous. La nuit suivante, il vous y renvoie."
+verdict.floor,Floor {n} of {of},Piano {n} di {of},Étage {n} sur {of}
+verdict.cleared,Cleared,Ripulito,Nettoyé
+verdict.not_cleared,Not cleared,Non ripulito,Non nettoyé
+verdict.time,Time under siege,Tempo sotto assedio,Temps de siège
+verdict.share,Your share,La tua parte,Votre part
+verdict.points_lost,Points lost,Punti persi,Points perdus
+verdict.run,The whole run,Tutta la partita,Toute la partie
+verdict.safe,Safe in your personnel file,Al sicuro nel tuo fascicolo,À l'abri dans votre dossier
+verdict.earned,Points earned,Punti guadagnati,Points gagnés
+verdict.arm,Main weapon,Arma principale,Arme principale
+verdict.cards,Promotions from the field,Promozioni sul campo,Promotions de terrain
+verdict.again,Back to work: new run,Al lavoro: nuova partita,Au travail : nouvelle partie
+verdict.evacuated,EVACUATED,EVACUAZIONE,ÉVACUATION
+verdict.terminated,TERMINATED,CESSAZIONE,CONTRAT ROMPU
+verdict.next,The next run starts in {seconds} s,La prossima partita inizia tra {seconds} s,La prochaine partie commence dans {seconds} s
+status.phase,Floor {n} of {of}   {phase},Piano {n} di {of}   {phase},Étage {n} sur {of}   {phase}
+status.barricade,Barricade,Barricate,Barricades
+status.goal,Objective: {goal},Obiettivo: {goal},Objectif : {goal}
+status.exit_open,Exit: open,Uscita: aperta,Sortie : ouverte
+status.exit_later,Exit: after the barricade,Uscita: dopo le barricate,Sortie : après les barricades
+status.exit_boss,Exit: blocked by the CEO,Uscita: bloccata dall'amministratore delegato,Sortie : bloquée par le PDG
+status.exit_closed,Exit: closed for {seconds} s,Uscita: chiusa per {seconds} s,Sortie : fermée pendant {seconds} s
+status.cabinet,Ammunition cabinet: {state},Distributore di munizioni: {state},Distributeur de munitions : {state}
+status.close,{key} to close,{key} per chiudere,{key} pour fermer
+status.down,Down,A terra,À terre
+status.treating,Treating,Medicazione,Soins
+status.health,{n} health,{n} salute,{n} santé
+status.ready,Ready,Ha finito,Prêt
+status.not_ready,Not ready,Non ha finito,Pas prêt
+cabinet.ready,Ready to collect,Pronte da ritirare,À retirer
+cabinet.blocked,Collection area blocked,Area di ritiro bloccata,Zone de retrait bloquée
+cabinet.next,Next supply in {seconds}s,Prossima scorta tra {seconds} s,Prochaine livraison dans {seconds} s
+cabinet.siege,Next supply during the siege,Prossima scorta durante l'assedio,Prochaine livraison pendant le siège
+ping.move,Move here,Venite qui,Venez ici
+ping.barricade,Barricade here,Barricate qui,Barricadez ici
+ping.supplies,Supplies here,Scorte qui,Fournitures ici
+ping.danger,Danger,Pericolo,Danger
+ping.help,Need assistance,Serve aiuto,Besoin d'aide
+ping.exit,Head to the exit,Tutti all'uscita,Tous à la sortie
+sign.exit,EXIT,USCITA,SORTIE
+stage.shift,Regular shift,Turno ordinario,Service normal
+stage.exit1,First exit,Prima uscita,Première sortie
+stage.over1,Tier-one overtime,Straordinario di primo livello,Heures sup. de niveau 1
+stage.exit2,Second exit,Seconda uscita,Deuxième sortie
+stage.over2,Tier-two overtime,Straordinario di secondo livello,Heures sup. de niveau 2
+stage.open,Open exit,Uscita aperta,Sortie ouverte
+action.kick,Kick,Calcio,Coup de pied
+hud.boss_note,No exit while the CEO is on duty,Nessuna uscita finché è in servizio,Aucune sortie tant qu'il est en service
+hud.objective,Objective,Obiettivo,Objectif
+hud.bonus,+20% points,+20% punti,+20 % de points
+hud.reserve,RESERVE,RISERVA,SECOURS
+hud.prep,Floor {n} of {of}: barricade,Piano {n} di {of}: barricate,Étage {n} sur {of} : barricades
+hud.waiting,Ready. Waiting for the others: {n} of {of},Tutto pronto. In attesa degli altri: {n} di {of},Prêt. En attente des autres : {n} sur {of}
+hud.prep_do,"Collect traps and a first aid kit, block doors and red entrances","Raccogli trappole e un kit medico, blocca le porte e gli ingressi rossi","Ramassez pièges et trousse de secours, bloquez portes et entrées rouges"
+hud.ready_n,{n} of {of} ready,pronti {n} di {of},{n} sur {of} prêts
+hud.stay,Nobody leaves the square!,Nessuno esca dal riquadro!,Personne ne sort du carré !
+hud.leaving,Leaving in {seconds},Si esce tra {seconds},Départ dans {seconds}
+hud.exit_open,"Exit open: everyone into the lit square, or stay for better cards","Uscita aperta: tutti nel riquadro illuminato, o restate per carte migliori","Sortie ouverte : tous dans le carré allumé, ou restez pour de meilleures cartes"
+hud.exit_last,Exit open: everyone into the lit square. The horde keeps growing,Uscita aperta: tutti nel riquadro illuminato. L'orda continua a crescere,Sortie ouverte : tous dans le carré allumé. La horde grossit encore
+hud.exit_blocked,Exit blocked: the CEO is still on duty,Uscita bloccata: l'amministratore delegato è ancora in servizio,Sortie bloquée : le PDG est encore en service
+hud.quiet,Nobody else is coming in: clean up and barricade again,Non entra più nessuno: ripulite e barricatevi di nuovo,Plus personne n'entre : nettoyez et barricadez à nouveau
+hud.need_boss,The next exit needs the CEO dead,La prossima uscita richiede la morte dell'amministratore delegato,La prochaine sortie exige la mort du PDG
+hud.need_boss.mild,The next exit needs the CEO out of the way,La prossima uscita richiede le dimissioni dell'amministratore delegato,La prochaine sortie exige le départ du PDG
+hud.exit_in,Exit opens in {seconds} s,Uscita disponibile tra {seconds} s,Sortie ouverte dans {seconds} s
+hud.failed,Failed,Fallito,Échoué
+hud.team_points,team points,punti della squadra,points de l'équipe
+hud.memo,Internal memo,Circolare interna,Note de service
+hud.on_duty,On duty tonight,In servizio stanotte,En service cette nuit
+hud.new_colleague,New colleague,Nuovo collega,Nouveau collègue
+hud.also,Also on duty: {names},In servizio anche: {names},Aussi en service : {names}
+hud.tonight,Tonight on duty: {names},Stanotte in servizio: {names},En service cette nuit : {names}
+hud.you,{name} (you),{name} (tu),{name} (vous)
+hud.down,Down {percent},A terra {percent},À terre {percent}
+hud.sacked,Fired {seconds} s,Licenziato {seconds} s,Viré {seconds} s
+hud.held,Grabbed,Afferrato,Attrapé
+hud.left,left,rimasto,restant
+hud.hits_left,hits left,colpi rimasti,coups restants
+hud.no_limit,no limit,senza limite,sans limite
+hud.slot_empty,Slot {n}: empty,Posto {n}: vuoto,Emplacement {n} : vide
+hud.bag_empty,Empty backpack,Zaino vuoto,Sac vide
+hud.bag_full,BACKPACK FULL,ZAINO PIENO,SAC PLEIN
+hud.leave,LEAVE,LASCI,LAISSER
+hud.take,TAKE,PRENDI,PRENDRE
+hud.slot,Slot {n},Posto {n},Empl. {n}
+hud.single,single use,monouso,usage unique
+hud.exchange,Exchange items,Scambia gli oggetti,Échanger les objets
+hud.other_slot,Another slot,Altro posto,Autre emplacement
+hud.item_hits,{n} hits left,{n} colpi rimasti,{n} coups restants
+hud.item_part,{percent} left,{percent} rimasto,{percent} restant
+hud.promoted,"Promoted: {rank}. Choose a benefit in your personnel file, from the menu.","Promozione: {rank}. Scegli un benefit nel tuo fascicolo personale, dal menu.","Promotion : {rank}. Choisissez un avantage dans votre dossier du personnel, depuis le menu."
+hud.new_arms,"New in the stationery cupboard, from the next run: {weapons}.","Novità nell'armadio della cancelleria, dalla prossima partita: {weapons}.","Nouveau dans l'armoire à fournitures, dès la prochaine partie : {weapons}."
+hud.last_rank,"Nobody has ever met the previous one. On the desk there is a cup of coffee, still warm.","Nessuno ha mai incontrato chi c'era prima. Sulla scrivania c'è una tazza di caffè, ancora tiepida.","Personne n'a jamais rencontré la personne précédente. Sur le bureau, une tasse de café encore tiède."
+care.self,Treatment in progress,Medicazione in corso,Soins en cours
+care.by,Being treated by {name},Ti sta medicando {name},{name} vous soigne
+care.revive,Reviving {name},Rianimazione di {name},Réanimation de {name}
+hint.down,You are down,Sei a terra,Vous êtes à terre
+hint.down_team,You are down: a colleague can revive you,Sei a terra: un collega può rianimarti,Vous êtes à terre : un collègue peut vous réanimer
+hint.walk,Walk slowly,Cammina piano,Marcher lentement
+hint.revive,Hold to revive {name},Tieni premuto per rianimare {name},Maintenir pour réanimer {name}
+hint.release,Release,Lascia,Lâcher
+hint.push,Push or pull,Spingi o tira,Pousser ou tirer
+hint.rotate,Rotate,Ruota,Tourner
+hint.topple,Kick to topple,Calcia per rovesciare,Coup de pied pour renverser
+hint.full,Ammo full,Munizioni al massimo,Munitions au maximum
+hint.take,Take the {weapon},Prendi: {weapon},Prendre : {weapon}
+hint.cabinet,AMMUNITION   {state},MUNIZIONI   {state},MUNITIONS   {state}
+hint.grab,Grab,Afferra,Saisir
+hint.heavy,Too heavy to move.,Troppo pesante da spostare.,Trop lourd à déplacer.
+aim.throw,Release to throw,Rilascia per lanciare,Relâcher pour lancer
+aim.place,Release to place,Rilascia per piazzare,Relâcher pour poser
+aim.cannot,Cannot place here.,Qui non si può piazzare.,Impossible de poser ici.
+aim.self,Release: treat yourself,Rilascia: ti medichi,Relâcher : vous soigner
+aim.mate,Release: treat {name},Rilascia: medichi {name},Relâcher : soigner {name}
+aim.well_self,Treat yourself: no treatment needed,Ti medichi: non ce n'è bisogno,Vous soigner : pas nécessaire
+aim.well_mate,Treat {name}: no treatment needed,Medichi {name}: non ce n'è bisogno,Soigner {name} : pas nécessaire
+aim.closer,Move closer to treat {name},Avvicinati per medicare {name},Approchez-vous pour soigner {name}
+aim.away,Release to put away,Rilascia per riporre,Relâcher pour ranger
+aim.spray,Release to spray,Rilascia per spruzzare,Relâcher pour asperger
+aim.swing,Release to swing,Rilascia per colpire,Relâcher pour frapper
+say.coffee,SECOND COFFEE: there is no other on this floor,SECONDO CAFFÈ: su questo piano non ce n'è un altro,DEUXIÈME CAFÉ : il n'y en a pas d'autre à cet étage
+say.goal,Objective reached: +20% points for this floor,Obiettivo raggiunto: +20% punti per questo piano,Objectif atteint : +20 % de points pour cet étage
+say.no_front,No room in front of you,Non c'è spazio davanti a te,Pas de place devant vous
+say.homer,Home run!,Fuoricampo!,Coup de circuit !
+say.item,{item}: {tip},{item}: {tip},{item} : {tip}
+say.ammo,{weapon}: ammo +{n},{weapon}: munizioni +{n},{weapon} : munitions +{n}
+say.no_topple_here,It does not topple here,Qui non si rovescia,Impossible à renverser ici
+say.no_topple,This does not topple,Questo non si rovescia,Ceci ne se renverse pas
+say.dry,Main weapon empty. Revolver equipped.,Arma principale scarica. Revolver in pugno.,Arme principale vide. Revolver en main.
+say.restored,Ammunition replenished. Main weapon restored.,Munizioni ripristinate. Di nuovo arma principale.,Munitions rechargées. Retour à l'arme principale.
+say.empty,{item} is empty,{item}: vuoto,{item} : vide
+say.broke,{item} broke,{item}: fuori uso,{item} : hors d'usage
+say.no_grab,No room to grab it from here,Da qui non c'è spazio per afferrarlo,Pas de place pour le saisir d'ici
+say.no_turn,No room to turn it here,Qui non c'è spazio per ruotarlo,Pas de place pour le tourner ici
+say.slot,Empty slot,Posto vuoto,Emplacement vide
+say.well,No treatment needed,Nessuna medicazione necessaria,Aucun soin nécessaire
+say.treated,Treatment complete,Medicazione completata,Soins terminés
+say.interrupted,Treatment interrupted,Medicazione interrotta,Soins interrompus
+say.grabbed,Grabbed! Shoot her to break free,Presa! Sparale per liberarti,Elle vous tient ! Tirez-lui dessus pour vous libérer
+say.mate_grabbed,A team-mate is held by the Accountant: help them!,La Contabile ha afferrato un membro della squadra: aiutatelo!,La Comptable tient un membre de l'équipe : aidez-le !
+say.sacked,Fired! The horde is after you,Licenziamento! L'orda cerca te,Licenciement ! La horde est à vos trousses
+say.mate_sacked,A team-mate has been fired: cover them!,Un membro della squadra è stato licenziato: copritelo!,Un membre de l'équipe a été viré : couvrez-le !
+say.disarmed,The Developer has disarmed a trap,La Sviluppatrice ha disinnescato una trappola,La Développeuse a désamorcé un piège
+say.no_drop,No room to leave item.,Non c'è spazio per lasciare l'oggetto.,Pas de place pour laisser l'objet.
+say.late,No room for the {item}: it will be waiting for you upstairs,"{item}: non c'è posto, ti aspetterà di sopra","{item} : pas de place, l'objet vous attendra à l'étage"
+say.unwind,"Overtime: ten seconds, as per contract","Straordinario: dieci secondi, come da contratto","Heures supplémentaires : dix secondes, selon le contrat"
+say.surge,"Quarterly results: no pauses, no ammo used","Risultati trimestrali: niente pause, niente munizioni consumate",Résultats trimestriels : ni pause ni munitions dépensées
+say.again,"Nobody is fired. Once more, from the top","Nessun licenziamento. Ancora una volta, dall'inizio",Personne n'est licencié. On reprend depuis le début
+memo.blackout.name,Energy Saving,Risparmio energetico,Économies d'énergie
+memo.blackout.line,Energy Saving: lights off,Risparmio energetico: luci spente,Économies d'énergie : lumières éteintes
+memo.blackout.text,From tonight the lights stay off. Anyone who no longer needs to see is asked to lead by example.,Da stanotte le luci restano spente. Chi non ha più bisogno di vedere è pregato di dare l'esempio.,"À partir de cette nuit, les lumières restent éteintes. Les personnes n'ayant plus besoin de voir sont priées de montrer l'exemple."
+memo.rush.name,Short Friday,Venerdì corto,Vendredi écourté
+memo.rush.line,Short Friday: zombies are 30% faster but weaker,Venerdì corto: zombi più veloci del 30% ma più deboli,Vendredi écourté : zombies 30 % plus rapides mais plus faibles
+memo.rush.text,You may leave early today! Anyone who feels the urge is asked to have another coffee.,Oggi si può uscire prima! Chi ne sentisse la voglia è pregato di bere un altro caffè.,"Aujourd'hui, vous pouvez partir plus tôt ! Si l'envie vous en prend, merci de reprendre un café."
+memo.wet.name,Freshly Mopped Floor,Pavimento appena lavato,Sol fraîchement lavé
+memo.wet.line,Freshly Mopped Floor: zombies keep slipping,Pavimento appena lavato: gli zombi continuano a scivolare,Sol fraîchement lavé : les zombies glissent sans arrêt
+memo.wet.text,"Caution, slippery floor. Injuries after death are not covered.","Attenzione, pavimento scivoloso. Gli infortuni dopo il decesso non sono coperti.","Attention, sol glissant. Les blessures survenues après le décès ne sont pas couvertes."
+memo.stock.name,Warehouse Clearance,Svuotamento del magazzino,Liquidation du stock
+memo.stock.line,"Warehouse Clearance: more bombs and traps lying around, but a denser horde","Svuotamento del magazzino: più bombe e trappole in giro, ma un'orda più fitta","Liquidation du stock : plus de bombes et de pièges, mais une horde plus dense"
+memo.stock.text,"Everything must go. You too, if possible before midnight.","Via tutto. Anche voi, possibilmente prima di mezzanotte.","Tout doit disparaître. Vous aussi, si possible avant minuit."
+memo.gas.name,Spoiled Canteen,Mensa avariata,Cantine avariée
+memo.gas.line,Spoiled Canteen: one zombie in six explodes when it dies,Mensa avariata: uno zombi su sei esplode quando muore,Cantine avariée : un zombie sur six explose en mourant
+memo.gas.text,The dish of the day has been withdrawn. Anyone who already ate it should stay away from colleagues.,Il piatto del giorno è stato ritirato. Chi lo avesse già mangiato stia lontano dai colleghi.,Le plat du jour a été retiré. Les personnes qui en ont déjà mangé doivent se tenir à l'écart de leurs collègues.
+memo.promo.name,Mass Promotions,Promozioni di massa,Promotions en masse
+memo.promo.line,"Mass Promotions: more giants, and each one drops something","Promozioni di massa: più giganti, e ognuno lascia cadere qualcosa","Promotions en masse : plus de géants, et chacun laisse tomber quelque chose"
+memo.promo.text,Congratulations to all those promoted! New uniforms will come in larger sizes.,Congratulazioni a tutti i promossi! Le nuove divise arriveranno in taglie più grandi.,Félicitations à toutes les personnes promues ! Les nouveaux uniformes existeront en plus grandes tailles.
+goal.combo,Reach a streak of {n} kills,Raggiungi una serie di {n} uccisioni,Atteignez une série de {n} zombies tués
+goal.combo.mild,Reach a streak of {n} zombies stopped,Raggiungi una serie di {n} zombi fermati,Atteignez une série de {n} zombies arrêtés
+goal.trap,Kill {n} zombies with traps,Uccidi {n} zombi con le trappole,Tuez {n} zombies avec des pièges
+goal.trap.mild,Stop {n} zombies with traps,Ferma {n} zombi con le trappole,Arrêtez {n} zombies avec des pièges
+goal.crush,Crush {n} zombies by toppling furniture or vending machines,Schiaccia {n} zombi rovesciando mobili o distributori,Écrasez {n} zombies en renversant meubles ou distributeurs
+goal.crush.mild,Stop {n} zombies by toppling furniture or vending machines,Ferma {n} zombi rovesciando mobili o distributori,Arrêtez {n} zombies en renversant meubles ou distributeurs
+goal.door,No door broken for the first {n} seconds of the siege,Nessuna porta sfondata nei primi {n} secondi dell'assedio,Aucune porte défoncée pendant les {n} premières secondes du siège
+goal.safe,Nobody goes down until you leave,Nessuno finisce a terra fino all'uscita,Personne à terre jusqu'à la sortie
+streak.10,Efficient! +10 health to everyone,Efficienza! +10 salute a tutti,Efficace ! +10 de santé pour tous
+streak.25,Synergy! Ability ready and 5 s of adrenaline,Sinergia! Abilità pronta e 5 s di adrenalina,Synergie ! Capacité prête et 5 s d'adrénaline
+streak.50,"Above and beyond! Supplies incoming, and the ammunition cabinet refills at once","Oltre le aspettative! Scorte in arrivo, e il distributore di munizioni si riempie subito","Au-delà des attentes ! Fournitures en route, et le distributeur se recharge aussitôt"
+streak.90,Employee of the month! Shockwave for the whole team,Dipendente del mese! Onda d'urto per tutta la squadra,Employé du mois ! Onde de choc pour toute l'équipe
+rank.0,HR Intern,Stagista RU,Stagiaire RH
+rank.1,DR Assistant,Assistente RD,Auxiliaire RD
+rank.2,DR Specialist,Specialista RD,Spécialiste RD
+rank.3,Dead Business Partner,Partner per gli Affari Estinti,Partenaire des Affaires Éteintes
+rank.4,Dead Line Manager,Responsabile Scadenze Mortali,Responsable des Échéances Fatales
+rank.5,Dead Resources Director,Direzione Risorse Defunte,Direction des Ressources Défuntes
+rank.6,Chief Dead Officer,Amministratore Deceduto,Président Défunt Général
+benefit.selection.1,+2% damage,+2% danni,+2 % de dégâts
+benefit.selection.2,+2% critical chance,+2% probabilità di critico,+2 % de chances de critique
+benefit.selection.3,+3% damage,+3% danni,+3 % de dégâts
+benefit.training.1,Move furniture 5% faster,Sposti i mobili il 5% più in fretta,Meubles déplacés 5 % plus vite
+benefit.training.2,+5% trap damage,+5% danni delle trappole,+5 % de dégâts des pièges
+benefit.training.3,Team furniture takes 3% less damage,I mobili della squadra subiscono il 3% di danni in meno,Les meubles de l'équipe subissent 3 % de dégâts en moins
+benefit.welfare.1,+5 maximum health,+5 salute massima,+5 de santé maximale
+benefit.welfare.2,+2% speed,+2% velocità,+2 % de vitesse
+benefit.welfare.3,+10 maximum health,+10 salute massima,+10 de santé maximale
+benefit.productivity.1,+2% fire rate,+2% cadenza di tiro,+2 % de cadence de tir
+benefit.productivity.2,+5% magazine size,+5% caricatore,+5 % de chargeur
+benefit.productivity.3,+3% fire rate,+3% cadenza di tiro,+3 % de cadence de tir
+hero.P01.name,Intern 03,Stagista 03,Stagiaire 03
+hero.P01.desc,Ex-special forces,Ex forze speciali,Ex-forces spéciales
+hero.P01.perk,Reload 10% faster,Ricarica il 10% più in fretta,Recharge 10 % plus vite
+hero.P01.bio,Wanted a quiet job. The ad said 'conflict management'.,Voleva un lavoro tranquillo. L'annuncio diceva “gestione dei conflitti”.,Voulait un travail tranquille. L'annonce disait « gestion des conflits ».
+hero.P02.name,Intern 04,Stagista 04,Stagiaire 04
+hero.P02.desc,Former curling champion,Ex campionessa di curling,Ex-championne de curling
+hero.P02.perk,Move furniture 20% faster,Sposta i mobili il 20% più in fretta,Meubles déplacés 20 % plus vite
+hero.P02.bio,Can slide twenty kilos of granite wherever she wants. A desk is not very different.,Fa scivolare venti chili di granito dove vuole lei. Una scrivania non è molto diversa.,"Fait glisser vingt kilos de granit où elle veut. Un bureau, ce n'est pas très différent."
+hero.P04.name,Intern 05,Stagista 05,Stagiaire 05
+hero.P04.desc,Ex-warehouse runner,Ex corriere di magazzino,Ex-coursier d'entrepôt
+hero.P04.perk,+6% speed,+6% velocità,+6 % de vitesse
+hero.P04.bio,"Used to race the clock between the shelves. Here, at least, it's clear what to run from.","Correva contro il tempo tra gli scaffali. Qui, almeno, è chiaro da che cosa scappare.","Courait contre la montre entre les rayons. Ici, au moins, on sait ce qu'il faut fuir."
+hero.P03.name,Intern 06,Stagista 06,Stagiaire 06
+hero.P03.desc,"Ex-convict, second-chance programme","Ex detenuto, programma seconda opportunità","Ex-détenu, programme seconde chance"
+hero.P03.perk,+15 maximum health,+15 salute massima,+15 de santé maximale
+hero.P03.bio,"The only one who read the whole contract, and the only one who thought it already sounded like a sentence.","L'unico ad aver letto tutto il contratto, e l'unico a cui sembrava già una condanna.","Le seul à avoir lu tout le contrat, et le seul à y avoir vu une condamnation."
+weapon.revolver.name,Revolver,Revolver,Revolver
+weapon.pistol.name,Pistol,Pistola,Pistolet
+weapon.pistol.note,Precise and fast. Never the wrong choice,Precisa e veloce. Mai la scelta sbagliata,Précis et rapide. Jamais un mauvais choix
+weapon.shotgun.name,Pump Shotgun,Fucile a pompa,Fusil à pompe
+weapon.shotgun.note,Keeps the crowd away,Tiene lontana la folla,Tient la foule à distance
+weapon.rifle.name,Assault Rifle,Fucile d'assalto,Fusil d'assaut
+weapon.rifle.note,"Bursts of three, and a small reserve","Raffiche da tre, e una riserva ridotta","Rafales de trois, et une petite réserve"
+weapon.smg.name,Submachine Gun,Mitraglietta,Pistolet-mitrailleur
+weapon.smg.note,"Many light rounds, best at short range","Tanti colpi leggeri, meglio da vicino","Beaucoup de balles légères, idéal de près"
+weapon.dbarrel.name,Double-Barrel Shotgun,Doppietta,Fusil à canon double
+weapon.dbarrel.note,"Two shots, close up only, where pellets find colleagues too","Due colpi, solo da vicino, dove i pallini trovano anche i colleghi","Deux tirs, de près seulement, là où les plombs trouvent aussi les collègues"
+weapon.sniper.name,Sniper Rifle,Fucile di precisione,Fusil de précision
+weapon.sniper.note,"Goes through the whole line, colleagues included. Slow reload","Attraversa tutta la fila, colleghi compresi. Ricarica lenta","Traverse toute la file, collègues compris. Rechargement lent"
+weapon.lmg.name,Machine Gun,Mitragliatrice,Mitrailleuse
+weapon.lmg.note,"Slow start, five seconds to reload, and you walk 30% slower while shooting","Parte piano, cinque secondi per ricaricare, e mentre spari cammini il 30% più lento","Démarrage lent, cinq secondes de rechargement, et vous marchez 30 % moins vite en tirant"
+weapon.crossbow.name,Crossbow,Balestra,Arbalète
+weapon.crossbow.note,"One bolt at a time: miss, and you are exposed","Un dardo alla volta: se sbagli, resti scoperto","Un carreau à la fois : si vous ratez, vous êtes à découvert"
+weapon.nailgun.name,Nail Gun,Sparachiodi,Cloueuse
+weapon.nailgun.note,"Short range, and a slightly slower reload","Gittata corta, e ricarica un po' più lenta","Courte portée, et un rechargement un peu plus lent"
+weapon.flamer.name,Flamethrower,Lanciafiamme,Lance-flammes
+weapon.flamer.note,"You have to get close, and fire burns the team too","Bisogna avvicinarsi, e il fuoco brucia anche la squadra","Il faut s'approcher, et le feu brûle aussi l'équipe"
+weapon.launcher.name,Grenade Launcher,Lanciagranate,Lance-grenades
+weapon.launcher.note,"Eighteen grenades in all, and the blast hurts you too","Diciotto granate in tutto, e l'esplosione ferisce anche te","Dix-huit grenades en tout, et l'explosion vous blesse aussi"
+weapon.tesla.name,Shock Gun,Fucile elettrico,Fusil électrique
+weapon.tesla.note,Discharges hurt whoever stands in between. Few shots,Le scariche feriscono chi sta in mezzo. Pochi colpi,Les décharges blessent qui se trouve au milieu. Peu de tirs
+weapon.extinguisher.name,Fire Extinguisher,Estintore,Extincteur
+weapon.bat.name,Spiked Bat,Mazza chiodata,Batte cloutée
+weapon.axe.name,Fire Axe,Ascia antincendio,Hache d'incendie
+bomb.phone.name,Ringing Phone,Telefono che squilla,Téléphone qui sonne
+bomb.phone.tip,"rings, draws them in, then explodes","squilla, li attira, poi esplode","sonne, les attire, puis explose"
+bomb.coffee.name,Coffee Pot,Caffettiera,Cafetière
+bomb.coffee.tip,a boiling puddle,una pozza bollente,une flaque bouillante
+bomb.soda.name,Shaken Soda,Bibita agitata,Soda secoué
+bomb.soda.tip,"pushes everyone away, and the wet floor conducts electricity","respinge tutti, e il pavimento bagnato conduce l'elettricità","repousse tout le monde, et le sol mouillé conduit l'électricité"
+bomb.toner.name,Toner Bomb,Bomba al toner,Bombe de toner
+bomb.toner.tip,"a cloud that slows them down, and burns","una nube che li rallenta, e brucia","un nuage qui les ralentit, et qui brûle"
+med.firstaid.name,First Aid Kit,Kit medico,Trousse de secours
+med.firstaid.tip,"hold to choose who, release to treat","tieni premuto per scegliere chi, rilascia per medicare","maintenir pour choisir qui, relâcher pour soigner"
+trap.electric.name,Electric Floor,Pavimento elettrico,Sol électrique
+trap.mine.name,Stapler Mine,Mina spillatrice,Mine agrafeuse
+trap.water.name,Water Puddle,Pozza d'acqua,Flaque d'eau
+trap.oil.name,Printer Oil,Olio per stampanti,Huile d'imprimante
+trap.tacks.name,Drawing Pins,Puntine da disegno,Punaises
+trap.tripwire.name,Tripwire,Filo d'inciampo,Fil de détente
+trap.copybomb.name,Exploding Copier,Fotocopiatrice esplosiva,Photocopieur explosif
+trap.vending.name,Teetering Vending Machine,Distributore traballante,Distributeur bancal
+trap.fan.name,Bladed Fan,Ventilatore a lame,Ventilateur à lames
+trap.sentry.name,Sentry Turret,Torretta di guardia,Tourelle de garde
+trap.decoy.name,Noise Decoy,Esca sonora,Leurre sonore
+trap.laser.name,Laser,Laser,Laser
+zombie.clerk.name,Clerk,Impiegato,Employé de bureau
+zombie.clerk.line,Works just like before. Nobody has noticed the difference.,Lavora esattamente come prima. Nessuno ha notato la differenza.,Travaille exactement comme avant. Personne n'a remarqué la différence.
+zombie.clerk.about,"Slow and predictable, but never alone.","Lento e prevedibile, ma mai da solo.","Lent et prévisible, mais jamais seul."
+zombie.junior.name,Junior Developer,Sviluppatore junior,Développeur junior
+zombie.junior.line,Running to a meeting from three weeks ago.,Corre a una riunione di tre settimane fa.,Court à une réunion d'il y a trois semaines.
+zombie.junior.tip,Jumps over desks and low barricades,Salta scrivanie e barricate basse,Saute par-dessus les bureaux et les barricades basses
+zombie.janitor.name,Janitor,Custode,Concierge
+zombie.janitor.line,They denied him a trolley for the furniture. Now he throws it.,Gli hanno negato un carrello per i mobili. Ora li lancia.,"On lui a refusé un chariot pour les meubles. Maintenant, il les lance."
+zombie.janitor.tip,Lifts furniture and throws it at you,Solleva i mobili e te li lancia addosso,Soulève les meubles et vous les lance dessus
+zombie.manager.name,Manager,Manager,Manager
+zombie.manager.line,Swallowed criticism for years. Now it's all coming out.,Ha ingoiato critiche per anni. Ora sta uscendo tutto.,"A ravalé les critiques pendant des années. Maintenant, tout ressort."
+zombie.manager.tip,Vomits acid and explodes: keep your distance,Vomita acido ed esplode: mantieni le distanze,Vomit de l'acide et explose : gardez vos distances
+zombie.director.name,Director,Direttrice,Directrice
+zombie.director.line,Motivates her team by screaming.,Motiva la sua squadra urlando.,Motive son équipe en hurlant.
+zombie.director.tip,Calls and enrages everyone nearby,Chiama e fa infuriare tutti quelli vicini,Appelle et enrage tout le monde autour d'elle
+zombie.ceo.name,CEO,Amministratore delegato,PDG
+zombie.ceo.line,Fires people.,Licenzia la gente.,Licencie les gens.
+zombie.ceo.line_again,He fell on floor 5. He's back: he'd had a double dose of coffee.,È caduto al piano 5. È tornato: aveva preso una doppia dose di caffè.,Il est tombé à l'étage 5. Le revoilà : il avait pris une double dose de café.
+zombie.ceo.tip,Whoever is fired has the whole horde after them,Chi viene licenziato ha tutta l'orda alle calcagna,Qui est licencié a toute la horde à ses trousses
+zombie.guard.name,Security Guard,Guardia giurata,Agent de sécurité
+zombie.guard.line,Was supposed to stop strangers. No longer recognises anyone.,Doveva fermare gli estranei. Ora non riconosce più nessuno.,Devait arrêter les inconnus. Ne reconnaît plus personne.
+zombie.guard.tip,"Shoots at random, other zombies included","Spara a caso, anche agli altri zombi","Tire au hasard, même sur les autres zombies"
+zombie.developer.name,Developer,Sviluppatrice,Développeuse
+zombie.developer.line,"To her, your traps are bugs to fix.",Per lei le tue trappole sono bug da correggere.,"Pour elle, vos pièges sont des bugs à corriger."
+zombie.developer.tip,Disarms traps: stop her first,Disinnesca le trappole: fermala per prima,Désamorce les pièges : arrêtez-la en premier
+zombie.accountant.name,Accountant,Contabile,Comptable
+zombie.accountant.line,Won't let anyone go until the numbers add up.,Non lascia andare nessuno finché i conti non tornano.,Ne laisse partir personne tant que les comptes ne sont pas justes.
+zombie.accountant.tip,Grabs you: shoot her to break free,Ti afferra: sparale per liberarti,Vous attrape : tirez-lui dessus pour vous libérer
+zombie.cleaner.name,Cleaner,Addetta alle pulizie,Agente d'entretien
+zombie.cleaner.line,Mops a floor that never gets clean.,Lava un pavimento che non viene mai pulito.,Lave un sol qui n'est jamais propre.
+zombie.cleaner.tip,"Wets the floor: it is slippery, and it conducts electricity","Bagna il pavimento: si scivola, e conduce l'elettricità","Mouille le sol : il glisse, et il conduit l'électricité"
+cat.0.name,Selection,Selezione,Sélection
+cat.0.desc,Hit harder,Colpisci più forte,Frapper plus fort
+cat.1.name,Training,Formazione,Formation
+cat.1.desc,Furniture and traps,Mobili e trappole,Meubles et pièges
+cat.2.name,Welfare,Benessere,Bien-être
+cat.2.desc,Endure and heal,Resisti e guarisci,Endurer et guérir
+cat.3.name,Productivity,Produttività,Productivité
+cat.3.desc,Pace and risk,Ritmo e rischio,Rythme et risque
+rarity.0,Common,Comune,Commune
+rarity.1,Rare,Rara,Rare
+rarity.2,Epic,Epica,Épique
+card.dmg.name,Keen Eye,Occhio clinico,Œil de lynx
+card.dmg.desc,+15% damage,+15% danni,+15 % de dégâts
+card.dmg.note,Spots an unsuitable candidate at once. Keep rejecting.,Riconosce subito un candidato inadatto. Continua a scartare.,Repère tout de suite un candidat inadapté. Continuez à refuser.
+card.mag.name,Deep Pockets,Tasche profonde,Poches profondes
+card.mag.desc,+30% magazine size,+30% capacità del caricatore,+30 % de capacité du chargeur
+card.mag.note,We do not reimburse bags. Use your pockets.,Non rimborsiamo le borse. Usa le tasche.,Nous ne remboursons pas les sacs. Utilisez vos poches.
+card.intern.name,Intern's Revenge,La rivincita dello stagista,La revanche du stagiaire
+card.intern.desc,+30% revolver damage,+30% danni del revolver,+30 % de dégâts au revolver
+card.intern.note,The starting equipment was temporary. We see you're managing.,La dotazione iniziale era provvisoria. Vediamo che te la cavi.,L'équipement de départ était provisoire. Nous voyons que vous vous débrouillez.
+card.crit.name,Office Shot,Tiratore scelto,Tir de bureau
+card.crit.desc,"20% critical chance, critical damage x2.5","20% di probabilità di critico, danni critici x2,5","20 % de chances de critique, dégâts critiques x2,5"
+card.crit.note,"When you make a point, head office can hear it.","Quando fai centro, ti sentono fino in sede centrale.","Quand vous marquez un point, le siège l'entend."
+card.pierce.name,Tungsten Paperweight,Fermacarte al tungsteno,Presse-papiers en tungstène
+card.pierce.desc,Shots pierce 1 more zombie,I colpi attraversano 1 zombi in più,Les tirs transpercent 1 zombie de plus
+card.pierce.note,"One measure, several employees reached.","Un solo provvedimento, molti dipendenti raggiunti.","Une seule mesure, plusieurs employés touchés."
+card.turret.name,Armed Intern,Stagista armato,Stagiaire armé
+card.turret.desc,Automatic turret for 15 s. Cooldown 25 s,Torretta automatica per 15 s. Ricarica 25 s,Tourelle automatique pendant 15 s. Recharge 25 s
+card.turret.note,"We are assigning you a resource. It lasts fifteen seconds, as per contract.","Ti assegniamo una risorsa. Dura quindici secondi, come da contratto.","Nous vous affectons une ressource. Elle dure quinze secondes, selon le contrat."
+card.push.name,Office Mover,Traslochi aziendali,Déménageur de bureaux
+card.push.desc,Move furniture 30% faster,Sposti i mobili il 30% più in fretta,Meubles déplacés 30 % plus vite
+card.push.note,Flexible workspaces are one of our values.,Gli spazi flessibili sono uno dei nostri valori.,La flexibilité des espaces fait partie de nos valeurs.
+card.tough.name,Hardware Store,Ferramenta,Quincaillerie
+card.tough.desc,Team furniture takes 12% less damage. Only the best player's bonus counts,I mobili della squadra subiscono il 12% di danni in meno. Conta solo il bonus migliore in squadra,Les meubles de l'équipe subissent 12 % de dégâts en moins. Seul le meilleur bonus de l'équipe compte
+card.tough.note,Furniture is expensive. Thank you for understanding.,I mobili costano. Grazie per la comprensione.,Le mobilier coûte cher. Merci de votre compréhension.
+card.kb.name,Motivational Push,Spinta motivazionale,Coup de pouce motivant
+card.kb.desc,+40% knockback on zombies,+40% respinta degli zombi,Zombies repoussés 40 % plus loin
+card.kb.note,Colleagues leave your meetings visibly moved.,I colleghi escono dalle tue riunioni visibilmente scossi.,Vos collègues sortent de vos réunions visiblement secoués.
+card.trap.name,Technical Manual,Manuale tecnico,Manuel technique
+card.trap.desc,Your traps deal +60% damage,Le tue trappole fanno +60% danni,Vos pièges infligent +60 % de dégâts
+card.trap.note,"Finally, somebody read it.",Finalmente qualcuno l'ha letto.,Enfin quelqu'un qui l'a lu.
+card.crush.name,Role Reversal,Capovolgimento dei ruoli,Renversement des rôles
+card.crush.desc,"Furniture you topple deals x3 damage, x5 with two copies","I mobili che rovesci fanno danni x3, x5 con due copie","Les meubles que vous renversez infligent des dégâts x3, x5 avec deux exemplaires"
+card.crush.note,We value people who can turn a situation around. Or a filing cabinet.,Apprezziamo chi sa ribaltare una situazione. O uno schedario.,Nous apprécions les gens capables de renverser une situation. Ou un classeur.
+card.wall.name,Instant Archive,Archivio istantaneo,Archives instantanées
+card.wall.desc,A filing cabinet appears in front of you. Cooldown 10 s,Uno schedario compare davanti a te. Ricarica 10 s,Un classeur apparaît devant vous. Recharge 10 s
+card.wall.note,"Whenever a bureaucratic obstacle is needed, you are there.","Quando serve un ostacolo burocratico, tu ci sei.","Dès qu'il faut un obstacle bureaucratique, vous êtes là."
+card.hp.name,Health Insurance,Assicurazione sanitaria,Assurance maladie
+card.hp.desc,"+25 maximum health, and heal 25 at once","+25 salute massima, e ne recuperi subito 25","+25 de santé maximale, et 25 rendus aussitôt"
+card.hp.note,Covers everything except what is happening.,"Copre tutto, tranne ciò che sta succedendo.","Couvre tout, sauf ce qui est en train d'arriver."
+card.speed.name,Comfortable Shoes,Scarpe comode,Chaussures confortables
+card.speed.desc,+8% speed,+8% velocità,+8 % de vitesse
+card.speed.note,The lift is reserved for executives.,L'ascensore è riservato ai dirigenti.,L'ascenseur est réservé aux cadres.
+card.dash.name,Cat Reflexes,Riflessi felini,Réflexes de chat
+card.dash.desc,Quick dash. Cooldown 3 s,Scatto rapido. Ricarica 3 s,Élan rapide. Recharge 3 s
+card.dash.note,Excellent response to deadlines. Even the ones with teeth.,Ottima risposta alle scadenze. Anche a quelle con i denti.,Excellente réaction aux échéances. Même à celles qui ont des dents.
+card.leech.name,Coffee Break,Pausa caffè,Pause café
+card.leech.desc,Heal 9 every 10 kills,Recuperi 9 di salute ogni 10 uccisioni,9 de santé rendus tous les 10 zombies tués
+card.leech.desc.mild,Heal 9 every 10 zombies stopped,Recuperi 9 di salute ogni 10 zombi fermati,9 de santé rendus tous les 10 zombies arrêtés
+card.leech.note,"Ten cases closed, one break. Not one more.","Dieci pratiche chiuse, una pausa. Non una di più.","Dix dossiers classés, une pause. Pas une de plus."
+card.thorns.name,Formal Complaint,Reclamo formale,Réclamation officielle
+card.thorns.desc,Anyone who hits you up close takes 50 damage and is pushed back,Chi ti colpisce da vicino subisce 50 danni e viene respinto,Qui vous frappe de près subit 50 de dégâts et est repoussé
+card.thorns.note,Whoever bites you will receive a reply within zero working days.,Chi ti morde riceverà risposta entro zero giorni lavorativi.,Qui vous mord recevra une réponse sous zéro jour ouvré.
+card.heal.name,Company First Aid Kit,Kit medico aziendale,Trousse de l'entreprise
+card.heal.desc,+60 health to you and everyone within 4 m. Cooldown 25 s,+60 salute a te e a tutti entro 4 m. Ricarica 25 s,+60 de santé pour vous et tous ceux à moins de 4 m. Recharge 25 s
+card.heal.note,Contains plasters and a branded pen. The pen must be returned.,Contiene cerotti e una penna aziendale. La penna va restituita.,Contient des pansements et un stylo de la marque. Le stylo est à rendre.
+card.rate.name,Itchy Finger,Dito nervoso,Doigt qui démange
+card.rate.desc,+12% fire rate,+12% cadenza di tiro,+12 % de cadence de tir
+card.rate.note,Replies before reading. That is the speed we are looking for.,Risponde prima di leggere. È la velocità che cerchiamo.,Répond avant de lire. C'est la rapidité que nous recherchons.
+card.reload.name,Touch Typing,Dattilografia,Dactylographie
+card.reload.desc,Reload 25% faster,Ricarichi il 25% più in fretta,Rechargement 25 % plus rapide
+card.reload.note,Sixty rounds a minute. We are talking about the keyboard.,Sessanta colpi al minuto. Parliamo della tastiera.,Soixante coups à la minute. Nous parlons du clavier.
+card.combo.name,Multitasking,Multitasking,Multitâche
+card.combo.desc,0.4 s more to continue a kill streak. Only the best player's bonus counts,"0,4 s in più per continuare una serie di uccisioni. Conta solo il bonus migliore in squadra","0,4 s de plus pour poursuivre une série de zombies tués. Seul le meilleur bonus de l'équipe compte"
+card.combo.desc.mild,0.4 s more to continue a streak. Only the best player's bonus counts,"0,4 s in più per continuare una serie. Conta solo il bonus migliore in squadra","0,4 s de plus pour poursuivre une série. Seul le meilleur bonus de l'équipe compte"
+card.combo.note,"So many open cases, and not one left alive.","Tante pratiche aperte, e nessuna ancora in vita.","Tant de dossiers ouverts, et plus un seul en vie."
+card.rage.name,Unpaid Overtime,Straordinari non pagati,Heures sup. non payées
+card.rage.desc,+50% damage below 40 health,+50% danni sotto 40 di salute,+50 % de dégâts sous 40 de santé
+card.rage.note,We have noticed that you perform better under pressure.,Abbiamo notato che rendi meglio sotto pressione.,Nous avons remarqué que vous travaillez mieux sous pression.
+card.shock.name,Urgent Meeting,Riunione urgente,Réunion urgente
+card.shock.desc,"Shockwave within 3.4 m: 25 damage, pushes back and stuns. Cooldown 14 s","Onda d'urto entro 3,4 m: 25 danni, respinge e stordisce. Ricarica 14 s","Onde de choc à 3,4 m : 25 de dégâts, repousse et étourdit. Recharge 14 s"
+card.shock.note,You are hereby authorised to call meetings.,Con la presente si autorizza a convocare riunioni.,Vous êtes autorisé par la présente à convoquer des réunions.
+card.adren.name,Triple Espresso,Triplo espresso,Triple expresso
+card.adren.desc,"For 8 s, +25% speed and double fire rate. Cooldown 22 s","Per 8 s, +25% velocità e cadenza di tiro doppia. Ricarica 22 s","Pendant 8 s, +25 % de vitesse et cadence de tir doublée. Recharge 22 s"
+card.adren.note,It's regular coffee. We guarantee it.,È caffè normale. Garantito.,C'est du café normal. Garanti.
+gadget.laser.name,Laser Pointer,Puntatore laser,Pointeur laser
+gadget.laser.what,Shots bend towards the zombie you point at,I colpi curvano verso lo zombi che stai puntando,Les tirs s'incurvent vers le zombie visé
+gadget.laser.1,up to 15 degrees,fino a 15 gradi,jusqu'à 15 degrés
+gadget.laser.2,up to 25 degrees,fino a 25 gradi,jusqu'à 25 degrés
+gadget.bands.name,Rubber Bands,Elastici,Élastiques
+gadget.bands.what,"Shots bounce off walls and zombies, within 4 m, at 60% damage","I colpi rimbalzano su muri e zombi, entro 4 m, con il 60% dei danni","Les tirs rebondissent sur murs et zombies, à 4 m, avec 60 % des dégâts"
+gadget.bands.1,1 bounce,1 rimbalzo,1 rebond
+gadget.bands.2,2 bounces,2 rimbalzi,2 rebonds
+gadget.receipt.name,Read Receipt,Conferma di lettura,Accusé de lecture
+gadget.receipt.what,A kill with the last shots refills the magazine from the reserve,Un'uccisione con gli ultimi colpi riempie il caricatore dalla riserva,Un zombie tué avec les derniers tirs recharge l'arme depuis la réserve
+gadget.receipt.what.mild,A zombie stopped with the last shots refills the magazine from the reserve,Uno zombi fermato con gli ultimi colpi riempie il caricatore dalla riserva,Un zombie arrêté avec les derniers tirs recharge l'arme depuis la réserve
+gadget.receipt.1,last 2 shots,ultimi 2 colpi,2 derniers tirs
+gadget.receipt.2,last 4 shots,ultimi 4 colpi,4 derniers tirs
+gadget.reply.name,Reply All,Rispondi a tutti,Répondre à tous
+gadget.reply.what,"Every shot also leaves for the three nearest zombies, within 8 m","Ogni colpo parte anche verso i tre zombi più vicini, entro 8 m","Chaque tir part aussi vers les trois zombies les plus proches, à 8 m"
+gadget.reply.1,40% damage,40% dei danni,40 % des dégâts
+gadget.postit.name,Explosive Post-its,Post-it esplosivi,Post-it explosifs
+gadget.postit.what,"Every shot sticks a note, 10 at most. When the zombie dies they all go off","Ogni colpo attacca un foglietto, al massimo 10. Quando lo zombi muore esplodono tutti","Chaque tir colle une note, 10 au plus. Quand le zombie meurt, tout explose"
+gadget.postit.1,"6 damage each, 1.5 m","6 danni l'uno, 1,5 m","6 de dégâts chacun, 1,5 m"
+gadget.postit.2,"9 damage each, 2 m","9 danni l'uno, 2 m","9 de dégâts chacun, 2 m"
+gadget.shredder.name,Shredder,Distruggidocumenti,Broyeur
+gadget.shredder.what,Takes arms and legs off more often,Stacca braccia e gambe più spesso,Arrache plus souvent bras et jambes
+gadget.shredder.what.mild,Slows zombies down more often,Rallenta gli zombi più spesso,Ralentit plus souvent les zombies
+gadget.shredder.1,twice as often,il doppio delle volte,deux fois plus souvent
+gadget.shredder.2,three times as often,il triplo delle volte,trois fois plus souvent
+gadget.feed.name,Auto-Feed,Alimentatore automatico,Chargeur automatique
+gadget.feed.what,Every kill puts free rounds in the magazine,Ogni uccisione mette colpi gratis nel caricatore,Chaque zombie tué ajoute des balles gratuites au chargeur
+gadget.feed.what.mild,Every zombie stopped puts free rounds in the magazine,Ogni zombi fermato mette colpi gratis nel caricatore,Chaque zombie arrêté ajoute des balles gratuites au chargeur
+gadget.feed.1,3 rounds,3 colpi,3 balles
+gadget.feed.2,5 rounds,5 colpi,5 balles
+gadget.storm.name,Paper Storm,Tempesta di carta,Tempête de papier
+gadget.storm.what,"After a second of non-stop fire, a whirl of paper surrounds you while you shoot","Dopo un secondo di fuoco continuo, un vortice di carta ti circonda mentre spari","Après une seconde de tir continu, un tourbillon de papier vous entoure tant que vous tirez"
+gadget.storm.1,40 damage a second within 1.8 m,"40 danni al secondo entro 1,8 m","40 de dégâts par seconde à 1,8 m"
+gadget.slam.name,Slam the Door,Porta in faccia,Porte au nez
+gadget.slam.what,Within 3 m zombies fly back and knock down whoever they hit,Entro 3 m gli zombi volano indietro e atterrano chi colpiscono,"À moins de 3 m, les zombies s'envolent et renversent ceux qu'ils percutent"
+gadget.slam.1,they fly 3 m,volano per 3 m,ils volent sur 3 m
+gadget.slam.2,"they fly 4.5 m, 40 damage to whoever is hit","volano per 4,5 m, 40 danni a chi viene colpito","ils volent sur 4,5 m, 40 de dégâts à qui est percuté"
+gadget.confetti.name,Confetti,Coriandoli,Confettis
+gadget.confetti.what,The dead burst into confetti that stuns the ones nearby,I morti esplodono in coriandoli che stordiscono i vicini,Les morts éclatent en confettis qui étourdissent leurs voisins
+gadget.confetti.1,0.8 s within 1.5 m,"0,8 s entro 1,5 m","0,8 s à 1,5 m"
+gadget.confetti.2,1.2 s within 2.2 m,"1,2 s entro 2,2 m","1,2 s à 2,2 m"
+gadget.punch.name,Hole Punch,Perforatrice,Perforatrice
+gadget.punch.what,Pellets go through every zombie that is close,I pallini attraversano tutti gli zombi vicini,Les plombs traversent tous les zombies proches
+gadget.punch.1,up to 3 m,fino a 3 m,jusqu'à 3 m
+gadget.punch.2,up to 5 m,fino a 5 m,jusqu'à 5 m
+gadget.party.name,Year-End Party,Festa di fine anno,Fête de fin d'année
+gadget.party.what,Every third shot is a confetti cannon that throws everyone back,Un colpo su tre è un cannone di coriandoli che respinge tutti,Un tir sur trois est un canon à confettis qui repousse tout le monde
+gadget.party.1,"double damage, up to 10 m","danni doppi, fino a 10 m","dégâts doublés, jusqu'à 10 m"
+gadget.pencils.name,Exploding Pencils,Matite esplosive,Crayons explosifs
+gadget.pencils.what,"The bolt explodes where it stops, after a second","Il dardo esplode dove si ferma, dopo un secondo","Le carreau explose là où il s'arrête, après une seconde"
+gadget.pencils.1,"80 damage, 1.8 m","80 danni, 1,8 m","80 de dégâts, 1,8 m"
+gadget.pencils.2,"120 damage, 2.4 m","120 danni, 2,4 m","120 de dégâts, 2,4 m"
+gadget.sender.name,Return to Sender,Ritorno al mittente,Retour à l'expéditeur
+gadget.sender.what,The bolt comes back and hits again. Sometimes you catch it,Il dardo torna indietro e colpisce ancora. A volte lo riprendi,"Le carreau revient et frappe encore. Parfois, vous le rattrapez"
+gadget.sender.1,"half damage, 1 bolt in 2 is caught","metà danni, riprendi 1 dardo su 2","moitié des dégâts, 1 carreau sur 2 rattrapé"
+gadget.sender.2,"full damage, 3 bolts in 4 are caught","danni pieni, riprendi 3 dardi su 4","dégâts entiers, 3 carreaux sur 4 rattrapés"
+gadget.spike.name,Paper Spike,Infilzacarte,Pique-notes
+gadget.spike.what,The dead stay skewered and slow down whoever passes. Survivors are held still,I morti restano infilzati e rallentano chi passa. I sopravvissuti restano bloccati,Les morts restent embrochés et ralentissent qui passe. Les survivants sont immobilisés
+gadget.spike.1,3 s,3 s,3 s
+gadget.spike.2,5 s,5 s,5 s
+gadget.tape.name,Red Tape,Burocrazia,Paperasserie
+gadget.tape.what,Two bolts in a row stretch a tape between them that cuts legs,Due dardi di fila tendono tra loro un nastro che taglia le gambe,Deux carreaux d'affilée tendent entre eux un ruban qui coupe les jambes
+gadget.tape.1,"60 damage to whoever crosses it, 8 s, up to 8 m","60 danni a chi lo attraversa, 8 s, fino a 8 m","60 de dégâts à qui le traverse, 8 s, jusqu'à 8 m"
+gadget.handy.name,Handyman,Tuttofare,Bricoleur
+gadget.handy.what,Nails shot into furniture repair it,I chiodi sparati nei mobili li riparano,Les clous tirés dans les meubles les réparent
+gadget.handy.1,3 a nail,3 per chiodo,3 par clou
+gadget.handy.2,5 a nail,5 per chiodo,5 par clou
+gadget.loose.name,Loose Nails,Chiodi sparsi,Clous perdus
+gadget.loose.what,"Every 10 missed nails leave a patch of pins on the floor, 5 at most","Ogni 10 chiodi a vuoto lasciano una chiazza di punte a terra, al massimo 5","Tous les 10 clous perdus, une plaque de pointes reste au sol, 5 au plus"
+gadget.loose.1,10 steps,10 passi,10 pas
+gadget.loose.2,20 steps,20 passi,20 pas
+gadget.magnet.name,Magnet,Calamita,Aimant
+gadget.magnet.what,"Reloading calls the nails back to you, and they hurt again. 8 per zombie at most","Ricaricando richiami i chiodi, che feriscono di nuovo. Al massimo 8 per zombi","Recharger rappelle les clous, qui blessent à nouveau. 8 par zombie au plus"
+gadget.magnet.1,5 damage a nail,5 danni per chiodo,5 de dégâts par clou
+gadget.magnet.2,8 damage a nail,8 danni per chiodo,8 de dégâts par clou
+gadget.human.name,Human Barricade,Barricata umana,Barricade humaine
+gadget.human.what,Whoever takes 5 nails is fixed to the floor and blocks the others,Chi prende 5 chiodi resta fissato a terra e blocca gli altri,Qui reçoit 5 clous est fixé au sol et bloque les autres
+gadget.human.1,"5 s, 4 zombies at most","5 s, al massimo 4 zombi","5 s, 4 zombies au plus"
+gadget.exit.name,Early Exit,Uscita anticipata,Départ anticipé
+gadget.exit.what,"Shoot while stepping back, and the recoil throws you away","Spara mentre indietreggi, e il rinculo ti lancia via","Tirez en reculant, et le recul vous propulse"
+gadget.exit.1,2 m,2 m,2 m
+gadget.exit.2,"3.5 m, and it pushes back whoever is in front","3,5 m, e respinge chi hai davanti","3,5 m, et repousse qui est devant"
+gadget.shells.name,Toner Shells,Cartucce di toner,Cartouches de toner
+gadget.shells.what,Shots set fire to a cloud of toner 4 m long,I colpi incendiano una nube di toner lunga 4 m,Les tirs enflamment un nuage de toner de 4 m de long
+gadget.shells.1,burns for 2 s,brucia per 2 s,brûle pendant 2 s
+gadget.shells.2,burns for 4 s,brucia per 4 s,brûle pendant 4 s
+gadget.sever.name,Severance,Liquidazione,Indemnité de départ
+gadget.sever.what,Kill enough zombies with the two barrels and you reload at once,Uccidi abbastanza zombi con le due canne e ricarichi all'istante,Tuez assez de zombies avec les deux canons et vous rechargez aussitôt
+gadget.sever.what.mild,Stop enough zombies with the two barrels and you reload at once,Ferma abbastanza zombi con le due canne e ricarichi all'istante,Arrêtez assez de zombies avec les deux canons et vous rechargez aussitôt
+gadget.sever.1,2 zombies,2 zombi,2 zombies
+gadget.sever.2,1 zombie,1 zombi,1 zombie
+gadget.golden.name,Golden Handshake,Buonuscita d'oro,Parachute doré
+gadget.golden.what,Four barrels instead of two: hold the trigger and they all go off together,Quattro canne invece di due: tieni premuto il grilletto e sparano tutte insieme,Quatre canons au lieu de deux : maintenez la détente et ils partent tous ensemble
+gadget.golden.1,4 shots a reload,4 colpi per ricarica,4 tirs par rechargement
+gadget.desk.name,Desk Launcher,Lanciagranate da scrivania,Lance-grenades de bureau
+gadget.desk.what,Every fifth burst launches a grenade,Ogni quinta raffica lancia una granata,Une rafale sur cinq lance une grenade
+gadget.desk.1,"80 damage, 1.8 m","80 danni, 1,8 m","80 de dégâts, 1,8 m"
+gadget.desk.2,"120 damage, 2.2 m","120 danni, 2,2 m","120 de dégâts, 2,2 m"
+gadget.fill.name,Auto-Fill,Compilazione automatica,Saisie automatique
+gadget.fill.what,The shots left over from a burst jump to the next zombie,I colpi avanzati di una raffica saltano allo zombi successivo,Les balles restantes d'une rafale passent au zombie suivant
+gadget.fill.1,within 4 m,entro 4 m,à 4 m
+gadget.fill.2,"within 7 m, 25% more damage","entro 7 m, 25% di danni in più","à 7 m, 25 % de dégâts en plus"
+gadget.marker.name,Highlighter,Evidenziatore,Surligneur
+gadget.marker.what,Whoever you hit takes more damage from the team and from traps. It does not add up,Chi colpisci subisce più danni dalla squadra e dalle trappole. Non si accumula,Qui est touché subit plus de dégâts de l'équipe et des pièges. Non cumulable
+gadget.marker.1,15% more for 3 s,15% in più per 3 s,15 % de plus pendant 3 s
+gadget.marker.2,25% more for 4 s,25% in più per 4 s,25 % de plus pendant 4 s
+gadget.results.name,Quarterly Results,Risultati trimestrali,Résultats trimestriels
+gadget.results.what,"After four bursts in a row on target, you shoot without pauses and without using ammo","Dopo quattro raffiche di fila a segno, spari senza pause e senza consumare munizioni","Après quatre rafales d'affilée au but, vous tirez sans pause et sans consommer de munitions"
+gadget.results.1,4 s,4 s,4 s
+gadget.domino.name,Domino,Domino,Domino
+gadget.domino.what,The dead fall on whoever is behind them and floor them for 1.2 s,"I morti cadono su chi hanno dietro e lo atterrano per 1,2 s","Les morts tombent sur qui est derrière eux et le clouent au sol 1,2 s"
+gadget.domino.1,within 2 m,entro 2 m,à 2 m
+gadget.domino.2,"within 3 m, and 60 damage","entro 3 m, e 60 danni","à 3 m, et 60 de dégâts"
+gadget.open.name,Open-Plan Shot,Tiro open space,Tir en open space
+gadget.open.what,Shots go through obstacles,I colpi attraversano gli ostacoli,Les tirs traversent les obstacles
+gadget.open.1,furniture,mobili,meubles
+gadget.open.2,furniture and inner walls,mobili e pareti interne,meubles et cloisons
+gadget.review.name,Performance Review,Valutazione del rendimento,Évaluation annuelle
+gadget.review.what,"Stand still, and the next shot stuns everyone within 2.5 m of the target for 1.5 s","Resta fermo, e il colpo successivo stordisce per 1,5 s tutti quelli entro 2,5 m dal bersaglio","Restez immobile, et le tir suivant étourdit 1,5 s tous ceux à 2,5 m de la cible"
+gadget.review.1,after 2 s,dopo 2 s,après 2 s
+gadget.review.2,after 1.2 s,"dopo 1,2 s","après 1,2 s"
+gadget.printer.name,Laser Printer,Stampante laser,Imprimante laser
+gadget.printer.what,The shot stays on as a beam. One at a time,Il colpo resta acceso come un raggio. Uno alla volta,Le tir reste allumé comme un rayon. Un seul à la fois
+gadget.printer.1,80 damage a second for 3 s,80 danni al secondo per 3 s,80 de dégâts par seconde pendant 3 s
+gadget.cord.name,Extension Cord,Prolunga,Rallonge
+gadget.cord.what,"Cabinets, servers and fridges you hit give a shock to whoever touches them, 20 damage every 0.8 s","Armadietti, server e frigoriferi colpiti danno la scossa a chi li tocca, 20 danni ogni 0,8 s","Armoires, serveurs et réfrigérateurs touchés électrocutent qui les frôle, 20 de dégâts toutes les 0,8 s"
+gadget.cord.1,4 s,4 s,4 s
+gadget.cord.2,7 s,7 s,7 s
+gadget.strip.name,Power Strip,Ciabatta elettrica,Multiprise
+gadget.strip.what,"The dead leave an electric ball, 15 damage every half second within 1.2 m. 3 at most","I morti lasciano una sfera elettrica, 15 danni ogni mezzo secondo entro 1,2 m. Al massimo 3","Les morts laissent une boule électrique, 15 de dégâts par demi-seconde à 1,2 m. 3 au plus"
+gadget.strip.1,3 s,3 s,3 s
+gadget.strip.2,5 s,5 s,5 s
+gadget.carpet.name,Static Carpet,Moquette statica,Moquette statique
+gadget.carpet.what,Every metre you run charges the next shot by 10%,Ogni metro di corsa carica il colpo successivo del 10%,Chaque mètre couru charge le tir suivant de 10 %
+gadget.carpet.1,up to +100%,fino a +100%,jusqu'à +100 %
+gadget.carpet.2,up to +200%,fino a +200%,jusqu'à +200 %
+gadget.blackout.name,Blackout,Blackout,Panne générale
+gadget.blackout.what,"Every tenth shot strikes every zombie within 8 m, and the lights flicker","Un colpo su dieci fulmina tutti gli zombi entro 8 m, e le luci tremolano","Un tir sur dix foudroie tous les zombies à 8 m, et les lumières vacillent"
+gadget.blackout.1,"60 damage, stunned for 1 s","60 danni, storditi per 1 s","60 de dégâts, étourdis pendant 1 s"
+gadget.mount.name,Desk Mount,Supporto da scrivania,Support de bureau
+gadget.mount.what,Resting on low furniture it is far more precise and uses less ammo,Appoggiata a un mobile basso è molto più precisa e consuma meno munizioni,"Posée sur un meuble bas, l'arme est bien plus précise et consomme moins"
+gadget.mount.1,half the ammo,metà delle munizioni,moitié moins de munitions
+gadget.mount.2,a third of the ammo,un terzo delle munizioni,un tiers des munitions
+gadget.heat.name,Overheat,Surriscaldamento,Surchauffe
+gadget.heat.what,"After many shots in a row, bullets set fire for 3 s","Dopo molti colpi di fila, i proiettili incendiano per 3 s","Après de nombreux tirs d'affilée, les balles enflamment pendant 3 s"
+gadget.heat.1,after 50 shots,dopo 50 colpi,après 50 tirs
+gadget.heat.2,after 30 shots,dopo 30 colpi,après 30 tirs
+gadget.riot.name,Riot Clipboard,Portablocco antisommossa,Porte-bloc antiémeute
+gadget.riot.what,"While you shoot, a shield takes most of the damage coming from the front","Mentre spari, uno scudo assorbe gran parte dei danni frontali","Quand vous tirez, un bouclier absorbe l'essentiel des dégâts venant de face"
+gadget.riot.1,60% less,60% in meno,60 % de moins
+gadget.riot.2,"90% less, and it pushes back whoever bites","90% in meno, e respinge chi morde","90 % de moins, et repousse qui mord"
+gadget.overtime.name,Overtime Machine,Macchina da straordinari,Machine à heures sup.
+gadget.overtime.what,"At full speed it uses no ammo, as long as you kill a zombie every 2 s","A pieno regime non consuma munizioni, finché uccidi uno zombi ogni 2 s","À plein régime, aucune munition dépensée tant que vous tuez un zombie toutes les 2 s"
+gadget.overtime.what.mild,"At full speed it uses no ammo, as long as you stop a zombie every 2 s","A pieno regime non consuma munizioni, finché fermi uno zombi ogni 2 s","À plein régime, aucune munition dépensée tant que vous arrêtez un zombie toutes les 2 s"
+gadget.overtime.1,"10 s at most, then the spin starts over","al massimo 10 s, poi si riparte da capo","10 s au plus, puis tout recommence"
+gadget.mix.name,Toner Mix,Miscela di toner,Mélange de toner
+gadget.mix.what,Whoever burns sets fire to whoever they touch,Chi brucia dà fuoco a chi tocca,Qui brûle enflamme qui le touche
+gadget.mix.1,passed on once,si trasmette una volta,transmis une fois
+gadget.mix.2,passed on twice,si trasmette due volte,transmis deux fois
+gadget.spilled.name,Spilled Coffee,Caffè rovesciato,Café renversé
+gadget.spilled.what,"Burning puddles stay on the floor, 10 damage a second. 6 at most","Restano a terra pozze in fiamme, 10 danni al secondo. Al massimo 6","Des flaques en feu restent au sol, 10 de dégâts par seconde. 6 au plus"
+gadget.spilled.1,3 s,3 s,3 s
+gadget.spilled.2,6 s,6 s,6 s
+gadget.air.name,Compressed Air,Aria compressa,Air comprimé
+gadget.air.what,"Let go of the trigger after 2 s of fire, and a ball that pushes back leaves","Lascia il grilletto dopo 2 s di fuoco, e parte una palla che respinge","Lâchez la détente après 2 s de feu, et une boule qui repousse s'envole"
+gadget.air.1,"60 damage, 2 m","60 danni, 2 m","60 de dégâts, 2 m"
+gadget.air.2,"100 damage, 2.6 m","100 danni, 2,6 m","100 de dégâts, 2,6 m"
+gadget.evergreen.name,Project Evergreen,Progetto Evergreen,Projet Evergreen
+gadget.evergreen.what,Green flames of modified coffee: whoever burns to death gets up again and fights for you,Fiamme verdi di caffè modificato: chi muore bruciato si rialza e combatte per te,Flammes vertes de café modifié : qui meurt brûlé se relève et se bat pour vous
+gadget.evergreen.1,"5 s, 4 at a time","5 s, 4 alla volta","5 s, 4 à la fois"
+gadget.sticky.name,Sticky Notes,Foglietti adesivi,Notes adhésives
+gadget.sticky.what,The grenade sticks to the zombie and explodes after a second,La granata si attacca allo zombi ed esplode dopo un secondo,La grenade colle au zombie et explose après une seconde
+gadget.sticky.1,30% more damage,30% di danni in più,30 % de dégâts en plus
+gadget.sticky.2,60% more damage,60% di danni in più,60 % de dégâts en plus
+gadget.folders.name,Subfolders,Sottocartelle,Sous-dossiers
+gadget.folders.what,"Every grenade splits into four, 1.2 m each","Ogni granata si divide in quattro, 1,2 m ciascuna","Chaque grenade se divise en quatre, 1,2 m chacune"
+gadget.folders.1,30 damage each,30 danni ciascuna,30 de dégâts chacune
+gadget.folders.2,45 damage each,45 danni ciascuna,45 de dégâts chacune
+gadget.office.name,Out of Office,Fuori sede,Absence du bureau
+gadget.office.what,A grenade that touches nobody stays on the floor as a mine. 3 at most,Una granata che non tocca nessuno resta a terra come mina. Al massimo 3,Une grenade qui ne touche personne reste au sol comme mine. 3 au plus
+gadget.office.1,15 s,15 s,15 s
+gadget.office.2,until the end of the floor,fino alla fine del piano,jusqu'à la fin de l'étage
+gadget.hands.name,All-Hands Meeting,Riunione plenaria,Réunion plénière
+gadget.hands.what,"The grenade sucks in everyone within 4 m, then explodes","La granata risucchia tutti entro 4 m, poi esplode","La grenade aspire tout le monde à 4 m, puis explose"
+gadget.hands.1,25% more damage,25% di danni in più,25 % de dégâts en plus
+training.head,MODULE {n} OF {of}   {name},MODULO {n} DI {of}   {name},MODULE {n} SUR {of}   {name}
+training.done,Done.,Fatto.,Terminé.
+training.1.name,Office Navigation,Orientarsi in ufficio,S'orienter au bureau
+training.1.line,Attendance is mandatory. Direction is appreciated.,La presenza è obbligatoria. La direzione è gradita.,La présence est obligatoire. La direction est appréciée.
+training.2.name,Equipment Familiarisation,Conoscere la dotazione,Prise en main de l'équipement
+training.2.line,Your emergency revolver is issued without a requisition form.,Il revolver di emergenza viene consegnato senza modulo di richiesta.,Votre revolver de secours est fourni sans formulaire de demande.
+training.3.name,Personal Space Policy,Norme sullo spazio personale,Politique d'espace personnel
+training.3.line,Please maintain a two-metre distance from colleagues.,Mantenere una distanza di due metri dai colleghi.,Merci de garder deux mètres de distance avec vos collègues.
+training.4.name,Office Rearrangement,Riorganizzare l'ufficio,Réaménagement du bureau
+training.4.line,Rearrange the office. Management will not be consulted.,Riorganizza l'ufficio. La direzione non verrà consultata.,Réaménagez le bureau. La direction ne sera pas consultée.
+training.5.name,Stationery Safety,Cancelleria in sicurezza,Sécurité des fournitures
+training.5.line,Company property must be accounted for. Even during an apocalypse.,I beni aziendali vanno rendicontati. Anche durante un'apocalisse.,Les biens de l'entreprise doivent être justifiés. Même pendant une apocalypse.
+training.6.name,Employee Welfare,Benessere del personale,Bien-être du personnel
+training.6.line,First aid is a team responsibility. So is surviving until lunch.,Il primo soccorso è una responsabilità di squadra. Anche arrivare vivi a pranzo.,Les premiers secours sont l'affaire de l'équipe. Survivre jusqu'au déjeuner aussi.
+training.7.name,Emergency Drill,Prova di emergenza,Exercice d'urgence
+training.7.line,This is a drill. The zombies have not been informed.,Questa è un'esercitazione. Gli zombi non sono stati informati.,Ceci est un exercice. Les zombies n'ont pas été prévenus.
+training.move,Walk to the green marker: {move},Raggiungi il segnale verde: {move},Marchez jusqu'au repère vert : {move}
+training.run_hold,"Hold {sprint} to run, as far as the next marker",Tieni premuto {sprint} per correre fino al prossimo segnale,Maintenez {sprint} pour courir jusqu'au prochain repère
+training.run_press,"Press {sprint} to run, as far as the next marker",Premi {sprint} per correre fino al prossimo segnale,Appuyez sur {sprint} pour courir jusqu'au prochain repère
+training.view,Look around the corner: turn the view with {cam_left} and {cam_right},Guarda dietro l'angolo: ruota la visuale con {cam_left} e {cam_right},Regardez derrière l'angle : tournez la vue avec {cam_left} et {cam_right}
+training.zoom,"Look closer, or further: {zoom_in} and {zoom_out}",Guarda più da vicino o più da lontano: {zoom_in} e {zoom_out},"Regardez de plus près, ou de plus loin : {zoom_in} et {zoom_out}"
+training.ping_key,"Point somewhere and tap {ping} to mark it, or hold it to choose what to say. Colleagues will see your signal","Punta un posto e tocca {ping} per segnalarlo, o tieni premuto per scegliere che cosa dire. I colleghi vedranno il segnale","Visez un endroit et appuyez brièvement sur {ping} pour le marquer, ou maintenez pour choisir quoi dire. Vos collègues verront le signal"
+training.ping_team,"Point somewhere and hold {team}, then choose what to say. Colleagues will see your signal","Punta un posto e tieni premuto {team}, poi scegli che cosa dire. I colleghi vedranno il segnale","Visez un endroit et maintenez {team}, puis choisissez quoi dire. Vos collègues verront le signal"
+training.team,{team} shows how the team is doing. It does not stop the game,{team} mostra come sta la squadra. Non ferma il gioco,{team} montre comment va l'équipe. Cela n'arrête pas la partie
+training.shoot,Aim with {aim} and shoot with {fire}. These volunteers will not move,Mira con {aim} e spara con {fire}. Questi volontari non si muoveranno,Visez avec {aim} et tirez avec {fire}. Ces volontaires ne bougeront pas
+training.reload,Reload: {reload},Ricarica: {reload},Rechargez : {reload}
+training.dry,Your main weapon is almost empty. Shoot until nothing comes out,L'arma principale è quasi scarica. Spara finché non esce più niente,Votre arme principale est presque vide. Tirez jusqu'à ce que plus rien ne sorte
+training.revolver,"Main weapon empty: the revolver comes out by itself, and never runs out. Try it on this colleague","Arma principale scarica: il revolver esce da solo, e non finisce mai. Provalo su questo collega","Arme principale vide : le revolver sort tout seul, et n'est jamais à court. Essayez-le sur ce collègue"
+training.box,A green light on the cabinet means that a box of ammunition is ready. Walk over it,Una luce verde sul distributore significa che una scatola di munizioni è pronta. Passaci sopra,Une lumière verte sur le distributeur indique qu'une boîte de munitions est prête. Marchez dessus
+training.next_box,"Main weapon restored. One box at a time, for the whole team: the next one comes in {seconds} s (on duty, 40 s alone)","Arma principale di nuovo carica. Una scatola alla volta, per tutta la squadra: la prossima arriva tra {seconds} s (in servizio, 40 s da soli)","Arme principale rechargée. Une boîte à la fois, pour toute l'équipe : la prochaine arrive dans {seconds} s (en service, 40 s en solo)"
+training.kick,"Go up to the clerk, face them, and kick: {kick}","Avvicinati all'impiegato, guardalo in faccia e dagli un calcio: {kick}","Approchez-vous de l'employé, faites-lui face, et donnez un coup de pied : {kick}"
+training.kick_more,"Two metres, and not a scratch. A kick takes a second to come back: give two more ({n} of 2)","Due metri, e nemmeno un graffio. Il calcio torna disponibile dopo un secondo: danne altri due ({n} di 2)","Deux mètres, et pas une égratignure. Il faut une seconde avant le coup de pied suivant : encore deux ({n} sur 2)"
+training.grab,"Stand next to the desk, face it, and grab it: {use}","Mettiti accanto alla scrivania, guardala e afferrala: {use}","Placez-vous à côté du bureau, face à lui, et saisissez-le : {use}"
+training.push,Push it or pull it with {move},Spingila o tirala con {move},Poussez-le ou tirez-le avec {move}
+training.rotate,Rotate it: {rotate},Ruotala: {rotate},Tournez-le : {rotate}
+training.regrab,"Grab it again with {use}, then rotate it: {rotate}","Afferrala di nuovo con {use}, poi ruotala: {rotate}","Saisissez-le à nouveau avec {use}, puis tournez-le : {rotate}"
+training.release,Let go: {use},Lasciala: {use},Lâchez-le : {use}
+training.topple,Tall furniture can also be toppled. Stand in front of the cabinet and kick it: {kick},I mobili alti si possono anche rovesciare. Mettiti davanti all'armadietto e dagli un calcio: {kick},Les meubles hauts peuvent aussi être renversés. Placez-vous devant l'armoire et donnez un coup de pied : {kick}
+training.bag,"You begin every shift with a Stapler Mine. The backpack has three slots, and equal items take one each: walk over the other two","Ogni turno inizia con una Mina spillatrice. Lo zaino ha tre posti, e gli oggetti uguali ne occupano uno ciascuno: passa sopra agli altri due","Chaque service commence avec une Mine agrafeuse. Le sac a trois emplacements, et chaque objet en prend un, même identique : marchez sur les deux autres"
+training.slot,Choose another slot: {next_trap},Scegli un altro posto: {next_trap},Choisissez un autre emplacement : {next_trap}
+training.slot_keys,"Choose another slot: {next_trap}, or straight away with {slot1} {slot2} {slot3}","Scegli un altro posto: {next_trap}, o direttamente con {slot1} {slot2} {slot3}","Choisissez un autre emplacement : {next_trap}, ou directement avec {slot1} {slot2} {slot3}"
+training.swap,"The backpack is full. Select the worn bat, stand on the axe, and exchange them: {use}","Lo zaino è pieno. Seleziona la mazza consumata, mettiti sopra l'ascia e scambiale: {use}","Le sac est plein. Sélectionnez la batte usée, placez-vous sur la hache, et échangez-les : {use}"
+training.swap_back,"What you leave stays on the floor, as worn as it was. Take the bat back: select the axe and press {use}","Ciò che lasci resta a terra, consumato com'era. Riprendi la mazza: seleziona l'ascia e premi {use}","Ce que vous laissez reste au sol, aussi usé qu'avant. Reprenez la batte : sélectionnez la hache et appuyez sur {use}"
+training.call_off,"Select the bomb or the mine, hold {trap} to aim, and change your mind: {cancel}","Seleziona la bomba o la mina, tieni premuto {trap} per mirare, e ripensaci: {cancel}","Sélectionnez la bombe ou la mine, maintenez {trap} pour viser, et changez d'avis : {cancel}"
+training.throw,"Now throw the bomb: select it, hold {trap}, aim, let go. The other items stay in their slots","Ora lancia la bomba: selezionala, tieni premuto {trap}, mira, rilascia. Gli altri oggetti restano al loro posto","Lancez maintenant la bombe : sélectionnez-la, maintenez {trap}, visez, relâchez. Les autres objets restent à leur place"
+training.place,"Place the mine, far from the crowd: select it, hold {trap}, let go","Piazza la mina, lontano dalla folla: selezionala, tieni premuto {trap}, rilascia","Posez la mine, loin de la foule : sélectionnez-la, maintenez {trap}, relâchez"
+training.swing,Select the bat and press {trap} to take it in hand. Then swing it: {fire},Seleziona la mazza e premi {trap} per impugnarla. Poi colpisci: {fire},Sélectionnez la batte et appuyez sur {trap} pour la prendre en main. Puis frappez : {fire}
+training.kit,"A first aid kit is on the floor. Take it now, even if you feel fine","C'è un kit medico a terra. Prendilo ora, anche se ti senti bene","Une trousse de secours est au sol. Prenez-la maintenant, même si vous allez bien"
+training.hurt,"You have been hurt, for educational purposes. Hold {trap}, let go to start the treatment, then call it off: {cancel}","Hai subito una ferita, a scopo didattico. Tieni premuto {trap}, rilascia per iniziare la medicazione, poi annullala: {cancel}","Vous voilà blessé, à des fins pédagogiques. Maintenez {trap}, relâchez pour commencer les soins, puis annulez : {cancel}"
+training.treat,"The kit is still yours. Now do it properly: two and a half seconds, and no blows","Il kit è ancora tuo. Ora fai sul serio: due secondi e mezzo, e niente colpi","La trousse est toujours à vous. Maintenant, pour de bon : deux secondes et demie, sans prendre de coup"
+training.mate,"This colleague is hurt too. Go close, aim at them, hold {trap} and let go","Anche questa persona è ferita. Avvicinati, prendila di mira, tieni premuto {trap} e rilascia","Cette personne est blessée aussi. Approchez-vous, visez-la, maintenez {trap} et relâchez"
+training.too_far,"They walked away: too far, and the treatment stops. The kit is not lost. Move closer and try again","Si è allontanata: troppo lontano, e la medicazione si ferma. Il kit non è perso. Avvicinati e riprova","Elle s'est éloignée : trop loin, et les soins s'arrêtent. La trousse n'est pas perdue. Approchez-vous et recommencez"
+training.revive,"Now they are on the floor, and no kit will help: stand next to them and hold {use}","Ora è a terra, e nessun kit può aiutarla: mettiti accanto e tieni premuto {use}","Elle est maintenant à terre, et aucune trousse n'y fera rien : placez-vous à côté et maintenez {use}"
+training.ability,Some reward cards give you an ability. This one is {card}: {ability},Alcune carte premio danno un'abilità. Questa è {card}: {ability},Certaines cartes de récompense donnent une capacité. Voici {card} : {ability}
+training.block,"They will come through the red entrance. Push some heavy furniture in front of it: {use}, then {move}","Arriveranno dall'ingresso rosso. Spingici davanti qualche mobile pesante: {use}, poi {move}","Ils arriveront par l'entrée rouge. Poussez des meubles lourds devant : {use}, puis {move}"
+training.ready,"Say that you are done: {ready}. When the whole team is ready, the siege begins at once","Di' che hai finito: {ready}. Quando tutta la squadra è pronta, l'assedio comincia subito","Signalez que vous avez fini : {ready}. Quand toute l'équipe est prête, le siège commence aussitôt"
+training.siege,Five colleagues would like a word. Left: {n},Cinque colleghi vorrebbero parlarti. Ne restano: {n},Cinq collègues aimeraient vous parler. Restants : {n}
+training.exit,"The exit is lit. Everyone stands in the square for three seconds, and the shift is over","L'uscita è illuminata. Tutti nel riquadro per tre secondi, e il turno è finito","La sortie est allumée. Tout le monde dans le carré pendant trois secondes, et le service est terminé"

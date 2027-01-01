@@ -149,27 +149,27 @@ func _look() -> void:
 	_cut()
 	_to(L.LOOKING)
 	if address == "":
-		_end("Server unavailable")
+		_end("net.unavailable")
 	elif trust == null:                                            # never ask the authorities of the system instead
-		_end("Secure connection failed")
+		_end("net.insecure")
 	elif address.is_valid_ip_address():
 		_knock(address)
 	else:
 		_ask = IP.resolve_hostname_queue_item(address, IP.TYPE_ANY if address != "localhost" else IP.TYPE_IPV4)
 		if _ask == IP.RESOLVER_INVALID_ID:
 			_ask = -1
-			_fail("Server unavailable")
+			_fail("net.unavailable")
 
 
 func _knock(ip: String) -> void:
 	_ip = ip
 	_host = ENetConnection.new()
 	if _host.create_host(1, Wire.CHANNELS) != OK or _host.dtls_client_setup(Card.NAME, TLSOptions.client(trust, Card.NAME)) != OK:
-		_fail("Secure connection failed")
+		_fail("net.insecure")
 		return
 	_peer = _host.connect_to_host(ip, port, Wire.CHANNELS)
 	if _peer == null:
-		_fail("Server unavailable")
+		_fail("net.unavailable")
 		return
 	_peer.set_timeout(32, 4000, 8000)
 	_to(L.KNOCKING)
@@ -180,11 +180,11 @@ func _fail(why: String) -> void:
 	_cut()
 	if want[0] is String:
 		state = L.OFF
-		tested.emit(false, why)
+		tested.emit(false, L10n.text(why))
 	elif _token.is_empty():
 		_end(why)
 	elif not again or _gone_for > PATIENCE:
-		_end("Connection lost")
+		_end("net.lost")
 	else:
 		if tries == 0:
 			lost.emit()
@@ -198,9 +198,9 @@ func _end(why: String) -> void:
 	_token = PackedByteArray()
 	state = L.OFF
 	if want and want[0] is String:
-		tested.emit(false, why)
+		tested.emit(false, L10n.text(why))
 	else:
-		ended.emit(why)
+		ended.emit(L10n.text(why))
 
 
 func _process(dt: float) -> void:
@@ -221,11 +221,11 @@ func _process(dt: float) -> void:
 				IP.erase_resolve_item(_ask)
 				_ask = -1
 				if ip == "":
-					_fail("Server unavailable")
+					_fail("net.unavailable")
 				else:
 					_knock(ip)
 			elif s == IP.RESOLVER_STATUS_ERROR or _t > KNOCK:
-				_fail("Server unavailable")
+				_fail("net.unavailable")
 		L.WAITING:
 			if _t > _wait:
 				_look()
@@ -248,7 +248,7 @@ func _hear(dt: float) -> void:
 			_to(L.TALKING)
 			say(Wire.HELLO, [Wire.VERSION, Wire.build()])
 		elif e[0] == ENetConnection.EVENT_DISCONNECT:
-			_fail("Connection lost" if state != L.KNOCKING else "Server unavailable")
+			_fail("net.lost" if state != L.KNOCKING else "net.unavailable")
 			return
 		elif e[0] == ENetConnection.EVENT_RECEIVE:
 			_mute = 0.0
@@ -273,15 +273,15 @@ func _hear(dt: float) -> void:
 					_tap_t = 0.0
 				elif _tap_t > 0.3:
 					var shut := _tap.put_packet(PackedByteArray([0])) != OK
-					_fail("Server unavailable" if shut else "Secure connection failed")
+					_fail("net.unavailable" if shut else "net.insecure")
 					return
 		elif _t > KNOCK * 0.4:
 			_examine()
 		if _t > KNOCK:
-			_fail("Connection timed out")
+			_fail("net.timeout")
 		return
 	if _mute > SILENCE:
-		_fail("Connection lost")
+		_fail("net.lost")
 		return
 	_ping -= dt
 	if _ping <= 0.0:
@@ -317,7 +317,7 @@ func _talk(m: Array) -> void:
 			if want[0] is String:
 				_ping = 0.0
 				if m[2] & 2:
-					_end("Server restarting")
+					_end("net.closing")
 				return
 			if _token.is_empty():
 				say(want[0], want.slice(1))
@@ -332,7 +332,7 @@ func _talk(m: Array) -> void:
 				_part()
 				_cut()
 				state = L.OFF
-				tested.emit(true, "%s answers: %d ms" % [server, roundi(ms)])
+				tested.emit(true, L10n.text("online.answers", {"server": server, "ms": roundi(ms)}))
 		Wire.SEATED:
 			me = m[1]
 			_token = m[2]
@@ -364,9 +364,9 @@ func _talk(m: Array) -> void:
 			over.emit()
 		Wire.ERROR:
 			if m[1] == Wire.E.UNREADY:
-				notice.emit(Wire.SAID[m[1]])
+				notice.emit(L10n.text(Wire.SAID[m[1]]))
 			else:
-				_end(Wire.SAID.get(m[1], "Connection lost"))
+				_end(Wire.SAID.get(m[1], "net.lost"))
 
 
 func _send(_to_peer: int, packet: PackedByteArray, channel: int, flags: int) -> void:

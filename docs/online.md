@@ -61,6 +61,8 @@ One byte for the kind, then the fields. `s`: text, one byte of length, at most 6
 | 16 | ERROR | b reason (`Wire.E`) | server |
 | 17, 18 | PING, PONG | i time (PONG also i microseconds of a server step) | client, server |
 
+No message carries a sentence for players: the server sends codes (`Wire.E`, `World.SAY`) and items, and each computer writes them in the language of whoever is in front of it. The language is never sent.
+
 Raise `Wire.VERSION` when a message, or a remote call of the game, changes; `config/version` in `project.godot` must match too.
 
 ## Codes and tokens
@@ -93,7 +95,7 @@ Not checked, because there are no accounts: the points and benefits a player say
 | Command | What |
 | --- | --- |
 | `tests/multiplayer/unit.sh` | messages, certificates, door, lobby, two teams, lost lines, limits, closing down |
-| `tests/multiplayer/play.sh` | two teams of bots at once with dropped lines; a pair through 150 ms and 2% losses, and nine seconds of nothing |
+| `tests/multiplayer/play.sh` | two teams of bots at once, in three languages, with dropped lines; a pair through 150 ms and 2% losses, and nine seconds of nothing |
 | `tests/multiplayer/load.sh ENGINE_FOLDER [TEAMS]` | processor, memory and traffic of a packaged server |
 | `tests/multiplayer/alpine.sh PACKAGE ALPINE_ROOTFS.tar.gz` | installer, service, card and updates in a throwaway Alpine |
 | `tests/test_referee.gd` | honest play is left alone, the rest is not (in `tests/run.sh`) |

@@ -77,13 +77,14 @@ func _initialize() -> void:
 	ok(Save.people() == [1, 2], "tests and bots leave no trace")
 	print("register")
 	var m: Node = load("res://src/main.tscn").instantiate(); root.add_child(m); await process_frame
-	wipe(); Film.path = "res://assets/film/none.ogv"
+	wipe(); Film.media = {}
 	m._welcome()
 	ok(m.register != null and not m.menu.visible and m.register.field != null and not m.register.leave(), "the first time there is only the name")
 	m.register.field.text = "Kim"; m.register.field.text_submitted.emit("Kim")
-	ok(m.page is Induction, "whoever has just signed is invited to the training"); m._shut()
+	ok(m.page is Film and m.page.video == null, "whoever has just signed reads the story, if there is no film"); m.page.skip.pressed.emit(); await process_frame
+	ok(m.page is Induction, "and is invited to the training"); m._shut()
 	ok(m.register == null and Save.name_of() == "Kim" and m.menu.visible and "Kim" in m.portal.badge.text, "signed: the menu greets them")
-	m._open_register(false); m.register.sign_button.pressed.emit(); m.register._sign(); m._shut()
+	m._open_register(false); m.register.sign_button.pressed.emit(); m.register._sign(); m._shut(); await process_frame; m._shut()
 	ok(m.register == null and Save.name_of().begins_with("Intern ") and Save.active() == 2, "no keyboard: a number instead of a name")
 	m._open_register(false)
 	ok(m.register.rows.size() == 2, "from the second time, a list")
@@ -101,9 +102,10 @@ func _initialize() -> void:
 	m.register.rows[2].pressed.emit(); m._shut()
 	print("orientation film")
 	wipe(); Save.hire("Ann"); m._orient()
-	ok(m.page is Induction and not Save.seen("story"), "without the file the training comes next, and the film stays due"); m._shut()
-	if ResourceLoader.exists(Film.PATH):
-		Film.path = Film.PATH
+	ok(m.page is Film and m.page.video == null, "without the file, the page"); m.page.skip.pressed.emit(); await process_frame
+	ok(m.page is Induction and Save.seen("story"), "then the training, and the story is not offered again"); m._shut()
+	if ResourceLoader.exists(Film.MEDIA.en):
+		Film.media = Film.MEDIA
 		m._open_register(false); m.register.ask(); m.register.field.text = "Lee"; m.register._sign()
 		ok(m.page is Film and not m.menu.visible, "whoever has just signed sees the film")
 		await create_timer(0.3).timeout
@@ -121,7 +123,7 @@ func _initialize() -> void:
 	var w: World = m.world
 	ok(w.me().called() == "Lee" and m.get_node("Hud").mates[1].name.text == "Lee (you)", "the name is on screen")
 	w.cl_spawn(2, 1, [], 1, "[color=red]Mallory with a very long name[/color]"); w.cl_spawn(3, 1, [], 1)
-	ok(not "[" in w.players[2].called() and w.players[2].called().length() <= Save.LONGEST and w.players[3].called() == DB.HEROES[1].name, "a colleague's name is cleaned, and without one there is the intern's number")
+	ok(not "[" in w.players[2].called() and w.players[2].called().length() <= Save.LONGEST and w.players[3].called() == L10n.of("hero", DB.HEROES[1].code), "a colleague's name is cleaned, and without one there is the intern's number")
 	w.combo_best = 12; w.kills = 30
 	w.cl_phase(World.P.OVER, 1.0, false)
 	ok(Save.num("runs") == 1 and Save.num("best_streak") == 12 and Save.favourite(DB.HEROES.map(func(h: Dictionary) -> String: return h.id)) == DB.HEROES[w.me().hero].id and not Save.newcomer(), "a run leaves its record of service")

@@ -106,13 +106,15 @@ func study(until: Callable, most := 5400) -> void:
 func _initialize() -> void:
 	seed(1)
 	for f in ["user://test_training.cfg", "user://test_training_staff.cfg"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
-	Save.use("user://test_training.cfg"); Film.path = "res://none.ogv"
+	Save.use("user://test_training.cfg"); Film.media = {}
 	Save.rename("Pupil")
 	main = load("res://src/main.tscn").instantiate()
 	root.add_child(main); await frames(3)
 	print("invitation")
 	Save.off = false; main._welcome(); await frames(1)
-	ok(main.page is Induction, "a newcomer is invited, even without the film")
+	ok(main.page is Film and main.page.video == null, "without the film, its story on paper")
+	main.page.skip.pressed.emit(); await frames(1)
+	ok(main.page is Induction, "then a newcomer is invited")
 	main._shut(); ok(Save.due("training"), "not now: it will be offered again")
 	main._go("training"); await frames(1)
 	var shelf := func() -> String: return str([Save.points(), Save.num("runs"), Save.num("zombies"), Save.num("floors"), Save.num("seconds"), Save.num("best_streak")])
@@ -122,9 +124,9 @@ func _initialize() -> void:
 	var before := w.room.furn.size(); await create_timer(0.5).timeout
 	ok(w.phase == World.P.PREP and w.horde.list.is_empty(), "no clock and no arrivals")
 	print("modules")
-	for i in Training.MODULES.size() - 1:
+	for i in Training.MODULES - 1:
 		await study(func() -> bool: return t.module > i)
-		ok(t.module == i + 1, "%d %s" % [i + 1, Training.MODULES[i].name])
+		ok(t.module == i + 1, "%d %s" % [i + 1, Training.called(i)])
 		if t.module != i + 1: break
 		if i == 1:
 			w._hurt(1, 999.0); await frames(3)

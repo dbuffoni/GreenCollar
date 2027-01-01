@@ -97,6 +97,6 @@ func _physics_process(dt: float) -> void:
 ## What the label on the cabinet says.
 func text() -> String:
 	match state:
-		S.READY: return "Ready to collect"
-		S.BLOCKED: return "Collection area blocked"
-	return "Next supply in %ds" % ceili(left) if w.phase == World.P.SIEGE or w.drill else "Next supply during the siege"
+		S.READY: return L10n.text("cabinet.ready")
+		S.BLOCKED: return L10n.text("cabinet.blocked")
+	return L10n.text("cabinet.next", {"seconds": ceili(left)}) if w.phase == World.P.SIEGE or w.drill else L10n.text("cabinet.siege")

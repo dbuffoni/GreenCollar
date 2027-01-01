@@ -31,12 +31,12 @@ func _ready() -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var v := Ui.panel(c)
 	v.custom_minimum_size.x = 560
-	Ui.label(v, "Coffee break", 42, Ui.PAPER, true)
+	Ui.label(v, L10n.text("pause.title"), 42, Ui.PAPER, true)
 	_info = Ui.words(v, "", 20, Ui.MUTED)
-	first = Ui.button(v, "Resume", resume.emit, "Primary")
-	Ui.button(v, "Company handbook", handbook.emit)
-	Ui.button(v, "Settings", settings.emit)
-	_over = Ui.button(v, "Restart this module", again.emit)
+	first = Ui.button(v, L10n.text("pause.resume"), resume.emit, "Primary")
+	Ui.button(v, L10n.text("common.handbook"), handbook.emit)
+	Ui.button(v, L10n.text("common.settings"), settings.emit)
+	_over = Ui.button(v, L10n.text("pause.again"), again.emit)
 	_skip = Ui.button(v, "", _pass)
 	_go = Ui.button(v, "", _leave)
 
@@ -47,12 +47,12 @@ func show_for(alone: bool, address: String, drill := false) -> void:
 	_drill = drill
 	_over.visible = drill
 	_skip.visible = drill and Save.due("training")
-	_skip.text = "Skip the training"
+	_skip.text = L10n.text("induction.skip")
 	_skip.theme_type_variation = ""
-	_go.text = "Leave the training" if drill else "Leave the shift"
+	_go.text = L10n.text("pause.leave_drill" if drill else "pause.leave")
 	_go.theme_type_variation = ""
-	_plain = "The game is paused." if alone else "Online, the game goes on: find somewhere safe."
-	_full = _plain + ("\nColleagues can join at: " + address if address != "" and not alone else "")
+	_plain = L10n.text("pause.alone" if alone else "pause.online")
+	_full = _plain + ("\n" + L10n.text("pause.address", {"address": address}) if address != "" and not alone else "")
 	_info.text = _full
 	first.grab_focus()
 
@@ -68,7 +68,7 @@ func _leave() -> void:
 		leave.emit()
 		return
 	_sure = true
-	_go.text = "Sure? The points of this floor are lost"
+	_go.text = L10n.text("pause.leave_sure")
 	_go.theme_type_variation = "Danger"
 
 
@@ -76,5 +76,5 @@ func _pass() -> void:
 	if _skip.theme_type_variation == "Danger":
 		skip.emit()
 		return
-	_skip.text = "Sure? It will not be offered again"
+	_skip.text = L10n.text("pause.skip_sure")
 	_skip.theme_type_variation = "Danger"

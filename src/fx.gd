@@ -60,8 +60,6 @@ static var gentle := false:
 	set(on):
 		gentle = on
 		RenderingServer.global_shader_parameter_set("gentle", on)
-const MILD := [["\\bkill streak\\b", "streak"], ["\\bA kill\\b", "A zombie stopped"], ["\\bEvery kill\\b", "Every zombie stopped"], ["\\bkills\\b", "zombies stopped"],
-	["\\b(Kill|Crush)\\b", "Stop"], ["\\bkill\\b", "stop"]]
 var shake := 0.0
 var kick := Vector2.ZERO         # camera push in the direction of the recoil
 var debris := Debris.new()
@@ -215,14 +213,6 @@ func _make(kind: String, copies: int, n: int, life: float, mat: Material, size: 
 		a.append(p)
 	_pool[kind] = a
 	_at[kind] = 0
-
-
-## The words of the non-violent mode.
-static func mild(text: String) -> String:
-	if gentle and text.containsn("kill") or gentle and text.begins_with("Crush"):
-		for m: Array in MILD:
-			text = RegEx.create_from_string(m[0]).sub(text, m[1], true)
-	return text
 
 
 ## Sheets of paper in the air: what comes out of colleagues in the non-violent mode.

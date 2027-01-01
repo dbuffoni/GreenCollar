@@ -57,10 +57,11 @@ func _ready() -> void:
 	line.over.connect(_lobby)
 	line.lost.connect(_lost)
 	line.ended.connect(_ended)
+	L10n.apply(_language())
 	_menu()
 	multiplayer.connected_to_server.connect(_start)
-	multiplayer.connection_failed.connect(func() -> void: _refused("Nobody answers at that address"))
-	multiplayer.server_disconnected.connect(func() -> void: _back("The host closed the game"))
+	multiplayer.connection_failed.connect(func() -> void: _refused(L10n.text("main.nobody")))
+	multiplayer.server_disconnected.connect(func() -> void: _back(L10n.text("main.host_left")))
 	var mode := ""
 	for a in OS.get_cmdline_user_args():
 		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("trial"): mode = a
@@ -108,10 +109,33 @@ func _layer(n: int, c: Control) -> void:
 
 
 func _menu() -> void:
+	_furnish()
+	_home()
+	portal.buttons.team.grab_focus()
+	_welcome()
+
+
+## The language of whoever is on duty. Somebody who has yet to sign reads what the computer speaks; people of before this choice existed go on in English.
+func _language() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("lang="):                     # for pictures and tests: nothing is saved
+			L10n.forced = L10n.normalize(a.substr(5))
+			L10n.pseudo = a == "lang=pseudo"
+	return Save.language() if Save.has_language() or Save.off or Save.name_of() != "" else L10n.suggested()
+
+
+## What stays there between one page and the next, in the language of the moment.
+func _furnish() -> void:
 	portal = Portal.new()
 	_layer(5, portal)
 	menu = portal
 	portal.go.connect(_go)
+	portal.speak.connect(func(l: String) -> void:
+		Save.set_language(l)
+		L10n.apply(l)
+		portal.offer.get_parent().visible = false
+		_home()
+		_play_button().grab_focus())
 	dev = Control.new()
 	_layer(5, dev)
 	dev.visible = false
@@ -132,9 +156,16 @@ func _menu() -> void:
 	pause.skip.connect(_skip_training)
 	pause.handbook.connect(_go.bind("handbook"))
 	pause.settings.connect(_go.bind("settings"))
-	_home()
-	portal.buttons.team.grab_focus()
-	_welcome()
+
+
+## Somebody else, or another language: the same pages, written again.
+func _retell() -> void:
+	var was := menu.visible
+	for c: Control in [portal, dev, pause]:
+		c.get_parent().queue_free()
+	status = ""
+	_furnish()
+	menu.visible = was
 
 
 func _go(where: String) -> void:
@@ -180,6 +211,9 @@ func _go(where: String) -> void:
 		"settings":
 			var s := Settings.new()
 			s.detail.connect(_scale3d)
+			s.file.connect(func() -> void:
+				_shut()
+				_open_profile())
 			s.line = line
 			s.playing = world != null or line.busy()
 			_open(s, where)
@@ -214,17 +248,25 @@ func _shut() -> void:
 	portal.buttons.get(from, _play_button()).grab_focus()
 
 
+## Once, and in nobody's way: they already have a name and a career, and nothing else changes.
+func _offer_language() -> void:
+	if not Save.off and Save.name_of() != "" and not Save.has_language() and not Save.seen("language"):
+		Save.mark("language")
+		portal.offer.get_parent().visible = true
+
+
 ## Somebody alone goes straight to the menu; the first time it asks for a name, and with several people who is playing.
 func _welcome() -> void:
 	if not Save.off and (Save.people().size() != 1 or Save.name_of() == ""):
 		_open_register(false)
 	else:
+		_offer_language()
 		_orient()
 
 
-## The orientation film, once for every newcomer, as soon as they have signed. Never on the way into a game.
+## The orientation film, once for every newcomer, as soon as they have signed; without the file, its story on paper. Never on the way into a game.
 func _orient() -> void:
-	if Save.due("story") and Film.there():
+	if Save.due("story"):
 		_film()
 		page.closed.connect(func() -> void: _offer.call_deferred())
 	else:
@@ -290,6 +332,8 @@ func _play_button() -> Button:
 
 ## The menu again, with what may have changed.
 func _home() -> void:
+	if portal.spoken != L10n.current():
+		_retell()
 	portal.refresh(my_hero(), my_weapon())
 
 
@@ -338,6 +382,7 @@ func _close_register() -> void:
 	menu.visible = true
 	_home()
 	_play_button().grab_focus()
+	_offer_language()
 	_orient()
 
 
@@ -468,7 +513,7 @@ func _host() -> void:
 		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, 3) != OK:
-		_refused("Port %d is busy" % port)
+		_refused(L10n.text("main.port_busy", {"port": port}))
 		return
 	(multiplayer as SceneMultiplayer).server_relay = false      # colleagues only hear what the host has checked
 	multiplayer.multiplayer_peer = p
@@ -480,10 +525,10 @@ func _join(addr: String) -> void:
 		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(addr, port) != OK:
-		_refused("That is not a valid address")
+		_refused(L10n.text("main.bad_address"))
 		return
 	multiplayer.multiplayer_peer = p
-	status = "Connecting to %s..." % addr
+	status = L10n.text("main.connecting", {"address": addr})
 	if page is Team:
 		(page as Team).connecting(true, status)
 	Save.set_option("address", addr)
@@ -673,7 +718,7 @@ func _photo() -> void:
 	await _shot(f)
 	pause.discreet(false)
 	if world and world.me():
-		world.me().say("Screenshot saved")
+		world.me().say(L10n.text("main.photo"))
 
 
 func _unhandled_input(e: InputEvent) -> void:

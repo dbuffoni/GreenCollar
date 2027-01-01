@@ -179,7 +179,7 @@ func cl_treated(q: int, why: String) -> void:
 	if w.room == null or not w.players.has(q):
 		return
 	w.players[q].care_over()
-	var said: String = {"done": "Treatment complete", "well": "No treatment needed"}.get(why, "Treatment interrupted")
+	var said := L10n.text({"done": "say.treated", "well": "say.well"}.get(why, "say.interrupted"))
 	for k: int in [q, to]:
 		if w.players.has(k) and w.players[k].local:
 			w.players[k].say(said)

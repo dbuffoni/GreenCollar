@@ -101,7 +101,7 @@ static func _make() -> Theme:
 # ---------- pieces ----------
 static func label(to: Node, text: String, px := 21, col := PAPER, heavy := false) -> Label:
 	var l := Label.new()
-	l.text = Fx.mild(text)
+	l.text = text
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", col)
@@ -112,8 +112,8 @@ static func label(to: Node, text: String, px := 21, col := PAPER, heavy := false
 
 
 ## A label that goes to a new line when it needs to.
-static func words(to: Node, text: String, px := 21, col := PAPER) -> Label:
-	var l := label(to, text, px, col)
+static func words(to: Node, text: String, px := 21, col := PAPER, bold := false) -> Label:
+	var l := label(to, text, px, col, bold)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
@@ -195,6 +195,26 @@ static func key(action: String) -> String:
 	return Controls.glyph(action)
 
 
+## The languages, one button each with its own name for itself; the one in use stands out. Returns locale -> button.
+static func tongues(to: Node, chosen: String, f: Callable, tall := 48.0) -> Dictionary:
+	var h := row(to, 10)
+	var out := {}
+	var one := ButtonGroup.new()
+	for l: String in L10n.LOCALES:
+		var b := button(h, L10n.NATIVE[l], f.bind(l), "Primary" if l == chosen else "", tall)
+		b.toggle_mode = true
+		b.button_group = one
+		b.set_pressed_no_signal(l == chosen)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		out[l] = b
+	return out
+
+
+## What somebody says, between the quotation marks of the language.
+static func quote(t: String) -> String:
+	return "\u00ab\u00a0%s\u00a0\u00bb" % t if L10n.current() == "fr" else "\u201c%s\u201d" % t
+
+
 ## A key as it looks on the keyboard.
 static func chip(to: Node, text: String, px := 17) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -244,7 +264,7 @@ static func gap(to: Node) -> Control:
 ## night: where the picture of the branch begins, from 0 to 1 of the width, to the right of the words; 0 = no picture.
 static func page(root: Control, office: String, title: String, sub := "", night := 0.0, hint := "-") -> VBoxContainer:
 	if hint == "-":
-		hint = "%s   Back" % Controls.label("joy:1") if Controls.pad_shown() else "Esc   Back"
+		hint = "%s   %s" % [Controls.label("joy:1") if Controls.pad_shown() else L10n.text("key.esc"), L10n.text("common.back")]
 	root.theme = theme()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -282,7 +302,7 @@ static func page(root: Control, office: String, title: String, sub := "", night 
 	var head := row(v)
 	label(head, "OVERMORE  /  " + office.to_upper(), 17, GREEN, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if night == 0.0:                                     # over a picture they would not be read
-		label(head, "PROJECT EVERGREEN  \u2022  INTERNAL USE ONLY", 16, MUTED)
+		label(head, L10n.text("page.stamp"), 16, MUTED)
 	v.add_child(HSeparator.new())
 	var top := label(v, title, 46, PAPER, true)
 	var under: Label = words(v, sub, 21, MUTED) if sub != "" else null

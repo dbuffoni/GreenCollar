@@ -62,7 +62,7 @@ func _look() -> void:
 			e.text = FileAccess.get_file_as_string(o.card)
 			e.text_changed.emit(e.text)
 			for b: Button in m.page.find_children("*", "Button", true, false):
-				if b.text == "Test the connection":
+				if b.text == L10n.text("settings.test"):
 					b.pressed.emit()
 		"create", "join", "wrong":
 			m._go("team")

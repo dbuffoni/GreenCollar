@@ -29,14 +29,14 @@ func _initialize() -> void:
 		var names := range(sk.get_bone_count()).map(func(i: int) -> String: return sk.get_bone_name(i)); names.sort()
 		var a: AnimationLibrary = load(at + "_animations.tres"); var x: AnimationLibrary = load(at + "_extra.res")
 		if bones.is_empty(): bones = names; clips = Array(a.get_animation_list()); extra = Array(x.get_animation_list())
-		ok(names == bones, "%s: same %d bones" % [h.name, names.size()])
-		ok(Array(a.get_animation_list()) == clips and Array(x.get_animation_list()) == extra, "%s: %d animations" % [h.name, clips.size() + extra.size()])
+		ok(names == bones, "%s: same %d bones" % [h.code, names.size()])
+		ok(Array(a.get_animation_list()) == clips and Array(x.get_animation_list()) == extra, "%s: %d animations" % [h.code, clips.size() + extra.size()])
 		var top := 0.0
 		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			top = maxf(top, (m.global_transform * m.get_aabb()).end.y)
-		ok(absf(top - TALL[h.id]) < 0.05, "%s: %.2f m tall" % [h.name, top])
+		ok(absf(top - TALL[h.id]) < 0.05, "%s: %.2f m tall" % [h.code, top])
 		var sockets := ["hand_r", "back"].filter(func(s: String) -> bool: return n.find_child("socket_" + s, true, false) == null)
-		ok(sockets.is_empty(), "%s: weapon sockets" % h.name)
+		ok(sockets.is_empty(), "%s: weapon sockets" % h.code)
 		n.free()
 	Save.off = true
 	var main: Node = load("res://src/main.tscn").instantiate()
@@ -56,7 +56,7 @@ func _initialize() -> void:
 	main._pick()
 	await create_timer(0.1).timeout
 	await press(KEY_RIGHT); await press(KEY_ENTER)
-	ok(main.picker == null and main.my_hero() == 1 and main.portal.buttons.picker.text.contains(DB.HEROES[1].name), "Enter chooses and the choice stays")
+	ok(main.picker == null and main.my_hero() == 1 and main.portal.buttons.picker.text.contains(L10n.of("hero", DB.HEROES[1].code)), "Enter chooses and the choice stays")
 	main._solo()
 	await create_timer(0.4).timeout
 	ok(main.world.me().hero == 1, "the chosen character is in the game")

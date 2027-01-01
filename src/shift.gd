@@ -2,31 +2,24 @@ class_name Shift
 ## Tonight's shift: the floor's memo (something unexpected), the optional objective and the kill streak.
 ## Memo and objective depend only on seed and floor: every computer works them out by itself.
 const MEMOS: Array[Dictionary] = [
-	{"id": "", "name": "", "desc": "", "text": ""},
-	{"id": "blackout", "name": "Energy Saving", "desc": "Lights off", "lvl": 2,
-		"text": "From tonight the lights stay off. Anyone who no longer needs to see is asked to lead by example."},
-	{"id": "rush", "name": "Short Friday", "desc": "Zombies are 30% faster but weaker", "lvl": 2, "speed": 1.3, "hp": 0.65,
-		"text": "You may leave early today! Anyone who feels the urge is asked to have another coffee."},
-	{"id": "wet", "name": "Freshly Mopped Floor", "desc": "Zombies keep slipping", "lvl": 2,
-		"text": "Caution, slippery floor. Injuries after death are not covered."},
-	{"id": "stock", "name": "Warehouse Clearance", "desc": "More bombs and traps lying around, but a denser horde", "lvl": 2, "spawn": 1.3,
-		"text": "Everything must go. You too, if possible before midnight."},
-	{"id": "gas", "name": "Spoiled Canteen", "desc": "One zombie in six explodes when it dies", "lvl": 3,
-		"text": "The dish of the day has been withdrawn. Anyone who already ate it should stay away from colleagues."},
-	{"id": "promo", "name": "Mass Promotions", "desc": "More giants, and each one drops something", "lvl": 3,
-		"text": "Congratulations to all those promoted! New uniforms will come in larger sizes."},
+	{"id": ""},
+	{"id": "blackout", "lvl": 2},
+	{"id": "rush", "lvl": 2, "speed": 1.3, "hp": 0.65},
+	{"id": "wet", "lvl": 2},
+	{"id": "stock", "lvl": 2, "spawn": 1.3},
+	{"id": "gas", "lvl": 3},
+	{"id": "promo", "lvl": 3},
 ]
 ## Worth Balance.GOAL_BONUS more points. door: do not raise the 9 seconds, a propped first door lasts just under 11.
 const GOALS: Array[Dictionary] = [
-	{"id": "combo", "desc": "Reach a streak of %d kills", "n": 30},
-	{"id": "trap", "desc": "Kill %d zombies with traps", "n": 12},
-	{"id": "crush", "desc": "Crush %d zombies by toppling furniture or vending machines", "n": 5},
-	{"id": "door", "desc": "No door broken for the first %d seconds of the siege", "n": 9},
-	{"id": "safe", "desc": "Nobody goes down until you leave", "n": 1},
+	{"id": "combo", "n": 30},
+	{"id": "trap", "n": 12},
+	{"id": "crush", "n": 5},
+	{"id": "door", "n": 9},
+	{"id": "safe", "n": 1},
 ]
-## Streak rewards: [kills, title, what happens]
-const STREAK := [[10, "Efficient!", "+10 health to everyone"], [25, "Synergy!", "Ability ready and 5 s of adrenaline"],
-	[50, "Above and beyond!", "Supplies incoming, and the ammunition cabinet refills at once"], [90, "Employee of the month!", "Shockwave for the whole team"]]
+## Kills of a streak that reward everyone: health, adrenaline, supplies, shockwave.
+const STREAK: Array[int] = [10, 25, 50, 90]
 
 
 static func memo(s: int, lvl: int) -> Dictionary:
@@ -60,7 +53,7 @@ static func goal(s: int, lvl: int) -> Dictionary:
 
 
 static func goal_text(g: Dictionary) -> String:
-	return Fx.mild(g.desc % g.n if "%d" in g.desc else g.desc)
+	return L10n.text("goal.%s" % g.id, {"n": g.n})
 
 
 ## Seconds allowed until the next kill: the longer the streak, the faster you have to be.

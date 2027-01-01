@@ -25,7 +25,7 @@ func _initialize() -> void:
 	print("ranks and benefits")
 	var r := []
 	for n: int in [0, 1199, 1200, 3999, 4000, 9999, 10000, 19999, 20000, 39999, 40000, 79999, 80000, 999999]: r.append(Balance.rank(n))
-	ok(r == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6] and Balance.RANKS[0][1] == "HR Intern" and Balance.RANKS[6][1] == "Chief Dead Officer", "rank thresholds")
+	ok(r == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6] and Balance.title(0) == "HR Intern" and Balance.title(6) == "Chief Dead Officer", "rank thresholds")
 	ok(Balance.BENEFITS.size() == 4 and Balance.BENEFITS.all(func(b: Dictionary) -> bool: return b.levels.size() == 3), "twelve benefits, six promotions")
 	ok(Balance.valid_benefits([0, 0, 0, 0], 0) and not Balance.valid_benefits([1, 0, 0, 0], 1199) and Balance.valid_benefits([1, 0, 0, 0], 1200) and Balance.valid_benefits([3, 3, 0, 0], 80000)
 		and not Balance.valid_benefits([3, 3, 1, 0], 80000) and not Balance.valid_benefits([4, 0, 0, 0], 80000) and not Balance.valid_benefits([-1, 1, 0, 0], 80000) and not Balance.valid_benefits(["x", 0, 0, 0], 80000)
@@ -82,7 +82,7 @@ func _initialize() -> void:
 	for c: Array in [["P01", "Intern 03", "reload", 0.1], ["P02", "Intern 04", "push", 0.2], ["P04", "Intern 05", "speed", 0.06], ["P03", "Intern 06", "hp", 15.0]]:
 		var h := DB.hero_of(c[0])
 		p.hero = h; p.benefits = []; p.perks = {}
-		ok(DB.HEROES[h].name == c[1] and is_equal_approx(p.stat(c[2]), c[3]), "%s is %s: %s" % [c[0], c[1], DB.HEROES[h].perk])
+		ok(L10n.of("hero", DB.HEROES[h].code) == c[1] and is_equal_approx(p.stat(c[2]), c[3]), "%s is %s: %s" % [c[0], c[1], L10n.of("hero", DB.HEROES[h].code, "perk")])
 	w.new_room(1); await wait(0.1)
 	ok(w._vit[1].hp == 115.0, "extra maximum health starts full")
 	print("one rule for all bonuses")

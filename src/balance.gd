@@ -8,12 +8,12 @@ const BARRICADE := 45.0          # seconds before the siege; ends early if every
 const QUIET := 10.0              # nobody enters in the last seconds of a shift
 ## Phases of the siege, in order. exit: leaving is allowed. points: worth of a kill. up: reward cards shown face up.
 const STAGES: Array[Dictionary] = [
-	{"id": "shift", "name": "REGULAR SHIFT", "secs": 90.0, "exit": false, "points": 1.0, "up": 0},
-	{"id": "exit1", "name": "FIRST EXIT", "secs": 20.0, "exit": true, "points": 1.0, "up": 0},
-	{"id": "over1", "name": "TIER-ONE OVERTIME", "secs": 60.0, "exit": false, "points": 1.5, "up": 1},
-	{"id": "exit2", "name": "SECOND EXIT", "secs": 20.0, "exit": true, "points": 1.5, "up": 1},
-	{"id": "over2", "name": "TIER-TWO OVERTIME", "secs": 45.0, "exit": false, "points": 2.0, "up": 2},
-	{"id": "open", "name": "OPEN EXIT", "secs": INF, "exit": true, "points": 3.0, "up": 2},
+	{"id": "shift", "secs": 90.0, "exit": false, "points": 1.0, "up": 0},
+	{"id": "exit1", "secs": 20.0, "exit": true, "points": 1.0, "up": 0},
+	{"id": "over1", "secs": 60.0, "exit": false, "points": 1.5, "up": 1},
+	{"id": "exit2", "secs": 20.0, "exit": true, "points": 1.5, "up": 1},
+	{"id": "over2", "secs": 45.0, "exit": false, "points": 2.0, "up": 2},
+	{"id": "open", "secs": INF, "exit": true, "points": 3.0, "up": 2},
 ]
 const LEAVE_SECS := 3.0          # how long the whole team must stand in the square
 const SQUARE := Vector2(1.7, 1.7)      # the lit square in front of the exit: width, depth in metres
@@ -46,14 +46,13 @@ const BOSS_TEAM := 0.6           # extra CEO health for each player after the fi
 
 # ---------- points and career ----------
 const GOAL_BONUS := 0.2          # the floor objective adds this share of the floor's points
-const RANKS: Array[Array] = [[0, "HR Intern"], [1200, "DR Assistant"], [4000, "DR Specialist"], [10000, "Dead Business Partner"],
-	[20000, "Dead Line Manager"], [40000, "Dead Resources Director"], [80000, "Chief Dead Officer"]]
+const RANKS: Array[int] = [0, 1200, 4000, 10000, 20000, 40000, 80000]      # points for each title, from HR Intern to Chief Dead Officer
 ## One benefit for each promotion. A level needs the one before it in the same branch. mod: same keys as the cards.
 const BENEFITS: Array[Dictionary] = [
-	{"id": "selection", "name": "Selection", "levels": [["+2% damage", {"dmg": 0.02}], ["+2% critical chance", {"crit": 0.02}], ["+3% damage", {"dmg": 0.03}]]},
-	{"id": "training", "name": "Training", "levels": [["Move furniture 5% faster", {"push": 0.05}], ["+5% trap damage", {"trap": 0.05}], ["Team furniture takes 3% less damage", {"tough": 0.03}]]},
-	{"id": "welfare", "name": "Welfare", "levels": [["+5 maximum health", {"hp": 5.0}], ["+2% speed", {"speed": 0.02}], ["+10 maximum health", {"hp": 10.0}]]},
-	{"id": "productivity", "name": "Productivity", "levels": [["+2% fire rate", {"rate": 0.02}], ["+5% magazine size", {"mag": 0.05}], ["+3% fire rate", {"rate": 0.03}]]},
+	{"id": "selection", "levels": [{"dmg": 0.02}, {"crit": 0.02}, {"dmg": 0.03}]},
+	{"id": "training", "levels": [{"push": 0.05}, {"trap": 0.05}, {"tough": 0.03}]},
+	{"id": "welfare", "levels": [{"hp": 5.0}, {"speed": 0.02}, {"hp": 10.0}]},
+	{"id": "productivity", "levels": [{"rate": 0.02}, {"mag": 0.05}, {"rate": 0.03}]},
 ]
 
 
@@ -127,7 +126,7 @@ static func share(total: float, goal: bool, players: int) -> int:
 static func rank(total: int) -> int:
 	var r := 0
 	for i in RANKS.size():
-		if total >= RANKS[i][0]:
+		if total >= RANKS[i]:
 			r = i
 	return r
 
@@ -148,7 +147,7 @@ static func benefit(taken: Array, k: String) -> float:
 	var v := 0.0
 	for i in taken.size():
 		for l in taken[i]:
-			v += BENEFITS[i].levels[l][1].get(k, 0.0)
+			v += BENEFITS[i].levels[l].get(k, 0.0)
 	return v
 
 
@@ -162,11 +161,6 @@ static func tune(text: String) -> void:
 			push_error("unknown tuning value: " + pair)
 
 
-## 12345.5 -> "12,345.5"
-static func num(n: float) -> String:
-	var t := str(int(n))
-	var out := ""
-	while t.length() > 3:
-		out = "," + t.right(3) + out
-		t = t.left(-3)
-	return t + out + (".5" if n - floorf(n) > 0.4 else "")
+
+static func title(r: int) -> String:
+	return L10n.text("rank.%d" % r)

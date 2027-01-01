@@ -26,21 +26,24 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	var top := Ui.row(self, 12)
 	if dev == Controls.PAD:
-		Ui.label(top, "Layout", 21)
+		Ui.label(top, L10n.text("bindings.layout"), 21)
 		for k: String in ["action", "classic"]:
-			_presets[k] = Ui.button(top, k.capitalize(), func() -> void:
+			_presets[k] = Ui.button(top, L10n.text("bindings." + k), func() -> void:
 				Controls.use_preset(k)
 				refresh(), "", 42)
 		_custom = Ui.label(top, "", 19, Ui.AMBER, true)
 	else:
-		_choice(top, "Run", "toggle", [[false, "Hold"], [true, "Toggle"]])
-	_choice(top, "Key names", "glyphs", [["auto", "Automatic"], ["keyboard", "Keyboard"], ["xbox", "Xbox"], ["playstation", "PlayStation"], ["generic", "Other"]])
-	var opt := Ui.row(self, 12)
-	_choice(opt, "Helpers on screen", "hints", [[true, "On"], [false, "Off"]])
+		_choice(top, L10n.text("bind.sprint"), "toggle", [[false, L10n.text("bindings.hold")], [true, L10n.text("bindings.toggle")]])
+	_choice(top, L10n.text("bindings.names"), "glyphs", [["auto", L10n.text("bindings.auto")], ["keyboard", L10n.text("bindings.keyboard")], ["xbox", "Xbox"], ["playstation", "PlayStation"], ["generic", L10n.text("bindings.other")]])
+	var opt := HFlowContainer.new()                  # longer words take a second line
+	opt.add_theme_constant_override("h_separation", 24)
+	opt.add_theme_constant_override("v_separation", 8)
+	add_child(opt)
+	_choice(opt, L10n.text("bindings.hints"), "hints", [[true, L10n.text("common.on")], [false, L10n.text("common.off")]])
 	if dev == Controls.PAD:
-		_choice(opt, "Vibration", "rumble", [[true, "On"], [false, "Off"]])
-		_slide(opt, "Dead zone", "zone", Controls.ZONE[0], Controls.ZONE[1], 5)
-		_slide(opt, "Aim response", "curve", 50, 200, 10)
+		_choice(opt, L10n.text("bindings.rumble"), "rumble", [[true, L10n.text("common.on")], [false, L10n.text("common.off")]])
+		_slide(opt, L10n.text("bindings.zone"), "zone", Controls.ZONE[0], Controls.ZONE[1], 5)
+		_slide(opt, L10n.text("bindings.curve"), "curve", 50, 200, 10)
 	_list = ScrollContainer.new()
 	_list.size_flags_vertical = SIZE_EXPAND_FILL
 	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -56,14 +59,14 @@ func _ready() -> void:
 		if a.get("only", dev) != dev:
 			continue
 		var h := Ui.row(v, 10)
-		Ui.label(h, a.name, 20).size_flags_horizontal = SIZE_EXPAND_FILL
+		Ui.label(h, L10n.text("bind." + a.id), 20).size_flags_horizontal = SIZE_EXPAND_FILL
 		rows[a.id] = []
 		for k in Controls.PER:
 			var b := Ui.button(h, "", listen.bind(a.id, k), "Row", 36)
 			b.custom_minimum_size.x = WIDE
 			b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 			rows[a.id].append(b)
-		var c := Ui.button(h, "Clear", func() -> void:
+		var c := Ui.button(h, L10n.text("bindings.clear"), func() -> void:
 			Controls.clear(dev, a.id, Controls.bound(dev, a.id).size() - 1)
 			refresh(), "Row", 36)
 		rows[a.id].append(c)
@@ -77,6 +80,7 @@ func _ready() -> void:
 
 
 func _choice(to: Node, what: String, opt: String, all: Array) -> void:
+	to = Ui.row(to, 12)                              # the name and its control stay together
 	Ui.label(to, what, 20).size_flags_vertical = SIZE_SHRINK_CENTER
 	var b := OptionButton.new()
 	b.custom_minimum_size = Vector2(128, 42)
@@ -91,6 +95,7 @@ func _choice(to: Node, what: String, opt: String, all: Array) -> void:
 
 
 func _slide(to: Node, what: String, opt: String, low: int, high: int, step: int) -> void:
+	to = Ui.row(to, 12)                              # the name and its control stay together
 	Ui.label(to, what, 20).size_flags_vertical = SIZE_SHRINK_CENTER
 	var s := HSlider.new()
 	s.min_value = low
@@ -100,10 +105,10 @@ func _slide(to: Node, what: String, opt: String, low: int, high: int, step: int)
 	s.custom_minimum_size = Vector2(150, 36)
 	s.size_flags_vertical = SIZE_SHRINK_CENTER
 	to.add_child(s)
-	var l := Ui.label(to, "%d%%" % s.value, 20, Ui.PAPER, true)
+	var l := Ui.label(to, L10n.percent(s.value / 100.0), 20, Ui.PAPER, true)
 	l.custom_minimum_size.x = 56
 	s.value_changed.connect(func(x: float) -> void:
-		l.text = "%d%%" % x
+		l.text = L10n.percent(x / 100.0)
 		Controls.set_opt(opt, int(x)))
 
 
@@ -135,7 +140,7 @@ func asking() -> bool:
 
 func refresh() -> void:
 	_sure = false
-	_reset.text = "Restore defaults"
+	_reset.text = L10n.text("bindings.reset")
 	_reset.theme_type_variation = ""
 	for id: String in rows:
 		var b := Controls.bound(dev, id)
@@ -145,7 +150,7 @@ func refresh() -> void:
 	for k: String in _presets:
 		_presets[k].theme_type_variation = "Primary" if Controls.preset() == k else ""
 	if _custom:
-		_custom.text = "Custom" if Controls.preset() == "custom" else ""
+		_custom.text = L10n.text("bindings.custom") if Controls.preset() == "custom" else ""
 
 
 func _restore() -> void:
@@ -154,7 +159,7 @@ func _restore() -> void:
 		refresh()
 		return
 	_sure = true
-	_reset.text = "Sure? Every key here goes back"
+	_reset.text = L10n.text("bindings.reset_sure")
 	_reset.theme_type_variation = "Danger"
 
 
@@ -166,8 +171,7 @@ func listen(id: String, k: int) -> void:
 	_held = 0.0
 	_still = false
 	Ui.empty(_act)
-	_text.text = "%s\n\nPress the new %s. Esc%s cancels." % [Controls.entry(id).name, "key or mouse button" if dev == Controls.KEYS else "button, trigger or direction",
-		"" if dev == Controls.KEYS else " or a tap on %s (hold it to choose it)" % Controls.label("joy:1")]
+	_text.text = L10n.text("bindings.ask_keys", {"action": L10n.text("bind." + id)}) if dev == Controls.KEYS else L10n.text("bindings.ask_pad", {"action": L10n.text("bind." + id), "button": Controls.label("joy:1")})
 	_open(true)
 
 
@@ -214,7 +218,7 @@ func got(b: String) -> void:
 	if b == "" or _for == "":
 		return
 	if not Controls.valid(dev, b):
-		_text.text = "%s is kept for something else. Press another one." % Controls.label(b)
+		_text.text = L10n.text("bindings.reserved", {"key": Controls.label(b)})
 		return
 	if Controls.bind(dev, _for, _at, b):
 		_close()
@@ -224,14 +228,14 @@ func got(b: String) -> void:
 		_close()
 		return
 	_new = b
-	_text.text = "%s already does this: %s" % [Controls.label(b), Controls.entry(other).name]
-	var yes := Ui.button(_act, "Swap them", func() -> void:
+	_text.text = L10n.text("bindings.taken", {"key": Controls.label(b), "action": L10n.text("bind." + other)})
+	var yes := Ui.button(_act, L10n.text("bindings.swap"), func() -> void:
 		if Controls.bind(dev, _for, _at, _new, true):
 			_new = ""
 			_close()
 		else:
-			_text.text = "That would leave something without a key. Nothing has changed.", "Primary")
-	Ui.button(_act, "Cancel", func() -> void:
+			_text.text = L10n.text("bindings.stuck"), "Primary")
+	Ui.button(_act, L10n.text("common.cancel"), func() -> void:
 		_new = ""
 		_close())
 	yes.grab_focus()
@@ -247,6 +251,6 @@ func _process(dt: float) -> void:
 				_held = 0.0
 				got("joy:1")
 		return
-	var on: Array = Controls.LIST.filter(func(a: Dictionary) -> bool: return a.get("only", dev) == dev and Input.is_action_pressed(a.id)).map(func(a: Dictionary) -> String: return a.name)
-	_try.text = "Try your keys here" if on.is_empty() else ", ".join(on)
+	var on: Array = Controls.LIST.filter(func(a: Dictionary) -> bool: return a.get("only", dev) == dev and Input.is_action_pressed(a.id)).map(func(a: Dictionary) -> String: return L10n.text("bind." + a.id))
+	_try.text = L10n.text("bindings.try") if on.is_empty() else ", ".join(on)
 	_try.add_theme_color_override("font_color", Ui.MUTED if on.is_empty() else Ui.GREEN)

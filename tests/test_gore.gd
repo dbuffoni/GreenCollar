@@ -44,7 +44,7 @@ func _initialize() -> void:
 			if got.has("bad"): bad += 1
 			if z.hp <= 0.0: kills += 1
 			else: h.list.erase(z)
-		line += "\n         %-22s %3d%% maimed, %2d animations" % [w.name, cuts / 3, kinds.size()]
+		line += "\n         %-22s %3d%% maimed, %2d animations" % [w.id, cuts / 3, kinds.size()]
 		if cuts < 15 or kinds.size() < 2: bad += 1
 	ok(bad == 0, "every weapon severs something and has several reactions; the living keep their head" + line)
 	ok(seen.size() == Gore.CLIPS.size() - 1, "all %d impact animations are used %s" % [Gore.CLIPS.size() - 1, Gore.CLIPS.filter(func(c: String) -> bool: return c != "" and not seen.has(c))])
@@ -76,7 +76,7 @@ func _initialize() -> void:
 		if d.id == "ceo" and live > 0: wrong.append("ceo maimed while alive")
 		if gone_ < n / 5: wrong.append([d.id, "almost never maimed"])
 		if d.has("boom") and gone_ < n * 0.85: wrong.append([d.id, "explodes in one piece"])
-		rows += "\n         %-18s %3d%% maimed, %2d%% while still alive" % [d.name, gone_ * 100 / n, live * 100 / n]
+		rows += "\n         %-18s %3d%% maimed, %2d%% while still alive" % [d.id, gone_ * 100 / n, live * 100 / n]
 	ok(wrong.is_empty(), "every character comes apart by its own rules %s" % [wrong.slice(0, 4)] + rows)
 	h = arena(4)                                                             # the grip breaks only by losing a limb
 	var acc := h.spawn(DB.ZOMBIES.find_custom(func(d: Dictionary) -> bool: return d.id == "accountant"), 0)

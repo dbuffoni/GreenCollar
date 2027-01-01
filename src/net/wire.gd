@@ -2,7 +2,7 @@ class_name Wire
 ## What travels between a computer and the dedicated server outside the game itself: who one is, rooms, invitations, errors. The game keeps its own calls (World), carried by Tube.
 ## Every message: one byte for the kind, then its fields in the order of FORM. Nothing else is accepted: wrong length, unknown kind or a text too long and the message does not exist.
 ## The protocol is described in docs/online.md. Raise VERSION whenever something here, or a call of the game, changes.
-const VERSION := 1
+const VERSION := 2      # 2: the server tells players codes, not sentences (World.cl_say)
 const PORT := 7777
 enum { HELLO, WELCOME, CREATE, JOIN, RESUME, SEATED, ROSTER, DRESS, READY, START, BEGIN, OVER, KICK, ROTATE, INVITE, LEAVE, ERROR, PING, PONG }
 ## s text, i whole number (4 bytes), b small number (1 byte), x bytes (up to 64 KB, towards the client only; 64 bytes the other way)
@@ -17,12 +17,10 @@ const SHORT := 64
 enum { CONTROL, SURE, STATE, LOOSE, CHANNELS }
 
 enum E { NONE, VERSION_MISMATCH, ACCESS, INVITATION, FULL, STARTED, BUSY, SLOW_DOWN, KICKED, GONE, CLOSING, UNREADY, IDLE }
-## What people read. Details stay in the log of the server.
+## What people read: texts of net.*, in the language of each one. Details stay in the log of the server.
 const SAID := {
-	E.VERSION_MISMATCH: "Version mismatch", E.ACCESS: "That is not the access code of this server", E.INVITATION: "Invalid or expired invitation", E.FULL: "Lobby full",
-	E.STARTED: "Shift already started", E.BUSY: "The server has no room for another shift", E.SLOW_DOWN: "Too many attempts: wait a minute", E.KICKED: "The supervisor has let you go",
-	E.GONE: "Connection lost", E.CLOSING: "Server restarting", E.UNREADY: "Not everyone is ready",
-	E.IDLE: "The lobby closed: nobody started a shift",
+	E.VERSION_MISMATCH: "net.version", E.ACCESS: "net.access", E.INVITATION: "net.invitation", E.FULL: "net.full", E.STARTED: "net.started", E.BUSY: "net.busy",
+	E.SLOW_DOWN: "net.slow", E.KICKED: "net.kicked", E.GONE: "net.lost", E.CLOSING: "net.closing", E.UNREADY: "net.unready", E.IDLE: "net.idle",
 }
 
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # 32 signs, without I, O, 0 and 1

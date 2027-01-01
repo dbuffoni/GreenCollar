@@ -204,10 +204,10 @@ func certificates() -> void:
 	await until(func() -> bool:
 		if bare.service()[0] == ENetConnection.EVENT_CONNECT: met[0] += 1
 		return g.test != "" and h.test != "" and k.test != "" and n.test != "", 9.0)
-	ok(g.test == "Connection timed out", "a silent server: " + g.test)
-	ok(h.test == "Server unavailable", "nobody there: " + h.test)
+	ok(g.test == L10n.text("net.timeout"), "a silent server: " + g.test)
+	ok(h.test == L10n.text("net.unavailable"), "nobody there: " + h.test)
 	ok(met[0] == 0 and k.test != "" and not "answers" in k.test, "a server without encryption is never spoken to: " + k.test)
-	ok(n.test == "Server unavailable", "a name that does not exist: " + n.test)
+	ok(n.test == L10n.text("net.unavailable"), "a name that does not exist: " + n.test)
 	bare.destroy()
 
 
@@ -242,10 +242,10 @@ func door() -> void:
 	for i in 5:
 		f.go(port, create("guess-number-%d" % i))
 		await until(func() -> bool: return f.why != "")
-	ok(f.why == Wire.SAID[Wire.E.ACCESS], "a wrong access code: " + f.why)
+	ok(f.why == L10n.text(Wire.SAID[Wire.E.ACCESS]), "a wrong access code: " + f.why)
 	f.go(port, create())
 	await until(func() -> bool: return f.why != "" or f.into())
-	ok(f.why == Wire.SAID[Wire.E.SLOW_DOWN], "after five the right one has to wait too: " + f.why)
+	ok(f.why == L10n.text(Wire.SAID[Wire.E.SLOW_DOWN]), "after five the right one has to wait too: " + f.why)
 	var theirs: Array = hall._wrong["127.0.0.1"]
 	hall._wrong = {"10.0.0.9": theirs}
 	for i in 80: hall._all_wrong.append(hall.now)
@@ -279,7 +279,7 @@ func lobby() -> void:
 	ok(s.world == null and s.seats.size() == 2 and a.into(), "only the supervisor starts, dismisses, changes the code")
 	a.line.say(Wire.START)
 	await until(func() -> bool: return a.said != "")
-	ok(a.said == "Not everyone is ready" and s.world == null, "not before everyone is ready")
+	ok(a.said == L10n.text("net.unready") and s.world == null, "not before everyone is ready")
 	var was := a.line.code
 	a.line.say(Wire.ROTATE)
 	await until(func() -> bool: return a.line.code != was)
@@ -287,16 +287,16 @@ func lobby() -> void:
 	var c := friend()
 	c.go(port, join(was))
 	await until(func() -> bool: return c.why != "")
-	ok(c.why == Wire.SAID[Wire.E.INVITATION], "the old one is worth nothing")
+	ok(c.why == L10n.text(Wire.SAID[Wire.E.INVITATION]), "the old one is worth nothing")
 	hall._wrong.clear()
 	var more := [friend(), friend(), friend()]
 	for i in 3:
 		more[i].go(port, join(a.line.code, "N%d" % i))
 		await until(func() -> bool: return more[i].into() or more[i].why != "")
-	ok(s.seats.size() == 4 and more[2].why == Wire.SAID[Wire.E.FULL], "four desks, not five")
+	ok(s.seats.size() == 4 and more[2].why == L10n.text(Wire.SAID[Wire.E.FULL]), "four desks, not five")
 	a.line.say(Wire.KICK, [more[1].line.me])
 	await until(func() -> bool: return more[1].why != "")
-	ok(more[1].why == Wire.SAID[Wire.E.KICKED] and s.seats.size() == 3, "dismissed")
+	ok(more[1].why == L10n.text(Wire.SAID[Wire.E.KICKED]) and s.seats.size() == 3, "dismissed")
 	a.line.hang_up()
 	await until(func() -> bool: return s.seats.size() == 2 and b.line.is_boss())
 	ok(b.line.is_boss(), "when the supervisor leaves, the next one takes over")
@@ -311,7 +311,7 @@ func two_teams() -> void:
 	for i in 3:
 		f[i].go(port, create("correct-horse", "Team%d" % i))
 		await until(func() -> bool: return f[i].into() and f[i].line.code != "" or f[i].why != "")
-	ok(hall.sessions.size() == 2 and f[2].why == Wire.SAID[Wire.E.BUSY], "two teams fit, the third is told")
+	ok(hall.sessions.size() == 2 and f[2].why == L10n.text(Wire.SAID[Wire.E.BUSY]), "two teams fit, the third is told")
 	ok(f[0].line.code != f[1].line.code, "each with its own invitation")
 	for i in 2: f[i].line.say(Wire.START)
 	await until(func() -> bool: return f[0].begins == 1 and f[1].begins == 1)
@@ -338,7 +338,7 @@ func two_teams() -> void:
 	var late := friend()
 	late.go(port, join(f[0].line.code))
 	await until(func() -> bool: return late.why != "")
-	ok(late.why == Wire.SAID[Wire.E.STARTED], "no entry once the shift has begun")
+	ok(late.why == L10n.text(Wire.SAID[Wire.E.STARTED]), "no entry once the shift has begun")
 	f[0].line.hang_up()
 	await until(func() -> bool: return hall.sessions.size() == 1)
 	ok(f[1].into() and is_instance_valid(b.world), "one team goes home, the other works on")
@@ -430,7 +430,7 @@ func closing() -> void:
 	await until(func() -> bool: return a.into())
 	h.sessions[0].touched -= 1801.0
 	await until(func() -> bool: return a.why != "")
-	ok(a.why == Wire.SAID[Wire.E.IDLE], "a forgotten lobby closes: " + a.why)
+	ok(a.why == L10n.text(Wire.SAID[Wire.E.IDLE]), "a forgotten lobby closes: " + a.why)
 	a.go(port, create())
 	await until(func() -> bool: return a.into())
 	var b := friend()
@@ -440,8 +440,8 @@ func closing() -> void:
 	await until(func() -> bool: return b.begins == 1)
 	h.drain()
 	await until(func() -> bool: return a.why != "")
-	ok(a.why == Wire.SAID[Wire.E.CLOSING] and b.into(), "closing down: lobbies end, a shift in progress goes on")
+	ok(a.why == L10n.text(Wire.SAID[Wire.E.CLOSING]) and b.into(), "closing down: lobbies end, a shift in progress goes on")
 	var d := friend()
 	d.go(port, create())
 	await until(func() -> bool: return d.why != "")
-	ok(d.why == Wire.SAID[Wire.E.CLOSING], "and no new ones")
+	ok(d.why == L10n.text(Wire.SAID[Wire.E.CLOSING]), "and no new ones")

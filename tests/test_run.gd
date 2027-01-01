@@ -74,7 +74,7 @@ func _initialize() -> void:
 			"adren": good = p.espresso > 6.0
 			"wall": good = w.room.furn.size() == furn + 1
 			"turret": good = w.turrets.size() == 1 and zs.any(func(z): return z.hp < 70.0 * w.horde.hp_scale - 10.0)
-		ok(good, "ability: " + Perks.LIST[i].name)
+		ok(good, "ability: " + Perks.LIST[i].id)
 	siege(5.0)
 	var a := w.horde.spawn(4, 0); a.entry = -1; a.pos = w.room.start
 	var b := w.horde.spawn(0, 0); b.entry = -1; b.pos = w.room.start + Vector2(0.8, 0)

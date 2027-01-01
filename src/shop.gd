@@ -12,7 +12,7 @@ var _was := ""
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Supply department", "Stationery vouchers", " ", 0.0, "")
+	var body := Ui.page(self, L10n.text("office.supply"), L10n.text("shop.title"), " ", 0.0, "")
 	_sub = body.get_meta("sub")
 	var row := Ui.row(body, 14)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -29,7 +29,7 @@ func _ready() -> void:
 	say.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_left = Ui.label(say, "", 26, Ui.AMBER, true)
 	_mates = Ui.words(say, "", 18, Ui.MUTED)
-	_done = Ui.button(foot, "Go up", _finish, "Primary", 58)
+	_done = Ui.button(foot, L10n.text("shop.go_up"), _finish, "Primary", 58)
 	_done.custom_minimum_size.x = 360
 	_done.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	visible = false
@@ -46,21 +46,21 @@ func _process(_dt: float) -> void:
 	if not on:
 		return
 	var n: int = g.vouchers.get(m.peer, 0)
-	_left.text = "%d %s to spend%s" % [n, "voucher" if n == 1 else "vouchers", "" if w.alone() else "  \u2022  %d s" % ceili(g.secs)]
+	_left.text = L10n.plural("shop.spend", n) + ("" if w.alone() else "  \u2022  " + L10n.seconds(ceilf(g.secs)))
 	var mates := PackedStringArray()
 	for p: Player in w.players.values():
 		if p != m:
 			var s := g.summary(p.peer)
-			mates.append("%s, %s: %s  (%d left)" % [p.called(), DB.WEAPONS[p.main].name, s if s != "" else "nothing mounted yet", g.vouchers.get(p.peer, 0)])
-	_mates.text = "\n".join(mates) if not mates.is_empty() else "What you do not spend is kept for the next floor."
-	_done.text = "Waiting for your colleagues" if _done.disabled else "Go up"
+			mates.append(L10n.text("shop.mate", {"name": p.called(), "weapon": DB.called(p.main), "gadgets": s if s != "" else L10n.text("shop.nothing"), "n": g.vouchers.get(p.peer, 0)}))
+	_mates.text = "\n".join(mates) if not mates.is_empty() else L10n.text("shop.keep")
+	_done.text = L10n.text("shop.wait") if _done.disabled else L10n.text("shop.go_up")
 	var now := str([m.main, g.owned.get(m.peer), n, m.ammo.get(m.main), m.revealed])
 	if now != _was:
 		_was = now
-		_sub.text = "Gadgets for your %s, for this run only." % DB.WEAPONS[m.main].name
+		_sub.text = L10n.text("shop.sub", {"weapon": DB.called(m.main)})
 		if m.revealed >= 0:
 			var d: Dictionary = Perks.LIST[m.revealed]
-			_sub.text = "Your promotion is %s: %s. Now the gadgets for your %s." % [d.name, d.desc, DB.WEAPONS[m.main].name]
+			_sub.text = L10n.text("shop.promoted", {"card": L10n.of("card", d.id), "what": L10n.of("card", d.id, "desc"), "weapon": DB.called(m.main)})
 		_what.assign(Gadgets.of(m.main).map(func(d: Dictionary) -> String: return d.id) + ["refill"])
 		for i in 5:
 			_fill(i, m)
@@ -94,30 +94,30 @@ func _fill(i: int, m: Player) -> void:
 		Ui.icon(head, m.main, i, 96, col if can or l > 0 else Color(col, 0.5))
 	else:
 		head.custom_minimum_size.y = 96
-		Ui.figure(head, "%d of %d" % [m.left_in(m.main), Arsenal.most(m.main)], "rounds now")
+		Ui.figure(head, L10n.text("common.of", {"n": m.left_in(m.main), "of": Arsenal.most(m.main)}), L10n.text("shop.rounds"))
 	var air := Control.new()
 	air.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(air)
 	if not Ui.pad:
 		Ui.chip(head, str(i + 1), 18).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if i == 4:
-		Ui.label(v, "Refill", 25, bright, true)
-		Ui.words(v, "Ammo to the maximum, and a random item for the backpack.", 21, Ui.MUTED)
+		Ui.words(v, L10n.text("shop.refill"), 25, bright, true)
+		Ui.words(v, L10n.text("shop.refill_what"), 21, Ui.MUTED)
 	else:
 		var d: Dictionary = Gadgets.of(m.main)[i]
-		Ui.words(v, d.name, 25, bright).add_theme_font_override("font", Ui.bold())
+		Ui.words(v, L10n.of("gadget", d.id), 25, bright, true)
 		if last:
-			Ui.label(v, "Final form", 17, col, true)
-		Ui.words(v, d.what + ".", 21, Ui.MUTED)
-		for k in d.lv.size():
+			Ui.label(v, L10n.text("shop.final"), 17, col, true)
+		Ui.words(v, L10n.of("gadget", d.id, "what") + ".", 21, Ui.MUTED)
+		for k: int in d.lv:
 			var mine: bool = l > k
-			Ui.words(v, ("" if last else ["Level I: ", "Level II: "][k]) + d.lv[k], 20, Ui.GREEN if mine else (Ui.PAPER if can and l == k else Color(Ui.MUTED, 0.75)))
+			Ui.words(v, L10n.of("gadget", d.id, "1") if last else L10n.text("shop.level%d" % (k + 1), {"what": L10n.of("gadget", d.id, str(k + 1))}), 20, Ui.GREEN if mine else (Ui.PAPER if can and l == k else Color(Ui.MUTED, 0.75)))
 	Ui.gap(v)
 	var cost := w.gadgets.price(m.peer, _what[i])
 	if can:
-		Ui.words(v, "%s for %s" % ["Take it" if l == 0 else "Upgrade", "1 voucher" if cost == 1 else "%d vouchers" % cost], 20, Ui.GREEN).add_theme_font_override("font", Ui.bold())
+		Ui.words(v, L10n.plural("shop.take" if l == 0 else "shop.upgrade", cost), 20, Ui.GREEN, true)
 	else:
-		Ui.words(v, why, 18, Ui.MUTED)
+		Ui.words(v, L10n.text(why), 18, Ui.MUTED)
 	Ui.ghost(pad)
 
 

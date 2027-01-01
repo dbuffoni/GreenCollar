@@ -28,21 +28,21 @@ static func of(id: String) -> Dictionary:
 
 func _ready() -> void:
 	var open := ORDER.filter(func(id: String) -> bool: return known(of(id))).size()
-	var body := Ui.page(self, "Personnel records", "Employee directory", "%d of %d records open. The others open when you reach their floor." % [open, ORDER.size()] if open < ORDER.size() else "All records open. None of them has asked for leave.")
+	var body := Ui.page(self, L10n.text("office.records"), L10n.text("portal.directory"), L10n.text("directory.sub", {"n": open, "of": ORDER.size()}) if open < ORDER.size() else L10n.text("directory.all"))
 	var h := Ui.row(body, 20)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var list := Ui.col(h, 7)
 	list.custom_minimum_size.x = 290
 	for id: String in ORDER:
 		var z := of(id)
-		var b := Ui.button(list, z.name if known(z) else "Classified", func() -> void: pass, "", 48)
+		var b := Ui.button(list, L10n.of("zombie", id) if known(z) else L10n.text("directory.secret"), func() -> void: pass, "", 48)
 		if not known(z):
 			b.add_theme_color_override("font_color", Color(Ui.MUTED, 0.55))
 			b.add_theme_color_override("font_focus_color", Color(Ui.MUTED, 0.8))
 		b.focus_entered.connect(_show.bind(id))
 		rows[id] = b
 	Ui.gap(list)
-	Ui.button(list, "Back", closed.emit, "", 48)
+	Ui.button(list, L10n.text("common.back"), closed.emit, "", 48)
 	var mid := PanelContainer.new()
 	mid.add_theme_stylebox_override("panel", Ui.box(Ui.DEEP, Ui.LINE, 1, 1))
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -60,7 +60,7 @@ func _ready() -> void:
 	_seal = CenterContainer.new()
 	mid.add_child(_seal)
 	var s := Ui.col(_seal, 8)
-	Ui.label(s, "CLASSIFIED", 54, Ui.RED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Ui.label(s, L10n.text("directory.seal"), 54, Ui.RED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Ui.label(s, "", 21, Ui.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sheet = Ui.panel(h)
 	var p: Control = _sheet.get_parent()
@@ -84,24 +84,24 @@ func _show(id: String) -> void:
 	_hold.visible = ok
 	stage.process_mode = Node.PROCESS_MODE_INHERIT if ok else Node.PROCESS_MODE_DISABLED
 	_seal.visible = not ok
-	var at := "Floors 5 and 10" if id == "ceo" else "From floor %d" % z.lvl
+	var at := L10n.text("directory.boss_floors") if id == "ceo" else L10n.text("directory.from", {"n": z.lvl})
 	if not ok:
-		_seal.get_child(0).get_child(1).text = "Reach floor %d to open this record" % floor_of(z)
-		Ui.label(_sheet, "Name withheld", 32, Ui.PAPER, true)
+		_seal.get_child(0).get_child(1).text = L10n.text("directory.reach", {"n": floor_of(z)})
+		Ui.words(_sheet, L10n.text("directory.withheld"), 32, Ui.PAPER, true)
 		Ui.label(_sheet, at, 18, Ui.GREEN, true)
-		Ui.words(_sheet, "Human Resources can neither confirm nor deny that this person still works here.", 21, Ui.MUTED)
+		Ui.words(_sheet, L10n.text("directory.deny"), 21, Ui.MUTED)
 		return
-	Ui.words(_sheet, z.name, 34).add_theme_font_override("font", Ui.bold())
+	Ui.words(_sheet, L10n.of("zombie", id), 34, Ui.PAPER, true)
 	Ui.label(_sheet, at, 18, Ui.GREEN, true)
-	Ui.words(_sheet, "\u201c%s\u201d" % z.line, 22, Ui.PAPER)
-	Ui.label(_sheet, "Field advice", 17, Ui.BLUE, true)
-	Ui.words(_sheet, (z.tip if z.tip != "" else "Slow and predictable, but never alone") + ".", 21, Ui.MUTED)
+	Ui.words(_sheet, Ui.quote(L10n.of("zombie", id, "line")), 22, Ui.PAPER)
+	Ui.label(_sheet, L10n.text("directory.advice"), 17, Ui.BLUE, true)
+	Ui.words(_sheet, L10n.of("zombie", id, "tip") + "." if L10n.has("zombie.%s.tip" % id) else L10n.of("zombie", id, "about"), 21, Ui.MUTED)
 	Ui.gap(_sheet)
-	for d: Array in [["Resistance", log(z.hp / 30.0) / log(2600.0 / 30.0)], ["Speed", z.speed / 3.5], ["Damage", z.dmg / 34.0]]:
+	for d: Array in [[L10n.text("directory.hp"), log(z.hp / 30.0) / log(2600.0 / 30.0)], [L10n.text("directory.speed"), z.speed / 3.5], [L10n.text("locker.damage"), z.dmg / 34.0]]:
 		Ui.meter(_sheet, d[0], "", d[1])
 	Ui.gap(_sheet)
 	var own: bool = Catalog.OWN[z.body].has("walk_own")
-	for d: Array in [["idle", "At the desk"], ["walk_own" if own else z.clip, "On the move"], ["act" if Catalog.OWN[z.body].has("act") else "attack", "At work: %s" % Catalog.title(z.body, "act").to_lower() if Catalog.OWN[z.body].has("act") else "At work: attack"]]:
+	for d: Array in [["idle", L10n.text("directory.idle")], ["walk_own" if own else z.clip, L10n.text("directory.move")], ["act" if Catalog.OWN[z.body].has("act") else "attack", L10n.text("directory.act." + id if Catalog.OWN[z.body].has("act") else "directory.attack")]]:
 		var b := Ui.button(_sheet, d[1], _play.bind(z.body, d[0], _acts.size()), "", 46)
 		_acts.append(b)
 	_play(z.body, "idle", 0)

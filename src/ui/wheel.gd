@@ -92,12 +92,12 @@ func _draw() -> void:
 	for i in n:
 		var at := _mid + Vector2.from_angle(i * TAU / n - PI / 2) * R
 		var on := i == pick
-		var words: PackedStringArray = Pings.KINDS[i].name.split(" ", true, 1)
+		var words: PackedStringArray = L10n.text("ping.%s" % Pings.KINDS[i].id).split(" ", true, 1)
 		if on:
 			draw_line(_mid + (at - _mid) * 0.34, _mid + (at - _mid) * 0.62, Ui.GREEN, 6.0, true)
 			draw_arc(_mid, R * 1.56, i * TAU / n - PI / 2 - PI / n * 0.92, i * TAU / n - PI / 2 + PI / n * 0.92, 24, Ui.GREEN, 8.0, true)
 		for k in words.size():
 			var wide := f.get_string_size(words[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 			draw_string(f, at + Vector2(-wide * 0.5, 8 + (k - (words.size() - 1) * 0.5) * 27), words[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Ui.GREEN if on else Ui.PAPER)
-	var t := "%s  Cancel" % Ui.key("cancel")
+	var t := "%s  %s" % [Ui.key("cancel"), L10n.text("common.cancel")]
 	draw_string(f, _mid + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x * 0.5, R * 1.62 + 30), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.MUTED)

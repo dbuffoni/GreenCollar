@@ -34,9 +34,9 @@ func _initialize() -> void:
 		if all.size() != 4: bad.append(DB.WEAPONS[i].id)
 		for k in all.size():
 			ids[all[k].id] = true
-			if all[k].lv.size() != (1 if k == 3 else 2): bad.append(all[k].id)
+			if all[k].lv != (1 if k == 3 else 2): bad.append(all[k].id)
 			for key in all[k].n:
-				if all[k].n[key].size() != all[k].lv.size(): bad.append(all[k].id + key)
+				if all[k].n[key].size() != all[k].lv: bad.append(all[k].id + key)
 	ok(ids.size() == 48 and bad.is_empty(), "12 weapons, 48 gadgets, all different, numbers for every level %s" % [bad])
 	var m: Node = load("res://src/main.tscn").instantiate()
 	root.add_child(m)
@@ -57,14 +57,14 @@ func _initialize() -> void:
 	ok(g.vouchers[1] == 1, "and cost nothing")
 	ok(g.buy(1, "laser") and g.level(1, "laser") == 1 and g.vouchers[1] == 0, "a gadget costs one")
 	ok(g.num(1, "laser", "deg") == 15.0 and g.num(1, "bands", "bounces") == 0.0, "level I numbers")
-	ok(not g.buy(1, "bands") and g.why_not(1, "bands") == "No vouchers left", "and then they are over")
+	ok(not g.buy(1, "bands") and g.why_not(1, "bands") == "shop.no.money", "and then they are over")
 	g.vouchers[1] = 9
 	ok(g.buy(1, "laser") and g.num(1, "laser", "deg") == 25.0 and not g.buy(1, "laser"), "level II, and no further")
 	g.buy(1, "bands")
-	ok(not g.buy(1, "reply") and g.why_not(1, "reply") == "Mount all three gadgets first", "no final form with two gadgets")
+	ok(not g.buy(1, "reply") and g.why_not(1, "reply") == "shop.no.three", "no final form with two gadgets")
 	g.buy(1, "receipt")
 	g.vouchers[1] = 1
-	ok(not g.buy(1, "reply") and g.why_not(1, "reply") == "Needs 2 vouchers", "nor with a single voucher")
+	ok(not g.buy(1, "reply") and g.why_not(1, "reply") == "shop.no.two", "nor with a single voucher")
 	g.vouchers[1] = 2
 	ok(g.buy(1, "reply") and g.vouchers[1] == 0 and not g.buy(1, "reply"), "final form: two vouchers, once")
 	print("refill")

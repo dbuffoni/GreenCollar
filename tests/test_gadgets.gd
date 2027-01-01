@@ -82,7 +82,7 @@ func part_a() -> void:
 	arm("pistol"); m.teleport(o + Vector2(1.2, 0)); p.aim_yaw = PI / 2; p.grab = -1
 	for k in DB.WEAPONS.size():
 		p.weapon = k; p.line.visible = true; p._warn()
-		ok(p.line.visible == (DB.WEAPONS[k].id != "extinguisher"), "%s: %s" % [DB.WEAPONS[k].name, "warns of a colleague ahead" if p.line.visible else "no warning, it is harmless"])
+		ok(p.line.visible == (DB.WEAPONS[k].id != "extinguisher"), "%s: %s" % [DB.called(k), "warns of a colleague ahead" if p.line.visible else "no warning, it is harmless"])
 	print("pistol")
 	arm("pistol", {"laser": 1})
 	var z := zed(Vector2(3, 0).rotated(deg_to_rad(12))); fire()

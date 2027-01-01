@@ -16,7 +16,7 @@ var _view := SubViewport.new()
 
 
 func _ready() -> void:
-	var body := Ui.page(self, "Recruitment office", "Who takes the night shift?", "Head office has no information about Interns 01 and 02.", 0.0, "Arrows  Choose      Enter / A  Confirm      Esc / B  Back")
+	var body := Ui.page(self, L10n.text("office.recruitment"), L10n.text("picker.title"), L10n.text("picker.sub"), 0.0, L10n.text("picker.hint"))
 	var box := Control.new()
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(box)
@@ -110,7 +110,7 @@ func _column(i: int) -> Button:
 	var b := Button.new()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
-	var h: Dictionary = DB.HEROES[i]
+	var who: String = DB.HEROES[i].code
 	var p := PanelContainer.new()                      # the words go at the bottom, below the feet
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_theme_stylebox_override("panel", Ui.box(Ui.PANEL, Ui.LINE, 1, 16))
@@ -119,10 +119,10 @@ func _column(i: int) -> Button:
 	p.anchor_top = SCENE
 	var v := Ui.col(p, 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Ui.label(v, h.name, 27, Ui.PAPER, true)
-	Ui.words(v, h.desc, 18, Ui.MUTED)
-	Ui.label(v, h.perk, 19, Ui.GREEN, true)
-	Ui.words(v, h.bio, 17, Ui.PAPER)
+	Ui.label(v, L10n.of("hero", who), 27, Ui.PAPER, true)
+	Ui.words(v, L10n.of("hero", who, "desc"), 18, Ui.MUTED)
+	Ui.words(v, L10n.of("hero", who, "perk"), 19, Ui.GREEN, true)
+	Ui.words(v, L10n.of("hero", who, "bio"), 17, Ui.PAPER)
 	for st: String in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	var edge := Panel.new()                            # over the words too

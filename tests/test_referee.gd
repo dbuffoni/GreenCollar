@@ -88,7 +88,7 @@ func _initialize() -> void:
 			w.clock += 0.01
 			greedy += int(w.ref.shot(7, i, aim))
 		var most: float = 2.9 / (d.rate * minf(1.0, d.get("spin", 1.0)) * 0.9 if not d.has("burst") else (d.rate + d.gap * (d.burst - 1)) / d.burst * 0.9) + 2.0 + d.get("burst", 0)
-		ok(good == n and greedy <= most, "%s: %d of %d at its own pace, %d in 2 s for who tries a hundred a second (at most %d)" % [d.name, good, n, greedy, most])
+		ok(good == n and greedy <= most, "%s: %d of %d at its own pace, %d in 2 s for who tries a hundred a second (at most %d)" % [d.id, good, n, greedy, most])
 	for bad: PackedVector2Array in [PackedVector2Array([Vector2(NAN, 0)]), PackedVector2Array([Vector2(5, 0)]), PackedVector2Array([Vector2.RIGHT, Vector2.LEFT]), PackedVector2Array()]:
 		w.ref.forget(7)
 		ok(not w.ref.shot(7, 1, bad), "no shot with %s" % [bad])

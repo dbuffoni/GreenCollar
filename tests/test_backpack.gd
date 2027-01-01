@@ -69,7 +69,7 @@ func _initialize() -> void:
 	for i in w.room.kind.size(): w.room.kind[i] = Room.WALL
 	var was := str(p.bag)
 	w.backpack.sv_exchange(w.items.keys()[0], 0, num(0), 300)
-	ok(str(p.bag) == was and same() and w.items.size() == 1 and "No room" in p.msg, "no free floor: nothing changes, and it says so")
+	ok(str(p.bag) == was and same() and w.items.size() == 1 and p.msg == L10n.text("say.no_drop"), "no free floor: nothing changes, and it says so")
 	w.room.kind = kind; p._asked = 400
 	print("using")
 	for i in w.items.keys(): w.cl_item_gone(i)

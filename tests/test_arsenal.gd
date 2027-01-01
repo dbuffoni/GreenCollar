@@ -40,7 +40,7 @@ func _initialize() -> void:
 			w.rpc_id(1, "sv_fire", i, o, dirs)
 		await create_timer(0.5 if d.get("mode", "") == "blast" else 0.12).timeout
 		var fxs: bool = (not d.has("burn") or z.burn > 0.0) and (not d.has("slow") or z.slow > 0.0)
-		ok(z.hp < 500.0 and fxs, "weapon: %s (%d damage%s)" % [d.name, 500.0 - z.hp, ", in a group" if z2.hp < 500.0 else ""])
+		ok(z.hp < 500.0 and fxs, "weapon: %s (%d damage%s)" % [DB.called(i), 500.0 - z.hp, ", in a group" if z2.hp < 500.0 else ""])
 	for i in DB.TRAPS.size():
 		reset()
 		var d: Dictionary = DB.TRAPS[i]
@@ -57,7 +57,7 @@ func _initialize() -> void:
 		var good := a.hp < 500.0 or b.hp < 500.0
 		if d.id == "water": good = a.slow > 0.0
 		if d.kind == "decoy": good = w.traps.values().any(func(t): return t.hp < d.hp)
-		ok(good, "trap: " + d.name)
+		ok(good, "trap: " + d.id)
 		p.teleport(o)
 	reset()
 	var c := Room.cell_of(o)

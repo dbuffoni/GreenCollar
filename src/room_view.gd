@@ -177,8 +177,8 @@ func build(r: Room) -> void:
 			exit_light.light_energy = 0.1
 			node.add_child(_square())
 			var sign3d := Label3D.new()
-			sign3d.text = "EXIT"
-			sign3d.font_size = 96
+			sign3d.text = L10n.text("sign.exit")
+			sign3d.font_size = 96 if sign3d.text.length() < 5 else 70      # the plate is as wide as the door
 			sign3d.outline_size = 12
 			sign3d.pixel_size = 0.0021
 			sign3d.modulate = Color(0.95, 1.0, 0.96)

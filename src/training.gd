@@ -1,7 +1,7 @@
 class_name Training
 extends Node
 ## Mandatory Employee Training: seven short modules on a floor of its own, always the same. It uses the real game, with World.drill on: no clock, no arrivals, nothing counted.
-## A module is a list of steps {say, done, [go], [each], [need]}: what to do, whether it is done, what to prepare, what to keep true meanwhile, actions without which it is skipped.
+## A module is a list of steps {say (a text of training.*, or who makes it), done, [go], [each], [need]}: what to do, whether it is done, what to prepare, what to keep true meanwhile, actions without which it is skipped.
 ## Whoever goes down starts the module again. Child of World, named "Training".
 signal finished
 
@@ -9,15 +9,7 @@ const SEED := 150                # a hall with an entrance, the exit and the cab
 const HALL := Rect2(0.5, 0.5, 12.5, 9.0)
 const MID := Vector2(6.5, 5.5)
 const AHEAD := 0.9               # seconds to enjoy a finished step
-const MODULES: Array[Dictionary] = [
-	{"name": "Office Navigation", "line": "Attendance is mandatory. Direction is appreciated."},
-	{"name": "Equipment Familiarisation", "line": "Your emergency revolver is issued without a requisition form."},
-	{"name": "Personal Space Policy", "line": "Please maintain a two-metre distance from colleagues."},
-	{"name": "Office Rearrangement", "line": "Rearrange the office. Management will not be consulted."},
-	{"name": "Stationery Safety", "line": "Company property must be accounted for. Even during an apocalypse."},
-	{"name": "Employee Welfare", "line": "First aid is a team responsibility. So is surviving until lunch."},
-	{"name": "Emergency Drill", "line": "This is a drill. The zombies have not been informed."},
-]
+const MODULES := 7
 
 var w: World
 var hud: Hud
@@ -58,7 +50,7 @@ func _ready() -> void:
 	_mark.visible = false
 	add_child(_mark)
 	_build()
-	begin(clampi(module, 0, MODULES.size() - 1))
+	begin(clampi(module, 0, MODULES - 1))
 
 
 func _build() -> void:
@@ -105,7 +97,7 @@ func _enter(i: int) -> void:
 
 
 func _next() -> void:
-	if module + 1 < MODULES.size():
+	if module + 1 < MODULES:
 		begin(module + 1)
 	elif not _over:
 		_over = true
@@ -119,7 +111,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if p.down or not w._vit.has(1):
 		begin(module)
-		p.say("Nobody is fired. Once more, from the top")
+		p.say(L10n.text("say.again"))
 		return
 	var s: Dictionary = steps[step]
 	if _wait > 0.0:
@@ -137,24 +129,27 @@ func _process(dt: float) -> void:
 
 
 func _show(s: Dictionary) -> void:
-	_head.text = "MODULE %d OF %d   %s" % [module + 1, MODULES.size(), MODULES[module].name.to_upper()]
-	var say: Variant = s.say
-	_text.text = "Done." if _wait > 0.0 else tell(say.call() if say is Callable else say)
+	_head.text = L10n.text("training.head", {"n": module + 1, "of": MODULES, "name": called(module).to_upper()})
+	_text.text = L10n.text("training.done") if _wait > 0.0 else s.say.call() if s.say is Callable else tell(s.say)
 	_text.add_theme_color_override("font_color", Ui.GREEN if _wait > 0.0 else Ui.PAPER)
 	_bar.value = 100.0 * (step + (1.0 if _wait > 0.0 else 0.0)) / steps.size()
-	_foot.text = MODULES[module].line
+	_foot.text = L10n.text("training.%d.line" % (module + 1))
 	_mark.visible = _goal != Vector2.INF and _wait <= 0.0
 	if _mark.visible:
 		_mark.position = Vector3(_goal.x, 0.03, _goal.y)
 		_arrow.position.y = 1.0 + (0.0 if Fx.calm else 0.12 * sin(_t * 5.0))
 
 
-## "{kick}" becomes the key of whoever is reading.
-static func tell(t: String) -> String:
-	for id: String in ["move", "aim", "fire", "sprint", "use", "reload", "rotate", "kick", "trap", "cancel", "next_trap", "slot1", "slot2", "slot3", "ability", "cam_left", "cam_right", "zoom_in", "zoom_out", "ready", "team", "ping"]:
-		if "{%s}" % id in t:
-			t = t.replace("{%s}" % id, "[%s]" % Ui.key(id))
-	return t
+static func called(i: int) -> String:
+	return L10n.text("training.%d.name" % (i + 1))
+
+
+## An instruction: "{kick}" becomes the key of whoever is reading.
+static func tell(what: String, more := {}) -> String:
+	var args := {}
+	for id: String in Controls.LIST.map(func(a: Dictionary) -> String: return a.id) + ["move", "aim"]:
+		args[id] = "[%s]" % L10n.key_name(id)
+	return L10n.text("training." + what, args.merged(more, true))
 
 
 # ---------- tools ----------
@@ -252,18 +247,18 @@ func _there(far := 0.7) -> bool:
 # ---------- 1: moving ----------
 func _office() -> Array:
 	return [
-		{"say": "Walk to the green marker: {move}", "go": func() -> void: _goal = _away(3.0), "done": _there},
-		{"say": func() -> String: return "%s {sprint} to run, as far as the next marker" % ("Press" if Controls.opts.toggle else "Hold"), "need": ["sprint"],
+		{"say": "move", "go": func() -> void: _goal = _away(3.0), "done": _there},
+		{"say": func() -> String: return tell("run_press" if Controls.opts.toggle else "run_hold"), "need": ["sprint"],
 			"go": func() -> void: _goal = Vector2(2.0, 8.0) if w.me().pos.distance_to(Vector2(2.0, 8.0)) > 4.0 else Vector2(11.0, 3.0),
 			"each": func(dt: float) -> void: _note["run"] = _note.get("run", 0.0) + (dt if w.me().sprinting else 0.0),
 			"done": func() -> bool: return _there() and _note.get("run", 0.0) > 0.4},
-		{"say": "Look around the corner: turn the view with {cam_left} and {cam_right}", "need": ["cam_left"], "go": func() -> void: _note["yaw"] = w.cam_target,
+		{"say": "view", "need": ["cam_left"], "go": func() -> void: _note["yaw"] = w.cam_target,
 			"done": func() -> bool: return w.cam_target != _note.yaw},
-		{"say": "Look closer, or further: {zoom_in} and {zoom_out}", "need": ["zoom_in"], "go": func() -> void: _note["size"] = w.cam.size,
+		{"say": "zoom", "need": ["zoom_in"], "go": func() -> void: _note["size"] = w.cam.size,
 			"done": func() -> bool: return w.cam.size != _note.size},
-		{"say": func() -> String: return "Point somewhere and %s. Colleagues will see your signal" % ("tap {ping} to mark it, or hold it to choose what to say" if Ui.key("ping") != "" else "hold {team}, then choose what to say"), "need": ["team"],
+		{"say": func() -> String: return tell("ping_key" if Ui.key("ping") != "" else "ping_team"), "need": ["team"],
 			"done": func() -> bool: return not w.pings.list.is_empty()},
-		{"say": "{team} shows how the team is doing. It does not stop the game", "need": ["team"], "go": func() -> void: hud.status.visible = false,
+		{"say": "team", "need": ["team"], "go": func() -> void: hud.status.visible = false,
 			"done": func() -> bool: return hud.status.visible},
 	]
 
@@ -274,16 +269,16 @@ func _equipment() -> Array:
 		for i in n:
 			_clerk(_away(3.5) + Vector2(i * 1.1, 0), 60.0)
 	return [
-		{"say": "Aim with {aim} and shoot with {fire}. These volunteers will not move", "go": target.bind(2), "done": func() -> bool: return w.horde.list.is_empty(),
+		{"say": "shoot", "go": target.bind(2), "done": func() -> bool: return w.horde.list.is_empty(),
 			"each": func(_dt: float) -> void: _stock(6)},
-		{"say": "Reload: {reload}", "go": func() -> void: _rounds(4, 40), "done": func() -> bool: return w.me().ammo[w.me().main][0] > 10},
-		{"say": "Your main weapon is almost empty. Shoot until nothing comes out", "go": func() -> void: _rounds(4, 0), "done": func() -> bool: return w.me().weapon == 0},
-		{"say": "Main weapon empty: the revolver comes out by itself, and never runs out. Try it on this colleague", "go": target.bind(1), "done": func() -> bool: return w.horde.list.is_empty()},
-		{"say": "A green light on the cabinet means that a box of ammunition is ready. Walk over it", "go": func() -> void:
+		{"say": "reload", "go": func() -> void: _rounds(4, 40), "done": func() -> bool: return w.me().ammo[w.me().main][0] > 10},
+		{"say": "dry", "go": func() -> void: _rounds(4, 0), "done": func() -> bool: return w.me().weapon == 0},
+		{"say": "revolver", "go": target.bind(1), "done": func() -> bool: return w.horde.list.is_empty()},
+		{"say": "box", "go": func() -> void:
 				w.dispenser._out()
 				_goal = w.room.depot.out,
 			"done": func() -> bool: return w.me().weapon == w.me().main},
-		{"say": func() -> String: return "Main weapon restored. One box at a time, for the whole team: the next one comes in %d s (on duty, 40 s alone)" % ceili(w.dispenser.left),
+		{"say": func() -> String: return tell("next_box", {"seconds": ceili(w.dispenser.left)}),
 			"go": func() -> void: w.dispenser.left = 8.0, "done": func() -> bool: return w.dispenser.state == Dispenser.S.READY or w.dispenser.left > 8.0},      # or already in the pocket of whoever was standing there
 	]
 
@@ -308,9 +303,9 @@ func _space() -> Array:
 			_note["z"] = _clerk(_away(2.6), 9000.0)
 			_note["from"] = _note.z.pos
 	return [
-		{"say": "Go up to the clerk, face them, and kick: {kick}", "go": near, "each": func(_dt: float) -> void: near.call(),
+		{"say": "kick", "go": near, "each": func(_dt: float) -> void: near.call(),
 			"done": func() -> bool: return _note.z.pos.distance_to(_note.from) > 1.0 and _note.z.shove_t <= 0.0},
-		{"say": func() -> String: return "Two metres, and not a scratch. A kick takes a second to come back: give two more (%d of 2)" % mini(2, _note.get("n", 0)), "go": near,
+		{"say": func() -> String: return tell("kick_more", {"n": mini(2, _note.get("n", 0))}), "go": near,
 			"each": func(_dt: float) -> void:
 				near.call()
 				var on: bool = w.me()._kick_cd > 0.5
@@ -325,17 +320,17 @@ func _furniture() -> Array:
 	var id := [-1, -1]
 	var desk := func() -> Dictionary: return w.room.furn.get(id[0], {})
 	return [
-		{"say": "Stand next to the desk, face it, and grab it: {use}", "go": func() -> void:
+		{"say": "grab", "go": func() -> void:
 				id[0] = _furn("desk", Vector2i(12, 10))
 				if w.me().pos.distance_to(MID) < 2.0:
 					w.me().teleport(Vector2(6.75, 7.2)),
 			"done": func() -> bool: return w.me().grab == id[0]},
-		{"say": "Push it or pull it with {move}", "go": func() -> void: _note["c"] = desk.call().c,
+		{"say": "push", "go": func() -> void: _note["c"] = desk.call().c,
 			"done": func() -> bool: return Vector2(desk.call().c - _note.c).length() >= 2.0},
-		{"say": func() -> String: return "Rotate it: {rotate}" if w.me().grab >= 0 else "Grab it again with {use}, then rotate it: {rotate}", "go": func() -> void: _note["rot"] = desk.call().rot,
+		{"say": func() -> String: return tell("rotate" if w.me().grab >= 0 else "regrab"), "go": func() -> void: _note["rot"] = desk.call().rot,
 			"done": func() -> bool: return desk.call().rot != _note.rot},
-		{"say": "Let go: {use}", "done": func() -> bool: return w.me().grab < 0},
-		{"say": "Tall furniture can also be toppled. Stand in front of the cabinet and kick it: {kick}", "go": func() -> void:
+		{"say": "release", "done": func() -> bool: return w.me().grab < 0},
+		{"say": "topple", "go": func() -> void:
 				var c := Vector2i(6, 8) if w.me().pos.x > 6.0 else Vector2i(19, 8)
 				id[1] = _furn("cabinet", c)
 				_goal = w.room.area_of(w.room.furn[id[1]]).get_center() + Vector2(0, 1.0),
@@ -355,23 +350,23 @@ func _stationery() -> Array:
 		if not _has("bomb") or not _has("trap"):
 			_bag([["bomb", 0], ["trap", mine], ["weapon", bat, 8]])
 	return [
-		{"say": "You begin every shift with a Stapler Mine. The backpack has three slots, and equal items take one each: walk over the other two", "go": func() -> void:
+		{"say": "bag", "go": func() -> void:
 				_bag([["trap", mine]])
 				_drop("trap", mine, _away(2.0))
 				_drop("weapon", bat, MID + (MID - w.me().pos).limit_length(1.0) + Vector2(1.6, 1.4)),
 			"done": func() -> bool: return Backpack.count(w.me().bag) == 3},
-		{"say": func() -> String: return "Choose another slot: {next_trap}" + (", or straight away with {slot1} {slot2} {slot3}" if Ui.key("slot1") != "" and not Controls.pad_shown() else ""), "go": func() -> void: _note["sel"] = w.me().sel,
+		{"say": func() -> String: return tell("slot_keys" if Ui.key("slot1") != "" and not Controls.pad_shown() else "slot"), "go": func() -> void: _note["sel"] = w.me().sel,
 			"done": func() -> bool: return w.me().sel != _note.sel},
-		{"say": "The backpack is full. Select the worn bat, stand on the axe, and exchange them: {use}", "go": func() -> void:
+		{"say": "swap", "go": func() -> void:
 				_bag([["trap", mine], ["trap", mine], ["weapon", bat, 8]])
 				_drop("weapon", axe, _away(2.0)),
 			"each": func(_dt: float) -> void:
 				if not _has("weapon", bat) and not _has("weapon", axe) or Backpack.gap(w.me().bag) >= 0:      # a mine went off by mistake, or stayed on the floor
 					_bag([["trap", mine], ["trap", mine], ["weapon", bat, 8]]),
 			"done": func() -> bool: return _has("weapon", axe)},
-		{"say": "What you leave stays on the floor, as worn as it was. Take the bat back: select the axe and press {use}",
+		{"say": "swap_back",
 			"done": func() -> bool: return _has("weapon", bat)},
-		{"say": "Select the bomb or the mine, hold {trap} to aim, and change your mind: {cancel}", "go": func() -> void: _bag([["bomb", 0], ["trap", mine], ["weapon", bat, 8]]),
+		{"say": "call_off", "go": func() -> void: _bag([["bomb", 0], ["trap", mine], ["weapon", bat, 8]]),
 			"each": func(_dt: float) -> void:
 				var p := w.me()
 				var n := Backpack.count(p.bag)
@@ -380,9 +375,9 @@ func _stationery() -> Array:
 				_note["aim"] = p._aim_trap and p.held_item()[0] != "weapon"
 				refit.call(),
 			"done": func() -> bool: return _note.get("off", false)},
-		{"say": "Now throw the bomb: select it, hold {trap}, aim, let go. The other items stay in their slots", "go": refit, "done": func() -> bool: return not _has("bomb")},
-		{"say": "Place the mine, far from the crowd: select it, hold {trap}, let go", "done": func() -> bool: return not _has("trap")},
-		{"say": "Select the bat and press {trap} to take it in hand. Then swing it: {fire}", "go": func() -> void:
+		{"say": "throw", "go": refit, "done": func() -> bool: return not _has("bomb")},
+		{"say": "place", "done": func() -> bool: return not _has("trap")},
+		{"say": "swing", "go": func() -> void:
 				if not _has("weapon"):
 					_bag([["weapon", bat, 8]]),
 			"each": func(_dt: float) -> void:
@@ -402,17 +397,17 @@ func _welfare() -> Array:
 			_health(1, 55.0)
 	var mate := func() -> void:
 		if not w.players.has(2):
-			w.rpc("cl_spawn", 2, (w.me().hero + 1) % DB.HEROES.size(), [], 1, "Colleague")
+			w.rpc("cl_spawn", 2, (w.me().hero + 1) % DB.HEROES.size(), [], 1, L10n.text("lobby.colleague"))
 			w.players[2].teleport(w.room.nearest_free(_away(2.5)))
 			w.players[2].aim_yaw = atan2(w.me().pos.x - w.players[2].pos.x, w.me().pos.y - w.players[2].pos.y)
 		_health(2, 40.0)
 	var by := func() -> bool: return w.medic.by(2) == 1
 	return [
-		{"say": "A first aid kit is on the floor. Take it now, even if you feel fine", "go": func() -> void:
+		{"say": "kit", "go": func() -> void:
 				_drop("med", 0, _away(2.2))
 				_goal = w.items.values()[-1].pos,
 			"done": func() -> bool: return _has("med")},
-		{"say": "You have been hurt, for educational purposes. Hold {trap}, let go to start the treatment, then call it off: {cancel}", "go": func() -> void:
+		{"say": "hurt", "go": func() -> void:
 				w._hurt(1, 45.0)
 				kit.call(),
 			"each": func(_dt: float) -> void:
@@ -423,12 +418,12 @@ func _welfare() -> Array:
 				hurt.call()
 				kit.call(),
 			"done": func() -> bool: return _note.get("off", false)},
-		{"say": "The kit is still yours. Now do it properly: two and a half seconds, and no blows", "go": func() -> void:
+		{"say": "treat", "go": func() -> void:
 				hurt.call()
 				kit.call()
 				_note["hp"] = w._vit[1].hp,
 			"done": func() -> bool: return w._vit[1].hp > _note.hp + 20.0},
-		{"say": "This colleague is hurt too. Go close, aim at them, hold {trap} and let go", "go": func() -> void:
+		{"say": "mate", "go": func() -> void:
 				mate.call()
 				kit.call()
 				_health(1, 100.0),
@@ -440,12 +435,12 @@ func _welfare() -> Array:
 						var c: Player = w.players[2]
 						c.net_state(w.room.nearest_free(c.pos + (c.pos - w.me().pos).normalized() * (2.6 if HALL.grow(-2.0).has_point(c.pos) else -3.4)), c.aim_yaw, c.weapon, -1, false, false),
 			"done": func() -> bool: return _note.get("gone", false) and not w.medic.busy(1)},
-		{"say": "They walked away: too far, and the treatment stops. The kit is not lost. Move closer and try again", "go": kit, "each": func(_dt: float) -> void: kit.call() if w._vit[2].hp < 60.0 else null,
+		{"say": "too_far", "go": kit, "each": func(_dt: float) -> void: kit.call() if w._vit[2].hp < 60.0 else null,
 			"done": func() -> bool: return w._vit[2].hp > 60.0},
-		{"say": "Now they are on the floor, and no kit will help: stand next to them and hold {use}", "go": func() -> void:
+		{"say": "revive", "go": func() -> void:
 				w._hurt(2, 999.0),
 			"done": func() -> bool: return not w._vit[2].down},
-		{"say": func() -> String: return "Some reward cards give you an ability. This one is %s: {ability}" % Perks.LIST[w.me().active].name, "go": func() -> void:
+		{"say": func() -> String: return tell("ability", {"card": L10n.of("card", Perks.LIST[w.me().active].id)}), "go": func() -> void:
 				w.rpc("cl_perks", 1, {}, Perks.LIST.find_custom(func(c: Dictionary) -> bool: return c.id == "dash")),
 			"done": func() -> bool: return w.me().active_cd > 0.0},
 	]
@@ -456,14 +451,14 @@ func _emergency() -> Array:
 	var door := w.room.entries.find_custom(func(e: Dictionary) -> bool: return HALL.grow(0.6).has_point(e.pos))
 	var e: Dictionary = w.room.entries[door]
 	return [
-		{"say": "They will come through the red entrance. Push some heavy furniture in front of it: {use}, then {move}", "go": func() -> void:
+		{"say": "block", "go": func() -> void:
 				_goal = e.pos + e.dir * 0.6
 				_furn("desk", Vector2i(6, 7))
 				_furn("sofa", Vector2i(12, 10))
 				_bag([["trap", 1], ["bomb", 0], ["med", 0]]),
 			"done": func() -> bool: return w.room.propped(e)},
-		{"say": "Say that you are done: {ready}. When the whole team is ready, the siege begins at once", "done": func() -> bool: return w.ready_set.has(1)},
-		{"say": func() -> String: return "Five colleagues would like a word. Left: %d" % w.horde.list.size(), "go": func() -> void:
+		{"say": "ready", "done": func() -> bool: return w.ready_set.has(1)},
+		{"say": func() -> String: return tell("siege", {"n": w.horde.list.size()}), "go": func() -> void:
 				w.me().grab = -1
 				w.horde.hold = false
 				w.rpc("cl_phase", World.P.SIEGE, 0.0, false)
@@ -473,7 +468,7 @@ func _emergency() -> Array:
 					w.horde.spawn(0, door),
 			"each": func(_dt: float) -> void: _stock(4) if w.dispenser.left > 20.0 and w.me().weapon == 0 and w.me().left_in(0) < 1 else null,
 			"done": func() -> bool: return w.horde.list.is_empty()},
-		{"say": "The exit is lit. Everyone stands in the square for three seconds, and the shift is over", "go": func() -> void:
+		{"say": "exit", "go": func() -> void:
 				w.horde.hold = true
 				w.rpc("cl_phase", World.P.SIEGE, w.phase_t, true)
 				_goal = w.room.exit.pos + w.room.exit.dir * 0.8,

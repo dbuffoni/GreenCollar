@@ -30,14 +30,15 @@ func _process(_dt: float) -> void:
 		return
 	var t := w.phase_t
 	var prep := w.phase == World.P.PREP
-	_head.text = "Floor %d of %d   %s" % [w.level, DB.LAST_FLOOR, "Barricade" if prep else Balance.STAGES[w.stage].name.capitalize()]
-	_sub.text = "Objective: %s   Exit: %s   Ammunition cabinet: %s" % [Shift.goal_text(w.goal), "open" if w.exit_open else "after the barricade" if prep else "blocked by the CEO" if w.boss > 0.0 else "closed for %d s" % ceili(Balance.left_in(t)),
-		w.dispenser.text().to_lower()]
-	_foot.text = "%s to close" % Ui.key("team")
+	_head.text = L10n.text("status.phase", {"n": w.level, "of": DB.LAST_FLOOR, "phase": L10n.text("status.barricade" if prep else "stage.%s" % Balance.STAGES[w.stage].id)})
+	_sub.text = "   ".join([L10n.text("status.goal", {"goal": Shift.goal_text(w.goal)}),
+		L10n.text("status.exit_open" if w.exit_open else "status.exit_later" if prep else "status.exit_boss") if w.exit_open or prep or w.boss > 0.0 else L10n.text("status.exit_closed", {"seconds": ceili(Balance.left_in(t))}),
+		L10n.text("status.cabinet", {"state": w.dispenser.text()})])
+	_foot.text = L10n.text("status.close", {"key": Ui.key("team")})
 	var all := []
 	for p: Player in w.players.values():
-		var bag := ", ".join(p.bag.filter(func(e: Array) -> bool: return not e.is_empty()).map(func(e: Array) -> String: return Backpack.data(e).name)) if p.local else ""
-		all.append([p.slot, p.called(), "Down" if p.down else "Treating" if w.medic.busy(p.peer) else "%d health" % ceili(p.hp), DB.WEAPONS[p.main].name, ("Ready" if w.ready_set.has(p.peer) else "Not ready") if prep else "", bag])
+		var bag := ", ".join(p.bag.filter(func(e: Array) -> bool: return not e.is_empty()).map(func(e: Array) -> String: return Backpack.title(e))) if p.local else ""
+		all.append([p.slot, p.called(), L10n.text("status.down") if p.down else L10n.text("status.treating") if w.medic.busy(p.peer) else L10n.text("status.health", {"n": ceili(p.hp)}), DB.called(p.main), L10n.text("status.ready" if w.ready_set.has(p.peer) else "status.not_ready") if prep else "", bag, p.down])
 	if str(all) == _of:
 		return
 	_of = str(all)
@@ -45,5 +46,5 @@ func _process(_dt: float) -> void:
 	for a: Array in all:
 		Ui.label(_rows, a[1], 21, Player.RINGS[a[0]], true)
 		for k in range(2, 6):
-			Ui.label(_rows, a[k], 20, Color("ff8c8c") if a[k] == "Down" else Ui.PAPER if k < 5 else Ui.MUTED)
+			Ui.label(_rows, a[k], 20, Color("ff8c8c") if k == 2 and a[6] else Ui.PAPER if k < 5 else Ui.MUTED)
 	size = Vector2.ZERO

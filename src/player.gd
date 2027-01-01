@@ -317,12 +317,12 @@ func say(t: String) -> void:
 ## The server has confirmed the pick-up.
 func got(k: String, type: int, _am: Array) -> void:
 	if k != "ammo" and not (k == "weapon" and Arsenal.is_main(type)):
-		var d := Backpack.data([k, type])
-		say("%s%s" % [d.name, ": " + d.tip if d.has("tip") else ""])
+		var tip := "%s.%s.tip" % [k, Backpack.data([k, type]).id]
+		say(L10n.text("say.item", {"item": Backpack.title([k, type]), "tip": L10n.text(tip)}) if k in ["bomb", "med"] else Backpack.title([k, type]))
 		return
 	if k == "ammo":
 		ammo[main][1] += type                              # back to the main weapon as soon as it is safe: see _rearm
-		say("%s: ammo +%d" % [DB.WEAPONS[main].name, type])
+		say(L10n.text("say.ammo", {"weapon": DB.called(main), "n": type}))
 		return
 	ammo.erase(main)                                       # another main weapon: only in the hit test
 	main = type
@@ -331,7 +331,7 @@ func got(k: String, type: int, _am: Array) -> void:
 	reloading = 0.0
 	if world.server:
 		world.arsenal.begin(peer)
-	say(DB.WEAPONS[type].name)
+	say(DB.called(type))
 
 
 ## Everything is picked up by walking over it if there is room. With a full backpack, E exchanges the selected item with it: true if E was used for this.
@@ -514,9 +514,9 @@ func landed(what: int) -> void:
 	if not local:
 		return
 	if what == Kick.HEAVY:
-		say("Too heavy to move.")
+		say(L10n.text("hint.heavy"))
 	elif what == Kick.STUCK:
-		say("It does not topple here" if grab >= 0 and _can_topple(grab) else "This does not topple")
+		say(L10n.text("say.no_topple_here" if grab >= 0 and _can_topple(grab) else "say.no_topple"))
 	elif what == Kick.TOPPLE and grab >= 0:
 		grab = -1
 
@@ -717,12 +717,12 @@ func _local(dt: float) -> void:
 	_rearm()
 	if weapon > 0 and reloading <= 0.0 and left_in(weapon) <= 0:      # empty: the main weapon waits for a box, the others are thrown away
 		if weapon == main:
-			say("Main weapon empty. Revolver equipped.")
+			say(L10n.text("say.dry"))
 			weapon = 0
 			_burst = 0
 			_spin = 0.0
 		else:
-			say(DB.WEAPONS[weapon].name + (" is empty" if DB.WEAPONS[weapon].get("mode", "") == "cone" else " broke"))
+			say(L10n.text("say.empty" if DB.WEAPONS[weapon].get("mode", "") == "cone" else "say.broke", {"item": DB.called(weapon)}))
 			var worn := bag.duplicate(true)
 			if hand_slot() >= 0:
 				worn[hand_slot()] = []
@@ -789,7 +789,7 @@ func _rearm() -> void:
 		weapon = main
 		reloading = 0.0
 		cooldown = maxf(cooldown, 0.25)
-		say("Ammunition replenished. Main weapon restored.")
+		say(L10n.text("say.restored"))
 
 
 # ---------- grabbing furniture ----------
@@ -801,7 +801,7 @@ func _can_topple(id: int) -> bool:
 func _take(id: int) -> bool:
 	var h := _hold_for(id, pos)
 	if h.is_empty():
-		say("No room to grab it from here")
+		say(L10n.text("say.no_grab"))
 		return false
 	_hold = h
 	grab = id
@@ -972,7 +972,7 @@ func _turn(dt: float) -> void:
 	if _turn_t > -dt and world.clock >= world.until.get(grab, 0.0) + 0.01:
 		_turn_t = 0.0
 		if world.room.rotated_cell(grab).x < 0:
-			say("No room to turn it here")
+			say(L10n.text("say.no_turn"))
 		else:
 			world.rpc_id(1, "sv_rotate", grab)
 			act("spin")
@@ -1135,7 +1135,7 @@ func _secondary(c: Dictionary) -> void:
 	var e := held_item()
 	var on: bool = c.get("trap_aim", false) and grab < 0 and not reviving()
 	if on and e.is_empty() and not _aim_trap and _none_t <= 0.0:
-		say("Empty slot")
+		say(L10n.text("say.slot"))
 	_none_t = 0.3 if on and e.is_empty() else _none_t - get_process_delta_time()
 	_aim_trap = on and not e.is_empty()
 	aided = world.medic.target(self, Vector2(sin(aim_yaw), cos(aim_yaw))) if _aim_trap and e[0] == "med" else -1
@@ -1158,7 +1158,7 @@ func _place(c: Dictionary, type: int) -> void:
 	if ghost.visible:
 		_show_ghost(_box, Vector3(cell.x + s.x * 0.5, 0.04, cell.y + s.y * 0.5) * Vector3(Room.CELL, 1, Room.CELL), Vector3(s.x, 1, s.y) * Vector3(Room.CELL, 1, Room.CELL), good)
 	if c.trap and not good:
-		say("Cannot place here.")
+		say(L10n.text("aim.cannot"))
 	elif c.trap:
 		var n: int = bag[sel][3]
 		world.rpc_id(1, "sv_trap", sel, n, cell, trap_rot())
@@ -1191,7 +1191,7 @@ func _treat(c: Dictionary) -> void:
 		var at: Vector2 = world.players[to].pos
 		_show_ghost(_disc, Vector3(at.x, 0.05, at.y), Vector3(0.6, 1, 0.6), need)
 	if c.trap and not need:
-		say("No treatment needed")
+		say(L10n.text("say.well"))
 	elif c.trap:
 		world.medic.rpc_id(1, "sv_treat", sel, bag[sel][3], to)
 
@@ -1372,4 +1372,4 @@ func _turn_on_spot(dt: float) -> void:
 
 ## How colleagues call them.
 func called() -> String:
-	return badge if badge != "" else DB.HEROES[hero].name
+	return badge if badge != "" else L10n.of("hero", DB.HEROES[hero].code)

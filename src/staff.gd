@@ -227,9 +227,9 @@ func cl_held(q: int, zid: int) -> void:
 		Sfx.at2("grab", p.pos)
 		if p.local:
 			w.fx.shake = maxf(w.fx.shake, 0.2)
-			p.say("Grabbed! Shoot her to break free")
+			p.say(L10n.text("say.grabbed"))
 		else:
-			w.me().say("A team-mate is held by the Accountant: help them!")
+			w.me().say(L10n.text("say.mate_grabbed"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -242,7 +242,7 @@ func cl_fired(q: int, at: Vector2) -> void:
 	p.sacked = 7.0
 	Sfx.at2("boss", at)
 	w.fx.flash(Vector3(p.pos.x, 2.0, p.pos.y), Color(1.0, 0.15, 0.1), 7.0, 0.8)
-	w.me().say("Fired! The horde is after you" if p.local else "A team-mate has been fired: cover them!")
+	w.me().say(L10n.text("say.sacked" if p.local else "say.mate_sacked"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -253,7 +253,7 @@ func cl_cut(at: Vector2) -> void:
 	w.fx.flash(Vector3(at.x, 0.4, at.y), Color(0.5, 0.8, 1.0), 4.0, 0.2)
 	Sfx.at2("cut", at)
 	if w.me():
-		w.me().say("The Developer has disarmed a trap")
+		w.me().say(L10n.text("say.disarmed"))
 
 
 @rpc("authority", "call_local", "unreliable")
@@ -302,10 +302,10 @@ func _process(dt: float) -> void:
 		for v: HordeView.V in w.hview.items.values():
 			if not _seen.has(v.type):
 				var z: Dictionary = DB.ZOMBIES[v.type]
-				if z.tip != "" and v.pos.distance_to(w.me().pos) > 13.0:
+				if L10n.has("zombie.%s.tip" % z.id) and v.pos.distance_to(w.me().pos) > 13.0:
 					continue
 				_seen[v.type] = true
-				if z.tip != "":
-					w.me().say("%s: %s" % [z.name, z.tip])
+				if L10n.has("zombie.%s.tip" % z.id):
+					w.me().say(L10n.text("say.item", {"item": L10n.of("zombie", z.id), "tip": L10n.of("zombie", z.id, "tip")}))
 					w.me().msg_t = 4.5
 				break

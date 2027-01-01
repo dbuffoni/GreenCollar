@@ -3,16 +3,12 @@ class_name DB
 
 enum H { LOW, HIGH }
 
-## Playable characters: id = file name in assets/characters, mod = small advantage (same keys as the cards). Listed by intern number.
+## Playable characters: id = file name in assets/characters, mod = small advantage (same keys as the cards). Words: localization/strings.csv, hero.CODE. Listed by intern number.
 const HEROES: Array[Dictionary] = [
-	{"code": "P01", "id": "marine", "name": "Intern 03", "desc": "Ex-special forces", "perk": "Reload 10% faster", "mod": {"reload": 0.1},
-		"bio": "Wanted a quiet job. The ad said 'conflict management'."},
-	{"code": "P02", "id": "p02_curling", "name": "Intern 04", "desc": "Former curling champion", "perk": "Move furniture 20% faster", "mod": {"push": 0.2},
-		"bio": "Can slide twenty kilos of granite wherever she wants. A desk is not very different."},
-	{"code": "P04", "id": "p04_runner", "name": "Intern 05", "desc": "Ex-warehouse runner", "perk": "+6% speed", "mod": {"speed": 0.06},
-		"bio": "Used to race the clock between the shelves. Here, at least, it's clear what to run from."},
-	{"code": "P03", "id": "p03_recovery", "name": "Intern 06", "desc": "Ex-convict, second-chance programme", "perk": "+15 maximum health", "mod": {"hp": 15.0},
-		"bio": "The only one who read the whole contract, and the only one who thought it already sounded like a sentence."},
+	{"code": "P01", "id": "marine", "mod": {"reload": 0.1}},
+	{"code": "P02", "id": "p02_curling", "mod": {"push": 0.2}},
+	{"code": "P04", "id": "p04_runner", "mod": {"speed": 0.06}},
+	{"code": "P03", "id": "p03_recovery", "mod": {"hp": 15.0}},
 ]
 
 ## size: cells of 0.5 m (width, depth). push: seconds to move it by one cell. tall: height in metres.
@@ -53,80 +49,73 @@ const TOPPLED_LEN := 4      # cells taken by tall furniture once it is on the gr
 ## Rhythm: burst + gap = a volley of n shots gap apart, then a pause of rate; spin = how many times slower it starts, before spinning up.
 ## homer: every n consecutive hits one counts double and sends everyone flying. burn / slow / stun: seconds of effect. Melee and extinguisher do not reload: the number is how long they last.
 const WEAPONS: Array[Dictionary] = [
-	{"id": "revolver", "name": "Revolver", "dmg": 52.0, "rate": 0.44, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
+	{"id": "revolver", "dmg": 52.0, "rate": 0.44, "auto": false, "mag": 6, "reload": 1.6, "reserve": -1,
 		"pellets": 1, "spread": 1.0, "range": 16.0, "pierce": 0, "kb": 3.2, "muzzle": 0.28, "lvl": 1},
-	{"id": "pistol", "name": "Pistol", "dmg": 23.0, "rate": 0.13, "auto": false, "mag": 17, "reload": 1.0, "reserve": 221,
-		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 0.9, "muzzle": 0.2, "lvl": 1, "box": 50, "rank": 0,
-		"note": "Precise and fast. Never the wrong choice"},
-	{"id": "shotgun", "name": "Pump Shotgun", "dmg": 18.0, "rate": 0.9, "auto": false, "mag": 6, "reload": 2.2, "reserve": 30,
-		"pellets": 9, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 4.0, "muzzle": 0.75, "lvl": 1, "box": 8, "rank": 0,
-		"note": "Keeps the crowd away"},
-	{"id": "rifle", "name": "Assault Rifle", "dmg": 35.0, "rate": 0.36, "auto": true, "mag": 30, "reload": 2.2, "reserve": 120,
-		"pellets": 1, "spread": 1.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2, "burst": 3, "gap": 0.065, "box": 35, "rank": 2,
-		"note": "Bursts of three, and a small reserve"},
-	{"id": "smg", "name": "Submachine Gun", "dmg": 10.0, "rate": 0.05, "auto": true, "mag": 45, "reload": 1.4, "reserve": 495,
-		"pellets": 1, "spread": 6.5, "range": 11.0, "pierce": 0, "kb": 0.35, "muzzle": 0.32, "lvl": 1, "box": 120, "rank": 0,
-		"note": "Many light rounds, best at short range"},
-	{"id": "dbarrel", "name": "Double-Barrel Shotgun", "dmg": 17.0, "rate": 0.12, "auto": false, "mag": 2, "reload": 1.6, "reserve": 34,
-		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 6.5, "muzzle": 0.56, "lvl": 1, "box": 8, "rank": 2,
-		"note": "Two shots, close up only, where pellets find colleagues too"},
-	{"id": "sniper", "name": "Sniper Rifle", "dmg": 280.0, "rate": 1.3, "auto": false, "mag": 5, "reload": 3.0, "reserve": 15,
-		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 8, "kb": 6.0, "muzzle": 0.86, "lvl": 2, "box": 4, "rank": 3,
-		"note": "Goes through the whole line, colleagues included. Slow reload"},
-	{"id": "lmg", "name": "Machine Gun", "dmg": 23.0, "rate": 0.075, "auto": true, "mag": 100, "reload": 5.0, "reserve": 200,
-		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.8, "muzzle": 0.7, "lvl": 3, "spin": 2.8, "box": 55, "rank": 4, "walk": 0.7,
-		"note": "Slow start, five seconds to reload, and you walk 30% slower while shooting"},
-	{"id": "crossbow", "name": "Crossbow", "dmg": 175.0, "rate": 0.9, "auto": false, "mag": 1, "reload": 1.1, "reserve": 20,
-		"pellets": 1, "spread": 0.4, "range": 20.0, "pierce": 8, "kb": 2.0, "muzzle": 0.48, "lvl": 1, "box": 5, "rank": 1,
-		"note": "One bolt at a time: miss, and you are exposed"},
-	{"id": "nailgun", "name": "Nail Gun", "dmg": 17.0, "rate": 0.105, "auto": true, "mag": 40, "reload": 1.8, "reserve": 240,
-		"pellets": 1, "spread": 3.0, "range": 10.0, "pierce": 0, "kb": 0.2, "muzzle": 0.18, "lvl": 1, "slow": 1.6, "box": 60, "rank": 1,
-		"note": "Short range, and a slightly slower reload"},
-	{"id": "flamer", "name": "Flamethrower", "dmg": 4.0, "rate": 0.06, "auto": true, "mag": 120, "reload": 3.4, "reserve": 240,
-		"pellets": 1, "spread": 1.0, "range": 4.8, "pierce": 0, "kb": 0.0, "muzzle": 0.52, "lvl": 3, "mode": "cone", "arc": 15.0, "burn": 3.5, "box": 75, "rank": 5,
-		"note": "You have to get close, and fire burns the team too"},
-	{"id": "launcher", "name": "Grenade Launcher", "dmg": 150.0, "rate": 0.8, "auto": false, "mag": 6, "reload": 4.0, "reserve": 12,
-		"pellets": 1, "spread": 0.8, "range": 14.0, "pierce": 0, "kb": 8.0, "muzzle": 0.47, "lvl": 4, "mode": "blast", "radius": 2.6, "box": 4, "rank": 6,
-		"note": "Eighteen grenades in all, and the blast hurts you too"},
-	{"id": "tesla", "name": "Shock Gun", "dmg": 37.0, "rate": 0.45, "auto": false, "mag": 12, "reload": 2.6, "reserve": 36,
-		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7, "box": 12, "rank": 3,
-		"note": "Discharges hurt whoever stands in between. Few shots"},
-	{"id": "extinguisher", "name": "Fire Extinguisher", "dmg": 2.0, "rate": 0.07, "auto": true, "mag": 160, "reload": 1.0, "reserve": 0,
+	{"id": "pistol", "dmg": 23.0, "rate": 0.13, "auto": false, "mag": 17, "reload": 1.0, "reserve": 221,
+		"pellets": 1, "spread": 1.6, "range": 16.0, "pierce": 0, "kb": 0.9, "muzzle": 0.2, "lvl": 1, "box": 50, "rank": 0},
+	{"id": "shotgun", "dmg": 18.0, "rate": 0.9, "auto": false, "mag": 6, "reload": 2.2, "reserve": 30,
+		"pellets": 9, "spread": 11.0, "range": 8.0, "pierce": 1, "kb": 4.0, "muzzle": 0.75, "lvl": 1, "box": 8, "rank": 0},
+	{"id": "rifle", "dmg": 35.0, "rate": 0.36, "auto": true, "mag": 30, "reload": 2.2, "reserve": 120,
+		"pellets": 1, "spread": 1.6, "range": 18.0, "pierce": 2, "kb": 0.8, "muzzle": 0.68, "lvl": 2, "burst": 3, "gap": 0.065, "box": 35, "rank": 2},
+	{"id": "smg", "dmg": 10.0, "rate": 0.05, "auto": true, "mag": 45, "reload": 1.4, "reserve": 495,
+		"pellets": 1, "spread": 6.5, "range": 11.0, "pierce": 0, "kb": 0.35, "muzzle": 0.32, "lvl": 1, "box": 120, "rank": 0},
+	{"id": "dbarrel", "dmg": 17.0, "rate": 0.12, "auto": false, "mag": 2, "reload": 1.6, "reserve": 34,
+		"pellets": 12, "spread": 16.0, "range": 6.0, "pierce": 2, "kb": 6.5, "muzzle": 0.56, "lvl": 1, "box": 8, "rank": 2},
+	{"id": "sniper", "dmg": 280.0, "rate": 1.3, "auto": false, "mag": 5, "reload": 3.0, "reserve": 15,
+		"pellets": 1, "spread": 0.2, "range": 30.0, "pierce": 8, "kb": 6.0, "muzzle": 0.86, "lvl": 2, "box": 4, "rank": 3},
+	{"id": "lmg", "dmg": 23.0, "rate": 0.075, "auto": true, "mag": 100, "reload": 5.0, "reserve": 200,
+		"pellets": 1, "spread": 4.5, "range": 18.0, "pierce": 1, "kb": 1.8, "muzzle": 0.7, "lvl": 3, "spin": 2.8, "box": 55, "rank": 4, "walk": 0.7},
+	{"id": "crossbow", "dmg": 175.0, "rate": 0.9, "auto": false, "mag": 1, "reload": 1.1, "reserve": 20,
+		"pellets": 1, "spread": 0.4, "range": 20.0, "pierce": 8, "kb": 2.0, "muzzle": 0.48, "lvl": 1, "box": 5, "rank": 1},
+	{"id": "nailgun", "dmg": 17.0, "rate": 0.105, "auto": true, "mag": 40, "reload": 1.8, "reserve": 240,
+		"pellets": 1, "spread": 3.0, "range": 10.0, "pierce": 0, "kb": 0.2, "muzzle": 0.18, "lvl": 1, "slow": 1.6, "box": 60, "rank": 1},
+	{"id": "flamer", "dmg": 4.0, "rate": 0.06, "auto": true, "mag": 120, "reload": 3.4, "reserve": 240,
+		"pellets": 1, "spread": 1.0, "range": 4.8, "pierce": 0, "kb": 0.0, "muzzle": 0.52, "lvl": 3, "mode": "cone", "arc": 15.0, "burn": 3.5, "box": 75, "rank": 5},
+	{"id": "launcher", "dmg": 150.0, "rate": 0.8, "auto": false, "mag": 6, "reload": 4.0, "reserve": 12,
+		"pellets": 1, "spread": 0.8, "range": 14.0, "pierce": 0, "kb": 8.0, "muzzle": 0.47, "lvl": 4, "mode": "blast", "radius": 2.6, "box": 4, "rank": 6},
+	{"id": "tesla", "dmg": 37.0, "rate": 0.45, "auto": false, "mag": 12, "reload": 2.6, "reserve": 36,
+		"pellets": 1, "spread": 1.0, "range": 9.0, "pierce": 0, "kb": 0.0, "muzzle": 0.46, "lvl": 3, "mode": "chain", "jumps": 6, "as": 6, "stun": 0.7, "box": 12, "rank": 3},
+	{"id": "extinguisher", "dmg": 2.0, "rate": 0.07, "auto": true, "mag": 160, "reload": 1.0, "reserve": 0,
 		"pellets": 1, "spread": 1.0, "range": 4.5, "pierce": 0, "kb": 1.6, "muzzle": 0.3, "lvl": 2, "mode": "cone", "arc": 20.0, "slow": 2.5, "melee": true},
-	{"id": "bat", "name": "Spiked Bat", "dmg": 150.0, "rate": 0.42, "auto": false, "mag": 20, "reload": 0.5, "reserve": 0,
+	{"id": "bat", "dmg": 150.0, "rate": 0.42, "auto": false, "mag": 20, "reload": 0.5, "reserve": 0,
 		"pellets": 1, "spread": 1.0, "range": 2.15, "pierce": 0, "kb": 11.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 85.0, "stun": 0.9, "homer": 3, "melee": true},
-	{"id": "axe", "name": "Fire Axe", "dmg": 260.0, "rate": 0.8, "auto": false, "mag": 15, "reload": 0.5, "reserve": 0,
+	{"id": "axe", "dmg": 260.0, "rate": 0.8, "auto": false, "mag": 15, "reload": 0.5, "reserve": 0,
 		"pellets": 1, "spread": 1.0, "range": 1.95, "pierce": 0, "kb": 4.0, "muzzle": 0.4, "lvl": 1, "mode": "melee", "arc": 50.0, "melee": true},
 ]
 
 ## Thrown from the backpack (Bombs). zone: the patch left where it lands (Zones); wait: seconds of ringing; pull: how far it is heard.
 const BOMBS: Array[Dictionary] = [
-	{"id": "phone", "name": "Ringing Phone", "lvl": 1, "radius": 3.0, "dmg": 160.0, "wait": 5.0, "pull": 6.0, "tip": "rings, draws them in, then explodes"},
-	{"id": "coffee", "name": "Coffee Pot", "lvl": 1, "radius": 1.5, "zone": "coffee", "tip": "a boiling puddle"},
-	{"id": "soda", "name": "Shaken Soda", "lvl": 2, "radius": 3.0, "dmg": 20.0, "zone": "soda", "tip": "pushes everyone away, and the wet floor conducts electricity"},
-	{"id": "toner", "name": "Toner Bomb", "lvl": 3, "radius": 2.0, "zone": "toner", "tip": "a cloud that slows them down, and burns"},
+	{"id": "phone", "lvl": 1, "radius": 3.0, "dmg": 160.0, "wait": 5.0, "pull": 6.0},
+	{"id": "coffee", "lvl": 1, "radius": 1.5, "zone": "coffee"},
+	{"id": "soda", "lvl": 2, "radius": 3.0, "dmg": 20.0, "zone": "soda"},
+	{"id": "toner", "lvl": 3, "radius": 2.0, "zone": "toner"},
 ]
 
 ## Carried in the backpack and used on oneself or on a colleague (Medic). Never part of the ordinary supplies: every floor has its own, one for each player.
 const MEDS: Array[Dictionary] = [
-	{"id": "firstaid", "name": "First Aid Kit", "tip": "hold to choose who, release to treat"},
+	{"id": "firstaid"},
 ]
 
 ## start: how many at the start of a game. charges: how many times it triggers (0 = always). kind decides the behaviour in world.gd.
 const TRAPS: Array[Dictionary] = [
-	{"id": "electric", "kind": "area", "as": 6, "name": "Electric Floor", "size": Vector2i(2, 2), "start": 0, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
-	{"id": "mine", "kind": "mine", "name": "Stapler Mine", "size": Vector2i(1, 1), "start": 1, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0, "lvl": 1},
-	{"id": "water", "kind": "area", "name": "Water Puddle", "size": Vector2i(3, 3), "start": 0, "charges": 0, "period": 0.3, "dmg": 0.0, "slow": 0.6, "lvl": 1},
-	{"id": "oil", "kind": "area", "as": 7, "name": "Printer Oil", "size": Vector2i(3, 3), "start": 0, "charges": 22, "period": 0.8, "dmg": 2.0, "stun": 0.9, "lvl": 1},
-	{"id": "tacks", "kind": "area", "name": "Drawing Pins", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.45, "dmg": 9.0, "slow": 0.9, "lvl": 1},
-	{"id": "tripwire", "kind": "area", "as": 7, "name": "Tripwire", "size": Vector2i(3, 1), "start": 0, "charges": 8, "period": 1.2, "dmg": 12.0, "stun": 2.0, "lvl": 1},
-	{"id": "copybomb", "kind": "mine", "name": "Exploding Copier", "size": Vector2i(2, 2), "start": 0, "charges": 1, "radius": 3.6, "dmg": 260.0, "kb": 10.0, "reach": 0.5, "lvl": 3},
-	{"id": "vending", "kind": "fall", "name": "Teetering Vending Machine", "size": Vector2i(2, 2), "start": 0, "charges": 1, "dmg": 320.0, "stun": 1.5, "lvl": 2},
-	{"id": "fan", "kind": "area", "name": "Bladed Fan", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.3, "dmg": 16.0, "kb": 5.0, "reach": 0.25, "lvl": 2},
-	{"id": "sentry", "kind": "sentry", "name": "Sentry Turret", "size": Vector2i(2, 2), "start": 0, "charges": 1, "time": 40.0, "dmg": 16.0, "lvl": 3},
-	{"id": "decoy", "kind": "decoy", "name": "Noise Decoy", "size": Vector2i(1, 1), "start": 0, "charges": 0, "hp": 140.0, "lvl": 2, "dmg": 0.0},
-	{"id": "laser", "kind": "laser", "name": "Laser", "size": Vector2i(1, 1), "start": 0, "charges": 60, "period": 0.35, "dmg": 18.0, "lvl": 3},
+	{"id": "electric", "kind": "area", "as": 6, "size": Vector2i(2, 2), "start": 0, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
+	{"id": "mine", "kind": "mine", "size": Vector2i(1, 1), "start": 1, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0, "lvl": 1},
+	{"id": "water", "kind": "area", "size": Vector2i(3, 3), "start": 0, "charges": 0, "period": 0.3, "dmg": 0.0, "slow": 0.6, "lvl": 1},
+	{"id": "oil", "kind": "area", "as": 7, "size": Vector2i(3, 3), "start": 0, "charges": 22, "period": 0.8, "dmg": 2.0, "stun": 0.9, "lvl": 1},
+	{"id": "tacks", "kind": "area", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.45, "dmg": 9.0, "slow": 0.9, "lvl": 1},
+	{"id": "tripwire", "kind": "area", "as": 7, "size": Vector2i(3, 1), "start": 0, "charges": 8, "period": 1.2, "dmg": 12.0, "stun": 2.0, "lvl": 1},
+	{"id": "copybomb", "kind": "mine", "size": Vector2i(2, 2), "start": 0, "charges": 1, "radius": 3.6, "dmg": 260.0, "kb": 10.0, "reach": 0.5, "lvl": 3},
+	{"id": "vending", "kind": "fall", "size": Vector2i(2, 2), "start": 0, "charges": 1, "dmg": 320.0, "stun": 1.5, "lvl": 2},
+	{"id": "fan", "kind": "area", "size": Vector2i(2, 2), "start": 0, "charges": 45, "period": 0.3, "dmg": 16.0, "kb": 5.0, "reach": 0.25, "lvl": 2},
+	{"id": "sentry", "kind": "sentry", "size": Vector2i(2, 2), "start": 0, "charges": 1, "time": 40.0, "dmg": 16.0, "lvl": 3},
+	{"id": "decoy", "kind": "decoy", "size": Vector2i(1, 1), "start": 0, "charges": 0, "hp": 140.0, "lvl": 2, "dmg": 0.0},
+	{"id": "laser", "kind": "laser", "size": Vector2i(1, 1), "start": 0, "charges": 60, "period": 0.35, "dmg": 18.0, "lvl": 3},
 ]
+
+
+## The name of a weapon, in the language of whoever is playing.
+static func called(i: int) -> String:
+	return L10n.of("weapon", WEAPONS[i].id)
 
 
 static func weapon(id: String) -> int:
@@ -158,25 +147,25 @@ const MELEE_SHARE := 0.10   # of the secondary items
 ## kick: what a boot does (Kick): small = sent back two metres, medium = staggers, heavy = does not notice.
 ## body: model in assets/characters/staff. act: [length, wait between two actions, moment the action takes effect] (see Horde._special).
 const ZOMBIES: Array[Dictionary] = [
-	{"id": "clerk", "kick": "small", "body": "z07_clerk", "name": "Clerk", "line": "Works just like before. Nobody has noticed the difference.", "tip": "", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 10.0, "lvl": 1, "ramp": 0.0},
-	{"id": "junior", "kick": "small", "body": "z04_junior", "name": "Junior Developer", "line": "Running to a meeting from three weeks ago.", "tip": "Jumps over desks and low barricades", "act": [0.95, 2.0, 1.0],
+	{"id": "clerk", "kick": "small", "body": "z07_clerk", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 10.0, "lvl": 1, "ramp": 0.0},
+	{"id": "junior", "kick": "small", "body": "z04_junior", "act": [0.95, 2.0, 1.0],
 		"hp": 45.0, "speed": 3.5, "dmg": 7.0, "clip": "sprint", "clip_speed": 5.0, "scale": 1.0, "w": 0.9, "lvl": 1, "ramp": 2.0},
-	{"id": "crawler", "kick": "medium", "body": "", "name": "Crawler", "line": "", "tip": "", "hp": 40.0, "speed": 0.9, "dmg": 8.0, "clip": "walk", "clip_speed": 0.6, "scale": 0.97, "w": 1.0, "lvl": 2, "ramp": 0.0},
-	{"id": "janitor", "kick": "heavy", "body": "z08_janitor", "name": "Janitor", "line": "They denied him a trolley for the furniture. Now he throws it.", "tip": "Lifts furniture and throws it at you", "act": [2.4, 8.0, 0.62],
+	{"id": "crawler", "kick": "medium", "body": "", "hp": 40.0, "speed": 0.9, "dmg": 8.0, "clip": "walk", "clip_speed": 0.6, "scale": 0.97, "w": 1.0, "lvl": 2, "ramp": 0.0},
+	{"id": "janitor", "kick": "heavy", "body": "z08_janitor", "act": [2.4, 8.0, 0.62],
 		"hp": 420.0, "speed": 1.0, "dmg": 22.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.16, "w": 0.35, "lvl": 3, "ramp": 0.35, "brk": 4.0, "kb": 0.25},
-	{"id": "manager", "kick": "medium", "body": "z03_manager", "name": "Manager", "line": "Swallowed criticism for years. Now it's all coming out.", "tip": "Vomits acid and explodes: keep your distance", "act": [2.0, 7.0, 0.5],
+	{"id": "manager", "kick": "medium", "body": "z03_manager", "act": [2.0, 7.0, 0.5],
 		"hp": 110.0, "speed": 1.0, "dmg": 8.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.06, "w": 0.7, "lvl": 5, "ramp": 0.4, "boom": 2.3},
-	{"id": "director", "kick": "medium", "body": "z02_director", "name": "Director", "line": "Motivates her team by screaming.", "tip": "Calls and enrages everyone nearby", "act": [1.9, 8.0, 0.4],
+	{"id": "director", "kick": "medium", "body": "z02_director", "act": [1.9, 8.0, 0.4],
 		"hp": 70.0, "speed": 1.4, "dmg": 6.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.4, "lvl": 8, "ramp": 0.2},
-	{"id": "ceo", "kick": "heavy", "body": "z01_ceo", "name": "CEO", "line": "Fires people.", "tip": "Whoever is fired has the whole horde after them", "act": [2.0, 9.0, 0.4],
+	{"id": "ceo", "kick": "heavy", "body": "z01_ceo", "act": [2.0, 9.0, 0.4],
 		"hp": 2600.0, "speed": 1.7, "dmg": 34.0, "clip": "walk", "clip_speed": 1.1, "scale": 1.42, "w": 0.0, "lvl": 99, "ramp": 0.0, "brk": 8.0, "kb": 0.05},
-	{"id": "guard", "kick": "medium", "body": "z10_guard", "name": "Security Guard", "line": "Was supposed to stop strangers. No longer recognises anyone.", "tip": "Shoots at random, other zombies included", "act": [2.1, 3.0, 0.3],
+	{"id": "guard", "kick": "medium", "body": "z10_guard", "act": [2.1, 3.0, 0.3],
 		"hp": 85.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.7, "lvl": 4, "ramp": 0.15},
-	{"id": "developer", "kick": "medium", "body": "z05_developer", "name": "Developer", "line": "To her, your traps are bugs to fix.", "tip": "Disarms traps: stop her first", "act": [2.8, 1.0, 1.0],
+	{"id": "developer", "kick": "medium", "body": "z05_developer", "act": [2.8, 1.0, 1.0],
 		"hp": 90.0, "speed": 1.5, "dmg": 7.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.5, "lvl": 7, "ramp": 0.15},
-	{"id": "accountant", "kick": "medium", "body": "z06_accountant", "name": "Accountant", "line": "Won't let anyone go until the numbers add up.", "tip": "Grabs you: shoot her to break free", "act": [0.8, 6.0, 0.6],
+	{"id": "accountant", "kick": "medium", "body": "z06_accountant", "act": [0.8, 6.0, 0.6],
 		"hp": 120.0, "speed": 1.35, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 6, "ramp": 0.2, "kb": 0.7},
-	{"id": "cleaner", "kick": "medium", "body": "z09_cleaner", "name": "Cleaner", "line": "Mops a floor that never gets clean.", "tip": "Wets the floor: it is slippery, and it conducts electricity", "act": [1.6, 9.0, 0.5],
+	{"id": "cleaner", "kick": "medium", "body": "z09_cleaner", "act": [1.6, 9.0, 0.5],
 		"hp": 105.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 2, "ramp": 0.1},
 ]
 const BOSS := 6

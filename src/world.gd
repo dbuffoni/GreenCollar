@@ -3,6 +3,7 @@ extends Node3D
 ## A game. Peer 1 (the host, or a dedicated server where nobody plays) simulates zombies, furniture, traps and damage; the others receive events and snapshots.
 
 enum P { PREP, SIEGE, CLEAR, OVER, WIN }
+enum SAY { COFFEE, NO_DROP, LATE }      # what the server tells one player: see cl_say
 const BLEED := 30.0
 const REVIVE := 2.5
 
@@ -795,14 +796,18 @@ func _second_coffee(q: int, dt: float) -> void:
 		for z in horde.in_radius(at, 3.4):
 			horde.damage(z, 15.0, (z.pos - at).normalized(), 9.0, 1.5)
 		rpc("cl_ability", q, "shock")
-		rpc("cl_say", q, "SECOND COFFEE: there is no other on this floor")
+		rpc("cl_say", q, SAY.COFFEE)
 		_push_vitals()
 
 
+## Something for one player only. Codes and items travel, never words: every computer writes them in its own language.
 @rpc("authority", "call_local", "reliable")
-func cl_say(q: int, t: String) -> void:
+func cl_say(q: int, what: int, kind := "", type := 0) -> void:
 	if players.has(q) and players[q].local:
-		players[q].say(t)
+		match what:
+			SAY.COFFEE: players[q].say(L10n.text("say.coffee"))
+			SAY.NO_DROP: players[q].say(L10n.text("say.no_drop"))
+			SAY.LATE: players[q].say(L10n.text("say.late", {"item": Backpack.title([kind, type])}))
 
 
 func _max_hp(q: int) -> float:
@@ -884,7 +889,7 @@ func cl_goal(n: int) -> void:
 	var was := goal_done()
 	goal_n = n
 	if goal_done() and not was and me():
-		me().say("Objective reached: +20% points for this floor")
+		me().say(L10n.text("say.goal"))
 		Sfx.ui("elevator")
 
 
@@ -897,15 +902,15 @@ func _streak() -> void:
 	if server and goal.id == "combo" and combo > goal_n:
 		_goal(combo - goal_n)
 	for i in Shift.STREAK.size():
-		if combo == Shift.STREAK[i][0] and me():
-			me().say("%s %s" % [Shift.STREAK[i][1], Shift.STREAK[i][2]])
+		if combo == Shift.STREAK[i] and me():
+			me().say(L10n.text("streak.%d" % combo))
 			Sfx.ui("card")
 			if i == 1:
 				me().active_cd = 0.0
 				me().adren = maxf(me().adren, 5.0)
 			if server:
 				_prize.call_deferred(i)
-		if combo == Shift.STREAK[i][0] and i == 1 and server:
+		if combo == Shift.STREAK[i] and i == 1 and server:
 			ref.ready.clear()
 			for q: int in players:
 				ref.hurry(q, 6.0)
@@ -1111,7 +1116,7 @@ func sv_ability(dir: Vector2) -> void:
 @rpc("authority", "call_local", "reliable")
 func cl_refund() -> void:
 	me().active_cd = 0.5
-	me().say("No room in front of you")
+	me().say(L10n.text("say.no_front"))
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1809,7 +1814,7 @@ func cl_homer(q: int, at: Vector2) -> void:
 	Sfx.at2("explosion", at, -12.0, 1.7)
 	if players.has(q) and players[q].local:
 		fx.shake = maxf(fx.shake, 0.22)
-		players[q].say("Home run!")
+		players[q].say(L10n.text("say.homer"))
 
 
 @rpc("authority", "call_local", "unreliable")

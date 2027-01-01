@@ -64,13 +64,13 @@ func _initialize() -> void:
 		for n: String in Sfx.MILD: ok(Sfx.MILD[n] == "" or p.stream(Sfx.MILD[n]) != null, "sound for " + n)
 	var bad := []
 	var texts: Array = Shift.GOALS.map(func(g: Dictionary) -> String: return Shift.goal_text(g))
-	texts.append_array(Perks.LIST.map(func(p: Dictionary) -> String: return Fx.mild(p.desc)))
-	texts.append(Fx.mild("Every kill puts free rounds in the magazine")); texts.append(Fx.mild("as long as you kill a zombie every 2 s"))
+	texts.append_array(Perks.LIST.map(func(p: Dictionary) -> String: return L10n.of("card", p.id, "desc")))
 	for t: String in texts:
 		if RegEx.create_from_string("(?i)\\b(kill|kills|crush)\\b").search(t): bad.append(t)
 	print("  words: ", Shift.goal_text(Shift.GOALS[0].duplicate()), " | ", texts.filter(func(t: String) -> bool: return "stop" in t.to_lower()))
-	ok(bad.is_empty() and Fx.mild("Skills") == "Skills", "milder words %s" % [bad])
+	var soft := L10n.text("goal.crush", {"n": 5})
+	ok(bad.is_empty(), "milder words %s" % [bad])
 	Fx.gentle = false
-	ok(Fx.mild("Kill 3") == "Kill 3", "and back")
+	ok(L10n.text("goal.crush", {"n": 5}) != soft, "and back")
 	print("RESULT: gentle ", "ok" if fails == 0 else "FAILED %d" % fails)
 	quit(1 if fails else 0)

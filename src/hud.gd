@@ -183,8 +183,8 @@ func _build_top() -> void:
 	_place(_boss, Control.PRESET_CENTER_TOP)
 	var b := Ui.col(_boss, 6)
 	var r := Ui.row(b, 12)
-	Ui.label(r, "CEO", 21, Ui.PAPER, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_boss_note = Ui.label(r, "No exit while he is on duty", 18, Color("f0a0a0"))
+	Ui.label(r, L10n.of("zombie", "ceo"), 21, Ui.PAPER, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_boss_note = Ui.label(r, L10n.text("hud.boss_note"), 18, Color("f0a0a0"))
 	_boss_bar = _bar(b, 12, Ui.RED)
 	var p := _corner(Control.PRESET_TOP_RIGHT, 230, 0)
 	_points = Ui.label(p, "", 32, Ui.PAPER, true)
@@ -217,8 +217,8 @@ func _build_left() -> void:
 	_duty = box
 	var o := Ui.col(box, 6)
 	var h := Ui.row(o, 8)
-	Ui.label(h, "Objective", 18, Ui.BLUE, true)
-	Ui.label(h, "+20% points", 18, Ui.MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Ui.label(h, L10n.text("hud.objective"), 18, Ui.BLUE, true)
+	Ui.label(h, L10n.text("hud.bonus"), 18, Ui.MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_goal_n = Ui.label(h, "", 20, Ui.PAPER, true)
 	_goal = Ui.words(o, "", 20)
 	_goal_bar = _bar(o, 6)
@@ -244,7 +244,7 @@ func _build_gun() -> void:
 	var top := Ui.row(v, 8)
 	_gun = Ui.label(top, "", 20, Ui.BLUE, true)
 	_gun.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_badge = Ui.chip(top, "RESERVE", 15).get_child(0)
+	_badge = Ui.chip(top, L10n.text("hud.reserve"), 15).get_child(0)
 	(_badge.get_parent().get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Ui.AMBER
 	var h := Ui.row(v, 8)
 	_rounds = Ui.label(h, "", 46, Ui.PAPER, true)
@@ -252,7 +252,7 @@ func _build_gun() -> void:
 	_more.size_flags_vertical = Control.SIZE_SHRINK_END
 	var o := Ui.row(v, 10)
 	_boot_chip = Ui.chip(o, "").get_child(0)
-	Ui.label(o, "Kick", 18, Ui.MUTED)
+	Ui.label(o, L10n.text("action.kick"), 18, Ui.MUTED)
 	_boot_bar = _bar(o, 5, Ui.BLUE)
 	_boot_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bag := Ui.row(v, 8)
@@ -392,7 +392,7 @@ func hush(on: bool) -> void:
 
 func _prep(m: Player) -> void:
 	var left := maxf(0.0, Balance.BARRICADE - world.phase_t)
-	_name.text = "Floor %d of %d: barricade" % [world.level, DB.LAST_FLOOR]
+	_name.text = L10n.text("hud.prep", {"n": world.level, "of": DB.LAST_FLOOR})
 	_time.text = _clock(left)
 	_time.add_theme_color_override("font_color", Ui.AMBER if left < 10.0 else Ui.PAPER)
 	_line.set_to(0.0, false)
@@ -401,9 +401,9 @@ func _prep(m: Player) -> void:
 	var n := world.ready_set.size()
 	var all := world.players.size()
 	if all > 1 and world.ready_set.has(m.peer):
-		_say("Ready. Waiting for the others: %d of %d" % [n, all], Ui.GREEN)
+		_say(L10n.text("hud.waiting", {"n": n, "of": all}), Ui.GREEN)
 	else:
-		_say("Collect traps and a first aid kit, block doors and red entrances" + ("   (%d of %d ready)" % [n, all] if all > 1 else ""), Ui.MUTED)
+		_say(L10n.text("hud.prep_do") + ("   (%s)" % L10n.text("hud.ready_n", {"n": n, "of": all}) if all > 1 else ""), Ui.MUTED)
 
 
 static func _clock(secs: float) -> String:
@@ -428,7 +428,7 @@ func _siege() -> void:
 	var g := Balance.STAGES[world.stage]
 	var left := Balance.left_in(t)
 	var ceo := world.boss > 0.0
-	_name.text = g.name[0] + g.name.substr(1).to_lower()
+	_name.text = L10n.text("stage.%s" % g.id)
 	_time.text = "" if left == INF else _clock(left)
 	_time.add_theme_color_override("font_color", Ui.PAPER)
 	_line.set_to(t, true)
@@ -441,19 +441,19 @@ func _siege() -> void:
 		_time.text = str(world.kills)
 		_say("%s swaps weapon, %s leaves" % [Ui.key("use"), Ui.key("pause")], Ui.MUTED)
 	elif world.leaving >= 0.0:
-		_say("Nobody leaves the square!", Ui.GREEN)
+		_say(L10n.text("hud.stay"), Ui.GREEN)
 		_edge(Ui.GREEN)
-		_big.text = "Leaving in %d" % ceili(world.leaving)
+		_big.text = L10n.text("hud.leaving", {"seconds": ceili(world.leaving)})
 	elif world.exit_open:
-		_say("Exit open: everyone into the lit square, or stay for better cards" if g.id != "open" else "Exit open: everyone into the lit square. The horde keeps growing", Ui.GREEN)
+		_say(L10n.text("hud.exit_open" if g.id != "open" else "hud.exit_last"), Ui.GREEN)
 		_edge(Ui.GREEN)
 	elif ceo and g.exit:
-		_say("Exit blocked: the CEO is still on duty", Color("f0a0a0"))
+		_say(L10n.text("hud.exit_blocked"), Color("f0a0a0"))
 		_edge(Ui.RED)
 	elif Balance.quiet(t):
-		_say("Nobody else is coming in: clean up and barricade again", Ui.BLUE)
+		_say(L10n.text("hud.quiet"), Ui.BLUE)
 	else:
-		_say("The next exit needs the CEO dead" if ceo else "The exit opens in %d s" % ceili(left), Ui.MUTED)
+		_say(L10n.text("hud.need_boss") if ceo else L10n.text("hud.exit_in", {"seconds": ceili(left)}), Ui.MUTED)
 	if world.leaving < 0.0 and world.stage > 0 and world.trial == "" and t - Balance.starts_at(world.stage) < 2.5:
 		_big.text = _name.text
 
@@ -463,16 +463,16 @@ func _objective() -> void:
 	var n := world.goal_n
 	var done := world.goal_done()
 	_goal.text = Shift.goal_text(g)
-	_goal_n.text = "Done" if done else ("Failed" if n < 0 else ("" if g.n == 1 or g.id == "door" else "%d of %d" % [n, g.n]))
+	_goal_n.text = L10n.text("common.done") if done else (L10n.text("hud.failed") if n < 0 else ("" if g.n == 1 or g.id == "door" else L10n.text("common.of", {"n": n, "of": g.n})))
 	_goal_n.add_theme_color_override("font_color", Ui.GREEN if done else (Color("f0a0a0") if n < 0 else Ui.PAPER))
 	_goal.add_theme_color_override("font_color", Ui.MUTED if done or n < 0 else Ui.PAPER)
 	_goal_bar.visible = not done and n >= 0 and g.n > 1 and g.id != "door"
 	_goal_bar.value = 100.0 * n / g.n
 	_memo.visible = world.memo.id != ""
-	_memo.text = "%s: %s" % [world.memo.name, world.memo.desc[0].to_lower() + world.memo.desc.substr(1)] if world.memo.id != "" else ""
-	_points.text = Balance.num(world.points)
+	_memo.text = L10n.of("memo", world.memo.id, "line") if world.memo.id != "" else ""
+	_points.text = L10n.compact(world.points)
 	var rate := Balance.points(world.phase_t) if world.phase == World.P.SIEGE else 1.0
-	_rate.text = "team points" + ("  x%s" % str(rate).trim_suffix(".0") if rate > 1.0 else "")
+	_rate.text = L10n.text("hud.team_points") + ("  x%s" % L10n.compact(rate) if rate > 1.0 else "")
 	_rate.add_theme_color_override("font_color", Ui.AMBER if rate > 1.0 else Ui.MUTED)
 
 
@@ -494,9 +494,9 @@ func _write_sheet() -> void:
 	Ui.empty(_sheet_col)
 	var soft := Color("4b6472")
 	if world.memo.id != "":
-		Ui.label(_sheet_col, "Internal memo", 17, soft, true)
-		Ui.label(_sheet_col, world.memo.name, 25, Ui.INK, true)
-		Ui.words(_sheet_col, "\u201c%s\u201d" % world.memo.text, 19, Ui.INK)
+		Ui.label(_sheet_col, L10n.text("hud.memo"), 17, soft, true)
+		Ui.label(_sheet_col, L10n.of("memo", world.memo.id), 25, Ui.INK, true)
+		Ui.words(_sheet_col, Ui.quote(L10n.of("memo", world.memo.id, "text")), 19, Ui.INK)
 	var known: Array[String] = []
 	var fresh: Array[Dictionary] = []
 	for i in world.roster:
@@ -506,25 +506,22 @@ func _write_sheet() -> void:
 		if z.lvl == world.level:
 			fresh.append(z)
 		else:
-			known.append(z.name)
+			known.append(L10n.of("zombie", z.id))
 	if world.level % DB.BOSS_EVERY == 0:
-		var z: Dictionary = DB.ZOMBIES[DB.BOSS].duplicate()
-		if world.level == DB.LAST_FLOOR:
-			z.line = "He fell on floor 5. He's back: he'd had a double dose of coffee."
-		fresh.append(z)
+		fresh.append(DB.ZOMBIES[DB.BOSS])
 	for z in fresh:
 		if _sheet_col.get_child_count() > 0:
 			_sheet_col.add_child(HSeparator.new())
-		Ui.label(_sheet_col, "On duty tonight" if z.id == "ceo" else "New colleague", 17, soft, true)
-		Ui.label(_sheet_col, z.name, 25, Ui.INK, true)
-		Ui.words(_sheet_col, "\u201c%s\u201d" % z.line, 19, Ui.INK)
-		if z.tip != "":
-			var tip := Ui.words(_sheet_col, z.tip, 19, Color("1f7a4d"))
+		Ui.label(_sheet_col, L10n.text("hud.on_duty" if z.id == "ceo" else "hud.new_colleague"), 17, soft, true)
+		Ui.words(_sheet_col, L10n.of("zombie", z.id), 25, Ui.INK, true)
+		Ui.words(_sheet_col, Ui.quote(L10n.of("zombie", z.id, "line_again" if z.id == "ceo" and world.level == DB.LAST_FLOOR else "line")), 19, Ui.INK)
+		if L10n.has("zombie.%s.tip" % z.id):
+			var tip := Ui.words(_sheet_col, L10n.of("zombie", z.id, "tip"), 19, Color("1f7a4d"))
 			tip.add_theme_font_override("font", Ui.bold())
 	if not known.is_empty():
 		if _sheet_col.get_child_count() > 0:
 			_sheet_col.add_child(HSeparator.new())
-		Ui.words(_sheet_col, "%s on duty: %s" % ["Also" if not fresh.is_empty() else "Tonight", ", ".join(known)], 18, soft)
+		Ui.words(_sheet_col, L10n.text("hud.also" if not fresh.is_empty() else "hud.tonight", {"names": ", ".join(known)}), 18, soft)
 	Ui.ghost(_sheet_col)
 
 
@@ -564,8 +561,8 @@ func _squad() -> void:
 		var r: Dictionary = mates[p.peer]
 		var most: float = 100.0 + p.stat("hp")
 		var weak := p.hp < 35.0
-		r.name.text = p.called() + (" (you)" if p.local else "")
-		var bad := "Down %d%%" % int(p.revive * 100) if p.down else "Fired %d s" % ceili(p.sacked) if p.sacked > 0.0 else "Grabbed" if p.held != 0 else ""
+		r.name.text = L10n.text("hud.you", {"name": p.called()}) if p.local else p.called()
+		var bad := L10n.text("hud.down", {"percent": L10n.percent(floorf(p.revive * 100.0) / 100.0)}) if p.down else L10n.text("hud.sacked", {"seconds": ceili(p.sacked)}) if p.sacked > 0.0 else L10n.text("hud.held") if p.held != 0 else ""
 		r.hp.text = bad if bad != "" else str(ceili(p.hp))
 		r.hp.add_theme_color_override("font_color", Color("ff8c8c") if bad != "" or weak else Ui.PAPER)
 		r.bar.value = p.revive * 100.0 if p.down else 100.0 * p.hp / most
@@ -578,17 +575,17 @@ func _weapon(m: Player) -> void:
 		var d: Dictionary = Perks.LIST[m.active]
 		var ready := m.active_cd <= 0.0
 		_skill_chip.text = Ui.key("ability")
-		_skill_name.text = d.name + ("" if ready else "  %d s" % ceili(m.active_cd))
+		_skill_name.text = L10n.of("card", d.id) + ("" if ready else "  " + L10n.seconds(ceilf(m.active_cd)))
 		_skill_name.add_theme_color_override("font_color", Ui.AMBER if ready else Ui.MUTED)
 		_skill_bar.value = 100.0 if ready else 100.0 * (1.0 - m.active_cd / maxf(d.cd, 0.1))
 	_mounted(m)
 	var w: Dictionary = DB.WEAPONS[m.weapon]
 	var a: Array = m.ammo[m.weapon]
 	var melee: bool = w.has("melee")
-	_gun.text = w.name
+	_gun.text = DB.called(m.weapon)
 	var spray: bool = melee and w.mag > 60                # an extinguisher is a tank, not so many hits
-	_rounds.text = "..." if m.reloading > 0.0 and not melee else "%d%%" % ceili(100.0 * a[0] / w.mag) if spray else str(a[0])
-	_more.text = ("left" if spray else "hits left" if melee else "no limit" if a[1] < 0 else "/ %d" % a[1])
+	_rounds.text = "..." if m.reloading > 0.0 and not melee else L10n.percent(float(a[0]) / w.mag) if spray else str(a[0])
+	_more.text = (L10n.text("hud.left") if spray else L10n.text("hud.hits_left") if melee else L10n.text("hud.no_limit") if a[1] < 0 else "/ %d" % a[1])
 	var low: bool = m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)) or not melee and a[0] == 0
 	_rounds.add_theme_color_override("font_color", Color("ff8c8c") if low else Ui.PAPER)
 	_badge.get_parent().visible = m.weapon == 0 and m.main != 0
@@ -613,7 +610,7 @@ func _mounted(m: Player) -> void:
 			if i < 3:
 				Ui.label(_gear, "I".repeat(l), 17, Ui.MUTED, true)
 	if n > 0:
-		Ui.label(_gear, "%d %s" % [n, "voucher" if n == 1 else "vouchers"], 18, Ui.AMBER, true)
+		Ui.label(_gear, L10n.plural("unit.vouchers", n), 18, Ui.AMBER, true)
 	_gear.visible = _gear.get_child_count() > 0
 	Ui.ghost(_gear)
 
@@ -626,13 +623,13 @@ func _backpack(m: Player) -> void:
 		var full := not e.is_empty()
 		s.pic.put(str(Backpack.data(e).id) if full else "", full and e[0] == "trap")
 		var most: int = DB.WEAPONS[e[1]].mag if full and e[0] == "weapon" else 0
-		s.n.text = "" if most == 0 else "%d%% " % ceili(100.0 * e[2] / most) if most > 60 else "%d " % e[2]
+		s.n.text = "" if most == 0 else L10n.percent(float(e[2]) / most) + " " if most > 60 else "%d " % e[2]
 		s.box.border_color = (Ui.GREEN if full else Ui.MUTED) if i == m.sel else Ui.LINE
 		s.num.add_theme_color_override("font_color", Ui.GREEN if i == m.sel else Ui.MUTED)
 	var it := m.held_item()
 	_bag_chip.get_parent().visible = not it.is_empty()
 	_bag_chip.text = Ui.key("trap")
-	_bag_name.text = Backpack.data(it).name if not it.is_empty() else "Slot %d: empty" % (m.sel + 1) if Backpack.count(m.bag) > 0 else "Empty backpack"
+	_bag_name.text = Backpack.title(it) if not it.is_empty() else L10n.text("hud.slot_empty", {"n": m.sel + 1}) if Backpack.count(m.bag) > 0 else L10n.text("hud.bag_empty")
 	_bag_name.add_theme_color_override("font_color", Ui.PAPER if not it.is_empty() else Ui.MUTED)
 
 
@@ -647,26 +644,26 @@ func _exchange(m: Player) -> void:
 	Ui.empty(_swap_col)
 	if i < 0:
 		return
-	Ui.label(_swap_col, "BACKPACK FULL", 18, Ui.AMBER, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Ui.label(_swap_col, L10n.text("hud.bag_full"), 18, Ui.AMBER, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var h := Ui.row(_swap_col, 26)
 	var it: Dictionary = world.items[i]
 	var mine := m.held_item()
-	for d: Array in [["LEAVE", mine, "Slot %d" % (m.sel + 1), Color("f0a0a0")], ["TAKE", [it.kind, it.type, world.uses_of(m.peer, it)], "", Ui.GREEN]]:
+	for d: Array in [[L10n.text("hud.leave"), mine, L10n.text("hud.slot", {"n": m.sel + 1}), Color("f0a0a0")], [L10n.text("hud.take"), [it.kind, it.type, world.uses_of(m.peer, it)], "", Ui.GREEN]]:
 		var c := Ui.col(h, 2)
 		c.custom_minimum_size.x = 190
 		Ui.label(c, d[0] + ("   " + d[2] if d[2] != "" else ""), 17, d[3], true)
 		var t := Thumb.new(Vector2(110, 62))
 		c.add_child(t)
 		t.put(str(Backpack.data(d[1]).id), d[1][0] == "trap")
-		Ui.label(c, Backpack.data(d[1]).name, 20, Ui.PAPER, true)
+		Ui.label(c, Backpack.title(d[1]), 20, Ui.PAPER, true)
 		var left := Backpack.left(d[1])
-		Ui.label(c, left if left != "" else "single use", 17, Ui.MUTED)
+		Ui.label(c, left if left != "" else L10n.text("hud.single"), 17, Ui.MUTED)
 	var r := Ui.row(_swap_col, 8)
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	Ui.chip(r, Ui.key("use"), 19)
-	Ui.label(r, "Exchange items", 20, Ui.PAPER, true)
+	Ui.label(r, L10n.text("hud.exchange"), 20, Ui.PAPER, true)
 	Ui.chip(r, Ui.key("next_trap"), 17)
-	Ui.label(r, "Another slot", 18, Ui.MUTED)
+	Ui.label(r, L10n.text("hud.other_slot"), 18, Ui.MUTED)
 	Ui.ghost(_swap_col)
 	_swap.size = Vector2.ZERO
 
@@ -678,10 +675,10 @@ func _caring(m: Player) -> void:
 	var q := m.peer if world.medic.busy(m.peer) else world.medic.by(m.peer)
 	if q != 0:
 		var j: Dictionary = world.medic.on[q]
-		t = "Treatment in progress" if q == m.peer else "Being treated by %s" % world.players[q].called() if world.players.has(q) else "Treatment in progress"
+		t = L10n.text("care.self") if q == m.peer or not world.players.has(q) else L10n.text("care.by", {"name": world.players[q].called()})
 		part = Medic.part(j.t)
 	elif m.reviving():
-		t = "Reviving %s" % world.downed_near(m).called()
+		t = L10n.text("care.revive", {"name": world.downed_near(m).called()})
 		part = world.downed_near(m).revive
 	_care.visible = t != ""
 	_care_text.text = t
@@ -760,46 +757,46 @@ func _hints(m: Player) -> void:
 ## One thing first, then at most two more. Downed colleagues come before anything else, then what is being aimed, the furniture in hand, what lies here, the barricade, the fight.
 func _can(m: Player) -> Array:
 	if m.down:
-		return [["", "You are down: a colleague can revive you" if world.players.size() > 1 else "You are down"]]
+		return [["", L10n.text("hint.down_team" if world.players.size() > 1 else "hint.down")]]
 	if world.wheel:
 		return []
 	if m.treating():
-		return [["cancel", "Cancel"]] if world.medic.on[m.peer].to != m.peer else [["cancel", "Cancel"], ["move", "Walk slowly"]]
+		return [["cancel", L10n.text("common.cancel")]] if world.medic.on[m.peer].to != m.peer else [["cancel", L10n.text("common.cancel")], ["move", L10n.text("hint.walk")]]
 	if world.downed_near(m):
-		return [["use", "Hold to revive %s" % world.downed_near(m).called()]]
+		return [["use", L10n.text("hint.revive", {"name": world.downed_near(m).called()})]]
 	if m._aim_trap:
 		return _aiming(m)
 	var tips: bool = Controls.opts.hints
 	if m.grab >= 0:
 		var g: Dictionary = world.room.furn.get(m.grab, {})
 		if not tips or g.is_empty():
-			return [["use", "Release"]]
-		return [["move", "Push or pull"], ["rotate", "Rotate"], ["use", "Release"]] if not m._can_topple(m.grab) else [["use", "Release"], ["rotate", "Rotate"], ["kick", "Kick to topple"]]
+			return [["use", L10n.text("hint.release")]]
+		return [["move", L10n.text("hint.push")], ["rotate", L10n.text("hint.rotate")], ["use", L10n.text("hint.release")]] if not m._can_topple(m.grab) else [["use", L10n.text("hint.release")], ["rotate", L10n.text("hint.rotate")], ["kick", L10n.text("hint.topple")]]
 	if _swap.visible:                                     # the panel says it better
 		return []
 	var i := world.item_near(m.pos)
 	if i >= 0:
 		var it: Dictionary = world.items[i]
 		if it.kind == "ammo" and m.left_in(m.main) >= Arsenal.most(m.main):
-			return [["", "Ammo full"]]
+			return [["", L10n.text("hint.full")]]
 		if it.kind == "weapon" and Arsenal.is_main(it.type):
-			return [["use", "Take the %s" % DB.WEAPONS[it.type].name]] if it.type != m.main else []
+			return [["use", L10n.text("hint.take", {"weapon": DB.called(it.type)})]] if it.type != m.main else []
 	if not world.room.depot.is_empty() and m.pos.distance_to(world.room.depot.out) < 1.3 and world.dispenser.state != Dispenser.S.READY:
-		return [["", "AMMUNITION   " + world.dispenser.text()]]
+		return [["", L10n.text("hint.cabinet", {"state": world.dispenser.text()})]]
 	if not tips:
 		return []
 	var k := marker.kickable
 	if m.hover >= 0 and world.room.furn.has(m.hover) and (k.is_empty() or k.has("furn")):
-		return [["use", "Grab"]] + ([["kick", "Kick to topple"]] if k.has("furn") else []) + _prep_keys(m, 2)
+		return [["use", L10n.text("hint.grab")]] + ([["kick", L10n.text("hint.topple")]] if k.has("furn") else []) + _prep_keys(m, 2)
 	if not k.is_empty():
-		return [["", "Too heavy to move."]] if k.get("kick", "") == "heavy" else [["kick", "Kick" if not k.has("furn") else "Kick to topple"]]
+		return [["", L10n.text("hint.heavy")]] if k.get("kick", "") == "heavy" else [["kick", L10n.text("hint.topple" if k.has("furn") else "action.kick")]]
 	return _prep_keys(m, 3)
 
 
 func _prep_keys(m: Player, most: int) -> Array:
 	if world.phase != World.P.PREP or world.drill:
 		return []
-	return [["ready", "Not ready" if world.ready_set.has(m.peer) else "Ready"], ["help", "Controls"]].slice(0, most - 1)
+	return [["ready", L10n.text("lobby.unready" if world.ready_set.has(m.peer) else "common.ready")], ["help", L10n.text("bind.help")]].slice(0, most - 1)
 
 
 ## The item being aimed: what letting go does, and how to call it off.
@@ -807,32 +804,32 @@ func _aiming(m: Player) -> Array:
 	var e := m.held_item()
 	if e.is_empty():
 		return []
-	var off := ["cancel", "Cancel"]
+	var off := ["cancel", L10n.text("common.cancel")]
 	match str(e[0]):
-		"bomb": return [["trap", "Release to throw"], off]
-		"trap": return [["trap", "Release to place"], off] if world.trap_ok(e[1], m.trap_cell(e[1]), m.trap_rot()) else [["", "Cannot place here."], off]
+		"bomb": return [["trap", L10n.text("aim.throw")], off]
+		"trap": return [["trap", L10n.text("aim.place")], off] if world.trap_ok(e[1], m.trap_cell(e[1]), m.trap_rot()) else [["", L10n.text("aim.cannot")], off]
 		"med":
 			var to := m.aided
 			if not world.players.has(to):
 				return [off]
-			var what := "Treat yourself" if to == m.peer else "Treat %s" % world.players[to].called()
+			var whom := {} if to == m.peer else {"name": world.players[to].called()}
 			if Medic.well(world, to):
-				return [["", what + ": no treatment needed"], off]
+				return [["", L10n.text("aim.well_self" if to == m.peer else "aim.well_mate", whom)], off]
 			var far := world.medic.beyond(m, Vector2(sin(m.aim_yaw), cos(m.aim_yaw))) if to == m.peer else null
-			return [["trap", "Release: " + what.to_lower() if to == m.peer else "Release: treat " + world.players[to].called()], off] + ([["", "Move closer to treat %s" % far.called()]] if far else [])
+			return [["trap", L10n.text("aim.self" if to == m.peer else "aim.mate", whom)], off] + ([["", L10n.text("aim.closer", {"name": far.called()})]] if far else [])
 	if m.hand_slot() == m.sel:
-		return [["trap", "Release to put away"], off]
-	return [["trap", "Release to %s" % ("spray" if DB.WEAPONS[e[1]].mag > 60 else "swing")], off]
+		return [["trap", L10n.text("aim.away")], off]
+	return [["trap", L10n.text("aim.spray" if DB.WEAPONS[e[1]].mag > 60 else "aim.swing")], off]
 
 
 ## The words for a career step: the new title, what it opens, and for the last one the coffee on the desk.
 static func promotion(rank: int) -> Array[String]:
-	var out: Array[String] = ["Promoted: %s. Choose a benefit in your personnel file, from the menu." % Balance.RANKS[rank][1]]
-	var fresh := Arsenal.mains().filter(func(i: int) -> bool: return DB.WEAPONS[i].rank == rank).map(func(i: int) -> String: return DB.WEAPONS[i].name)
+	var out: Array[String] = [L10n.text("hud.promoted", {"rank": Balance.title(rank)})]
+	var fresh := Arsenal.mains().filter(func(i: int) -> bool: return DB.WEAPONS[i].rank == rank).map(func(i: int) -> String: return DB.called(i))
 	if not fresh.is_empty():
-		out.append("New in the stationery cupboard, from the next run: %s." % ", ".join(fresh))
+		out.append(L10n.text("hud.new_arms", {"weapons": ", ".join(fresh)}))
 	if rank == Balance.RANKS.size() - 1:
-		out.append("Nobody has ever met the previous one. On the desk there is a cup of coffee, still warm.")
+		out.append(L10n.text("hud.last_rank"))
 	return out
 
 
@@ -842,7 +839,7 @@ func _build_help() -> void:
 	add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help.offset_bottom = -46                # a little higher than the middle: the health stays in view
-	var v := Ui.panel(help, "Controls", true)
+	var v := Ui.panel(help, L10n.text("bind.help"), true)
 	_halt = Ui.label(v, "", 19, Color("4b6472"), true)
 	_help_col = Ui.col(v, 8)
 	help.visible = false
@@ -857,14 +854,14 @@ func show_help(on: bool) -> void:
 		fold()
 		Ui.empty(_help_col)
 		var h := Ui.row(_help_col, 34)
-		Handbook.keys(h)
+		Handbook.keys(h, 390.0)
 		var v := Ui.col(h, 7)
-		v.custom_minimum_size.x = 460
-		Ui.label(v, "House rules", 18, Color("4b6472"), true)
-		for r: String in Handbook.RULES:
-			Ui.words(v, r, 16, Ui.INK)
+		v.custom_minimum_size.x = 440
+		Ui.label(v, L10n.text("handbook.rules"), 18, Color("4b6472"), true)
+		for i in Handbook.RULES:
+			Ui.words(v, L10n.text("handbook.rule%d" % (i + 1)), 16, Ui.INK)
 		Ui.ghost(help)
-	_halt.text = "The game is paused." if world.alone() else "Online, the game goes on: find somewhere safe."
+	_halt.text = L10n.text("pause.alone" if world.alone() else "pause.online")
 	reading.emit(on)
 	for c: Control in _play.get_children():
 		if c != _team.get_parent():

@@ -58,12 +58,16 @@ static func data(e: Array) -> Dictionary:
 	return {}
 
 
+static func title(e: Array) -> String:
+	return L10n.of(str(e[0]), data(e).id)
+
+
 ## "12 hits left", "40% left"; "" for what is used once.
 static func left(e: Array) -> String:
 	if e[0] != "weapon":
 		return ""
 	var most: int = DB.WEAPONS[e[1]].mag
-	return "%d%% left" % ceili(100.0 * e[2] / most) if most > 60 else "%d hits left" % e[2]
+	return L10n.text("hud.item_part", {"percent": L10n.percent(float(e[2]) / most)}) if most > 60 else L10n.text("hud.item_hits", {"n": e[2]})
 
 
 # ---------- host ----------
@@ -128,7 +132,7 @@ func sv_exchange(id: int, slot: int, number: int, n: int) -> void:
 		return
 	var spot := w.drop_spot(it.pos)
 	if spot == Vector2.INF:
-		w.rpc_id(q, "cl_say", q, "No room to leave item.")
+		w.rpc_id(q, "cl_say", q, World.SAY.NO_DROP)
 		return
 	var old: Array = bags[q][slot]
 	bags[q][slot] = item(it.kind, it.type, w.uses_of(q, it))

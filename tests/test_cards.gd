@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var each := range(4).map(func(c: int) -> int: return Perks.LIST.filter(func(d: Dictionary) -> bool: return d.cat == c).size())
 	ok(each == [6, 6, 6, 6], "six cards for each category")
 	ok(range(24).all(func(i: int) -> bool: return deck.count(i) == [4, 2, 1][Perks.LIST[i].rar]), "4 copies of commons, 2 of rares, 1 of epics")
-	ok(Perks.LIST.all(func(d: Dictionary) -> bool: return d.note != "" and d.desc != "" and d.has("mod") != d.has("active")), "every card has an effect and a note")
+	ok(Perks.LIST.all(func(d: Dictionary) -> bool: return L10n.has("card.%s.note" % d.id) and L10n.has("card.%s.desc" % d.id) and d.has("mod") != d.has("active")), "every card has an effect and a note")
 	var rng := RandomNumberGenerator.new(); rng.seed = 9
 	var bad := 0; var seen := {}; var dash := Perks.index("dash")
 	for k in 4000:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Photographs every screen of the interface, to check texts and layout. Needs a window.
-## Usage: $GODOT --path . --windowed --disable-vsync --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER [screen ...]
+## Usage: $GODOT --path . --windowed --disable-vsync --resolution 1280x720 -s res://tests/ui_sheet.gd -- FOLDER [lang=it] [screen ...]
 var dir := ""
 var want: PackedStringArray
 var m: Node
@@ -33,7 +33,7 @@ func _initialize() -> void:
 	Save.off = true
 	var a := OS.get_cmdline_user_args()
 	dir = a[0]
-	want = a.slice(1)
+	want = Array(a.slice(1)).filter(func(x: String) -> bool: return not x.begins_with("lang="))      # lang=it, fr or pseudo: read by main.gd
 	m = load("res://src/main.tscn").instantiate()
 	root.add_child(m)
 	await wait(0.6)
@@ -92,7 +92,7 @@ func _busy() -> void:
 	w.gadgets.owned[1] = {"laser": 2, "bands": 1, "receipt": 1, "reply": 1}; w.gadgets.vouchers[1] = 2
 	siege("over1", 20.0); w.boss = 0.62; p.ammo[p.main] = [4, 9]
 	w._vit[1].hp = 28.0; w._vit[2].down = true; w._vit[2].revive = 0.4; w._vit[2].hp = 0.0; w._vit[3].hp = 61.0
-	w._push_vitals(); w.combo = 34; w.combo_t = 9.0; w.points = 1287.5; p.say("Synergy! Ability ready and 5 s of adrenaline"); p.msg_t = 3.0
+	w._push_vitals(); w.combo = 34; w.combo_t = 9.0; w.points = 1287.5; p.say(L10n.text("streak.25")); p.msg_t = 3.0
 	await wait(0.15); await shot("busy")
 	siege("exit1", 3.0); w.boss = 0.31; w.exit_open = false; w.process_mode = Node.PROCESS_MODE_DISABLED; await process_frame; await process_frame; await shot("blocked"); w.process_mode = Node.PROCESS_MODE_PAUSABLE
 	for q in [2, 3, 4]: w.cl_left(q)
@@ -151,8 +151,9 @@ func _more() -> void:
 	for n: String in ["team", "handbook", "settings"]:
 		if wants(n):
 			m._go(n); await wait(0.2); await shot(n); m._shut()
-	if wants("film") and Film.there():
-		m._film(); await wait(9.0); await shot("film"); m._shut()
+	if wants("film"):
+		if Film.there(): m._film(); await wait(9.0); await shot("film"); m._shut()
+		var had := Film.media; Film.media = {}; m._film(); await wait(0.3); await shot("film_paper"); m._shut(); Film.media = had
 	if wants("locker"):
 		m._open_locker(); await wait(0.4); await shot("locker"); m.locker.buttons[DB.weapon("launcher")].grab_focus(); await wait(0.3); await shot("locker_shut")
 		m.locker._finds(); await wait(0.1); m.locker._list.get_child(9).grab_focus(); await wait(0.4); await shot("locker_finds"); m.locker.closed.emit(); await wait(0.1)

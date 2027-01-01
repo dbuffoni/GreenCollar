@@ -77,7 +77,7 @@ func _initialize() -> void:
 	print("weights")
 	for d: Dictionary in DB.ZOMBIES:
 		clean(); z = zed(d.id, o + Vector2(0.9, 0)); z.stun = 0.0; far = boot(z)
-		ok((far > 1.8) == (d.kick == "small") and (z.stun > 0.0) == (d.kick != "heavy") and z.hp == 9000.0, "%s: %s, %.2f m" % [d.name, d.kick, far])
+		ok((far > 1.8) == (d.kick == "small") and (z.stun > 0.0) == (d.kick != "heavy") and z.hp == 9000.0, "%s: %s, %.2f m" % [d.id, d.kick, far])
 	print("rhythm")
 	clean(); ask(); wait(0.1); var t1: float = w.kick.run[1].t; ask(); ok(w.kick.run[1].t == t1, "a second kick at once is refused"); wait(0.5)
 	ok(not ask(), "and for a whole second, even after a miss"); wait(0.45); ok(ask(), "then it is allowed"); wait(1.1)

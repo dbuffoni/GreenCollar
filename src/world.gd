@@ -1437,6 +1437,7 @@ func cl_furn_gone(id: int) -> void:
 		return
 	room.remove_furn(id)
 	view.remove_furn(id)
+	_note_state()
 
 
 ## A visible hit (Gore): the reaction, the flying pieces, the blood.

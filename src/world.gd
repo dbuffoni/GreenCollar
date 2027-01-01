@@ -501,7 +501,7 @@ func cl_phase(p: int, t: float, ex: bool) -> void:
 	if room == null:            # just joined: broadcasts arrive before this computer gets its floor (cl_room)
 		return
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
-		print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
+		if not paper or bot_mode: print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
 	if p != phase and server:
 		medic.stop_all()
 	if p != phase and p >= P.CLEAR and trial == "" and not drill:
@@ -2331,6 +2331,8 @@ func _state_text() -> String:
 
 @rpc("any_peer", "reliable")
 func sv_check(h: int, info: String) -> void:
+	if not bot_mode:                                  # only tests compare notes: nobody else may write in the log of a server
+		return
 	var good := _hist.has(h) or h == _print_of()      # the current state too: it may have changed after the last tick
 	sync[0 if good else 1] += 1
 	var late := _hist.size() - 1 - _hist.rfind(h)

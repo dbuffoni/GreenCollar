@@ -101,7 +101,7 @@ func sv_reloaded(n: int) -> void:
 
 func refuse(q: int, what: String) -> void:
 	if w.bot_mode:                                 # with honest players it never happens: the network tests look for this
-		print("AMMO REFUSED %s, peer %d, %s" % [what, q, kit[q]])
+		if not w.paper or w.bot_mode: print("AMMO REFUSED %s, peer %d, %s" % [what, q, kit[q]])
 	rpc_id(q, "cl_ammo", kit[q].ammo)
 
 

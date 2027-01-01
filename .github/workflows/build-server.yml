@@ -1,0 +1,48 @@
+name: Dedicated server
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.8-stable
+  ALPINE: "3.25"
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: engine
+          key: engine-${{ env.GODOT_VERSION }}-alpine${{ env.ALPINE }}-${{ hashFiles('deploy/alpine/build-runtime.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mkdir -p engine && docker run --rm -v "$PWD:/repo" "alpine:$ALPINE" sh /repo/deploy/alpine/build-runtime.sh /repo/engine/greencollar-engine
+      - uses: actions/upload-artifact@v4
+        with: {name: engine, path: engine, retention-days: 7}
+  package:
+    needs: engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: engine, path: engine}
+      - name: Godot, checked
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION; f=Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          mkdir -p tool/env && cd tool && curl -fsSLO "$base/$f" && curl -fsSLO "$base/SHA512-SUMS.txt" && grep " $f\$" SHA512-SUMS.txt | sha512sum -c - && unzip -q "$f"
+          echo "export GODOT=$PWD/${f%.zip}" >env/env.sh
+          echo "GODOT=$PWD/${f%.zip}" >>"$GITHUB_ENV"; echo "ASSET_PIPELINE=$PWD/env" >>"$GITHUB_ENV"
+      - run: '"$GODOT" --headless --path . --import || true'
+      - run: tests/multiplayer/unit.sh
+      - run: chmod +x engine/greencollar-engine && deploy/package.sh engine/greencollar-engine build
+      - name: The package in a clean Alpine counts floors like the game
+        run: |
+          mkdir clean && tar xzf build/*.tar.gz -C clean --strip-components=1
+          docker run --rm -v "$PWD/clean:/p:ro" "alpine:$ALPINE" sh -c 'cd /p && sha256sum -c -s MANIFEST.sha256 && [ "$(server/greencollar-server --self-test | sed -n "s/^floors //p")" = "$(cat server/FLOORS)" ]'
+      - uses: actions/upload-artifact@v4
+        with: {name: greencollar-server, path: build/*}

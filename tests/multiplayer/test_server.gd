@@ -398,10 +398,10 @@ func limits() -> void:
 	for x in hall.sessions.duplicate(): x.shut(0)
 	hall._opened.clear()
 	var many := []
-	for i in 10: many.append(Stranger.new(port, ca))
+	for i in 20: many.append(Stranger.new(port, ca))
 	await until(func() -> bool:
 		for m: Stranger in many: m.poll()
-		return many.filter(func(m: Stranger) -> bool: return m.up).size() == 10 and many.any(func(m: Stranger) -> bool: return m.down), 4.0)
+		return many.filter(func(m: Stranger) -> bool: return m.up).size() == 20 and many.any(func(m: Stranger) -> bool: return m.down), 4.0)
 	ok(many.filter(func(m: Stranger) -> bool: return m.down).size() >= 1, "one address cannot take every place at the door")
 	for m: Stranger in many: m.host.destroy()
 

@@ -12,4 +12,5 @@ make() { # name, host, first day, last day
 now=$(date -u +%Y%m%d000000Z); soon=$(date -u -d '+30 days' +%Y%m%d000000Z)
 make good localhost "$(date -u -d -2days +%Y%m%d000000Z)" "$soon"
 make wrong elsewhere.test "$(date -u -d -2days +%Y%m%d000000Z)" "$soon"
+make new localhost "$(date -u -d -1days +%Y%m%d000000Z)" "$(date -u -d "+60 days" +%Y%m%d000000Z)"
 make old localhost 20240101000000Z 20240201000000Z

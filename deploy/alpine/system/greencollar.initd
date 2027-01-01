@@ -1,0 +1,41 @@
+#!/sbin/openrc-run
+# /etc/init.d/greencollar. Settings of this machine in /etc/conf.d/greencollar.
+name="Green Collar server"
+description="Dedicated server of Green Collar (UDP)"
+supervisor=supervise-daemon
+command=/opt/greencollar/current/greencollar-server
+command_args="--headless -- --config ${config:=/etc/greencollar/server.json}"
+: ${command_user:=greencollar:greencollar}
+directory=/opt/greencollar/current
+pidfile=/run/greencollar.pid
+output_log=/var/log/greencollar/server.log
+error_log=/var/log/greencollar/error.log
+umask=0027
+no_new_privs=yes
+: ${retry:=TERM/320/KILL/5}        # longer than drain_timeout_seconds
+respawn_delay=5
+respawn_max=5
+respawn_period=300
+healthcheck_delay=60
+healthcheck_timer=60
+
+depend() {
+	need localmount
+	use net dns
+	after firewall bootmisc
+}
+
+start_pre() {
+	checkpath -d -m 0750 -o "${command_user}" /var/lib/greencollar /var/log/greencollar || return 1
+	checkpath -f -m 0640 -o "${command_user}" /var/log/greencollar/server.log /var/log/greencollar/error.log || return 1
+	"$command" --config "$config" --check-config || return 1
+}
+
+healthcheck() {
+	"$command" --config "$config" --health >/dev/null
+}
+
+status() {
+	default_status || return $?
+	"$command" --config "$config" --health
+}

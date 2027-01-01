@@ -6,7 +6,7 @@ const DEADLINE := 10.0            # seconds to present oneself and sit down
 const TRIES := 5                  # wrong codes a minute, per address
 const ALL_TRIES := 60             # and altogether: beyond this, only addresses without a mistake of their own may still try
 const OPENINGS := 10              # new lobbies in ten minutes, per address
-const HOUSE := 8                  # connections from one address
+const HOUSE := 16                 # connections from one address
 const BIG := 1200                 # bytes: nothing a player says is longer
 const PACE := [150.0, 300.0]      # packets a second, and how many may come all together
 const BYTES := [48000.0, 96000.0]
@@ -210,9 +210,11 @@ func _process(_dt: float) -> void:
 		s.tick()
 		if s.state == Session.S.CLOSED:
 			sessions.erase(s)
-	var us := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1e6
-	tick_us = lerpf(tick_us, us, 0.02)
-	worst_us = maxf(worst_us, us)
+	tick_us = 0.0
+	for s in sessions:
+		if s.world:
+			tick_us += s.world.sim_ms * 1000.0
+	worst_us = maxf(worst_us, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1e6)      # the slowest of the last second
 	if now > _state_t:
 		_state_t = now + 5.0
 		_status()
@@ -236,6 +238,16 @@ func _minute() -> void:
 	worst_us = 0.0
 
 
+## What the system says: a release engine does not count its own.
+func _memory() -> float:
+	var f := FileAccess.open("/proc/self/status", FileAccess.READ)      # its length is unknown: line by line
+	while f and not f.eof_reached():
+		var l := f.get_line()
+		if l.begins_with("VmRSS:"):
+			return snappedf(l.substr(6).strip_edges().to_float() / 1024.0, 0.1)
+	return 0.0
+
+
 ## For `--health` and for whoever watches the machine: no names, no codes, no addresses.
 func _status() -> void:
 	if not DirAccess.dir_exists_absolute(conf.state_directory):
@@ -247,8 +259,8 @@ func _status() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"time": int(Time.get_unix_time_from_system()), "version": Wire.build(), "protocol": Wire.VERSION, "port": conf.port, "sessions": sessions.size(),
-		"playing": sessions.filter(func(s: Session) -> bool: return s.world != null).size(), "connections": guests.size(), "tick_ms": snappedf(tick_us / 1000.0, 0.01),
-		"memory_mib": snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), "draining": draining}))
+		"playing": sessions.filter(func(s: Session) -> bool: return s.world != null).size(), "connections": guests.size(), "tick_ms": snappedf(tick_us / 1000.0, 0.01), "worst_ms": snappedf(worst_us / 1000.0, 0.01),
+		"memory_mib": _memory(), "draining": draining}))
 	f.close()
 	DirAccess.rename_absolute(path + ".new", path)
 

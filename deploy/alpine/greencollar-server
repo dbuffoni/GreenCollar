@@ -28,7 +28,7 @@ health() {
   [ "$age" -le 30 ] || { echo "DOWN: last sign of life $age s ago"; return 1; }
   port=$(jq -r .port "$s")
   if command -v ss >/dev/null && ! ss -Hlun 2>/dev/null | grep -q ":$port "; then echo "DOWN: nobody listens on UDP $port"; return 1; fi
-  cert=$(of tls_certificate /etc/greencollar/tls/fullchain.pem)
+  cert=$(of tls_certificate /etc/greencollar/tls/server.crt)
   end=$(openssl x509 -noout -enddate -in "$cert" 2>/dev/null | cut -d= -f2)
   openssl x509 -noout -checkend 0 -in "$cert" >/dev/null 2>&1 || { echo "DOWN: the certificate has expired or cannot be read (${end:-$cert})"; return 1; }
   warn=; openssl x509 -noout -checkend 1209600 -in "$cert" >/dev/null 2>&1 || warn=" WARNING: certificate about to expire"

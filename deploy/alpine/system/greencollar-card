@@ -1,0 +1,12 @@
+#!/bin/sh
+# Prints the card of this server: the line the players paste in Settings > Network, or keep in server.txt beside the game. Usage: greencollar-card ADDRESS [PORT]
+# ADDRESS: the name or number by which the players reach you; PORT: the one open on the router, if it is not the one in server.json.
+set -eu
+crt=${CARD_CERT:-/etc/greencollar/tls/server.crt}
+[ $# -ge 1 ] || { sed -n '2,3s/^# //p' "$0"; exit 2; }
+case $1 in *[!A-Za-z0-9.-]*) echo "Only the address, without port or http" >&2; exit 2 ;; esac
+port=${2:-$(jq -r '.port // 7777' /etc/greencollar/server.json)}
+case $port in ''|*[!0-9]*) echo "The port is a number" >&2; exit 2 ;; esac
+key=$(openssl x509 -in "$crt" -outform DER | openssl base64 -A)
+echo "$1:$port#$key"
+echo "Identity: $(openssl x509 -in "$crt" -outform DER | sha256sum | cut -c1-12 | tr a-f A-F | sed 's/\(....\)\(....\)/\1-\2-/')" >&2

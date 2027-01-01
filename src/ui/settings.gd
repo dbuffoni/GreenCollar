@@ -97,8 +97,30 @@ func _general() -> void:
 func _network() -> void:
 	var v := Ui.col(_sheet, 22)
 	Ui.words(v, "Only for online games. Playing alone or on your own network needs none of this.", 20, Ui.MUTED)
-	var where := _entry(_line(v, "Server"), "server", "", "game.example.org", 440)
+	var where := _entry(_line(v, "Server"), "server", "", "Paste the card you were given", 440)
+	where.max_length = Card.LONGEST
 	var door := _entry(_line(v, "Port"), "server_port", str(Wire.PORT), str(Wire.PORT), 140)
+	var id := Ui.words(_line(v, "Identity"), "", 21, Ui.MUTED)
+	id.custom_minimum_size.x = 560
+	id.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var who := func(damaged: bool) -> void:
+		var key := str(Save.option("server_key", ""))
+		var ok := not damaged and Card.certificate(key) != null
+		id.text = "That card is damaged: copy the whole line" if damaged else "Known: %s" % Card.print_of(key) if ok else "Unknown: paste the card of the server in the first field"
+		id.add_theme_color_override("font_color", Ui.PAPER if ok else Ui.AMBER)
+	who.call(false)
+	where.text_changed.connect(func(x: String) -> void:
+		if not "#" in x:
+			who.call(false)
+			return
+		var c := Card.read(x)
+		if not c.is_empty():
+			Card.keep(c)
+			where.text = c[0]
+			door.text = str(c[1])
+		else:                                              # a card is not an address
+			Save.set_option("server", "")
+		who.call(c.is_empty()))
 	_switch(_line(v, "Reconnect by itself"), "reconnect", true, "Your place is kept for two minutes")
 	_switch(_line(v, "Show the delay"), "latency", false, "Milliseconds to the server, in a corner")
 	_switch(_line(v, "Connection details"), "figures", false, "Everything about the line, for whoever runs the server")
@@ -113,11 +135,11 @@ func _network() -> void:
 		said.text = "Not while you are in a team"
 	test.pressed.connect(func() -> void:
 		where.text_changed.emit(where.text)
-		if Online.server() == "":
-			said.text = "Write the address first"
+		if not Online.known():
+			said.text = "Paste the card first"
 			return
 		said.text = "Looking for it..."
-		line.go(Online.server(), Online.door(), ["test"]))
+		Online.call_up(line, ["test"]))
 	if line:
 		var tell := func(ok: bool, text: String) -> void:
 			said.text = text

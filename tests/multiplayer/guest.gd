@@ -1,8 +1,8 @@
 extends Node
 ## Tests only (debug builds, guest= on the command line): a computer that opens or joins an online game by itself and plays it with a bot.
-## guest=create|join, server=HOST:PORT, ca=FILE, access=CODE, invite=FILE (written by whoever creates, awaited by whoever joins), crew=N (start with N people), called=NAME,
-## look=team|create|join|wrong|network|lobby|hold: no bot, only that page, for the pictures. drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
-var o := {"guest": "create", "server": "localhost:7777", "ca": "", "access": "correct-horse", "invite": "", "crew": "1", "called": "Bot", "drop": "", "runs": "99", "look": ""}
+## guest=create|join, server=HOST:PORT, ca=FILE (the certificate) or card=FILE instead of both, access=CODE, invite=FILE (written by whoever creates, awaited by whoever joins), crew=N (start with N people), called=NAME,
+## look=team|create|join|wrong|network|paste|lobby|hold: no bot, only that page, for the pictures. drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
+var o := {"guest": "create", "server": "localhost:7777", "ca": "", "card": "", "access": "correct-horse", "invite": "", "crew": "1", "called": "Bot", "drop": "", "runs": "99", "look": ""}
 var line: Line
 var drops: Array = []
 var t := 0.0
@@ -20,6 +20,10 @@ func _ready() -> void:
 	if o.ca != "":
 		line.trust = X509Certificate.new()
 		line.trust.load(o.ca)
+	if o.card != "":
+		var c := Card.read(FileAccess.get_file_as_string(o.card))
+		o.server = "%s:%d" % [c[0], c[1]]
+		line.trust = Card.certificate(c[2])
 	line.seated.connect(func() -> void: _say("SEATED"))
 	line.begin.connect(func(_t: Tube) -> void: _say("BEGIN"))
 	line.over.connect(func() -> void:
@@ -41,11 +45,25 @@ func _look() -> void:
 	var m: Node = get_parent()
 	Save.set_option("server", o.server.get_slice(":", 0))
 	Save.set_option("server_port", int(o.server.get_slice(":", 1)))
+	if line.trust:
+		Save.set_option("server_key", "".join(line.trust.save_to_string().split("\n", false).slice(1, -1)))
 	match o.look:
 		"team": m._go("team")
 		"network":
 			m._go("settings")
 			m.page.network()
+		"paste":                                                   # the whole card in the first field, then the test button
+			Save.set_option("server", "")
+			Save.set_option("server_port", Wire.PORT)
+			Save.set_option("server_key", "")
+			m._go("settings")
+			m.page.network()
+			var e: LineEdit = m.page.find_children("*", "LineEdit", true, false)[0]
+			e.text = FileAccess.get_file_as_string(o.card)
+			e.text_changed.emit(e.text)
+			for b: Button in m.page.find_children("*", "Button", true, false):
+				if b.text == "Test the connection":
+					b.pressed.emit()
 		"create", "join", "wrong":
 			m._go("team")
 			m.page.online.emit(o.look == "create")
@@ -57,9 +75,9 @@ func _look() -> void:
 
 func _process(dt: float) -> void:
 	t += dt / Engine.time_scale
-	if not sat and t > 0.5 and o.look in ["team", "network", "create", "join", "wrong"]:
+	if not sat and t > 0.5 and o.look in ["team", "network", "paste", "create", "join", "wrong"]:
 		_look()
-	if o.look in ["team", "network", "create", "join", "wrong"]:
+	if o.look in ["team", "network", "paste", "create", "join", "wrong"]:
 		return
 	if o.look == "hold" and line.team.playing and t > 9.0 and not get_parent().hold:
 		line._gone_for = 31.0

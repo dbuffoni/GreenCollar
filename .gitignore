@@ -6,3 +6,6 @@ build/
 # The orientation film: not published. Without it the game goes straight to the menu (src/ui/film.gd)
 assets/film/
 __pycache__/
+
+# The card of somebody's own server (src/net/card.gd): it says where their house is
+/server.txt

@@ -8,11 +8,12 @@ four teams at once by default. How to install one: [deployment](deployment/READM
 | File | What |
 | --- | --- |
 | `src/net/wire.gd` | messages outside the game: kinds, fields, limits, error texts, invitations. `VERSION` of the protocol |
-| `src/net/line.gd` | the player's side: finds the server, checks its certificate, holds on, comes back by itself |
+| `src/net/line.gd` | the player's side: finds the server, accepts only its certificate, holds on, comes back by itself |
 | `src/net/hall.gd` | the server's side: the door, limits, configuration, log, closing down |
 | `src/net/session.gd` | one team: seats, supervisor, invitation, its shift |
 | `src/net/tube.gd` | the network as one game sees it, inside the shared connection |
 | `src/net/paper.gd` | the game without a screen: same rules, nothing drawn |
+| `src/net/card.gd` | address and certificate of a server in one line |
 | `src/net/server.gd` | start of the server and its options |
 | `src/referee.gd` | checks what the players' computers say they did |
 | `src/ui/online.gd`, `src/ui/lobby.gd` | the pages |
@@ -21,7 +22,8 @@ There is **one copy of the rules** (`World` and its parts) for playing alone, ho
 
 ## Connection
 
-ENet over UDP with DTLS. The client checks the certificate against the authorities of the system and the name it typed; if anything is wrong it stops. There is no way to play without encryption.
+ENet over UDP with DTLS. The server makes its own certificate when it is installed, and keeps it for good. Players get it with the **card** of the server (`src/net/card.gd`): one line,
+`ADDRESS:PORT#CERTIFICATE`, pasted in *Settings > Network* or found in `server.txt` beside the game. The client accepts that certificate and no other, whatever the address; if anything is wrong it stops. There is no way to play without encryption.
 
 | ENet channel | Delivery | What travels |
 | --- | --- | --- |
@@ -93,5 +95,5 @@ Not checked, because there are no accounts: the points and benefits a player say
 | `tests/multiplayer/unit.sh` | messages, certificates, door, lobby, two teams, lost lines, limits, closing down |
 | `tests/multiplayer/play.sh` | two teams of bots at once with dropped lines; a pair through 150 ms and 2% losses, and nine seconds of nothing |
 | `tests/multiplayer/load.sh ENGINE_FOLDER [TEAMS]` | processor, memory and traffic of a packaged server |
-| `tests/multiplayer/alpine.sh PACKAGE ALPINE_ROOTFS.tar.gz` | installer, service, updates, and certificates from a test authority in a throwaway Alpine |
+| `tests/multiplayer/alpine.sh PACKAGE ALPINE_ROOTFS.tar.gz` | installer, service, card and updates in a throwaway Alpine |
 | `tests/test_referee.gd` | honest play is left alone, the rest is not (in `tests/run.sh`) |

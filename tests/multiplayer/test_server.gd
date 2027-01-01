@@ -61,7 +61,7 @@ class Stranger:
 
 	func _init(port: int, trust: X509Certificate, plain := false) -> void:
 		host.create_host(1, 4)
-		if not plain: host.dtls_client_setup("localhost", TLSOptions.client(trust))
+		if not plain: host.dtls_client_setup(Card.NAME, TLSOptions.client(trust, Card.NAME))
 		peer = host.connect_to_host("127.0.0.1", port, 4)
 
 	func poll() -> void:
@@ -170,10 +170,24 @@ func certificates() -> void:
 		var f := Friend.new(self, d[1])
 		f.go(port, ["test"])
 		await until(func() -> bool: return f.test != "", 9.0)
-		ok(d[2] in f.test, "certificate %s, %s authority: %s" % [d[0], "right" if d[1] else "unknown", f.test])
+		ok(d[2] in f.test, "certificate %s, %s: %s" % [d[0], "with its card" if d[1] else "without a card", f.test])
 		ok(f.line.state == Line.L.OFF, "and the line is closed")
 		h.free()
 		await process_frame
+	var card := FileAccess.get_file_as_string(dir + "/card")
+	var c := Card.read(card + "\n")
+	ok(c.size() == 3 and c[0] == "localhost" and c[1] == 7777, "a card is read")
+	ok(Card.certificate(c[2]).save_to_string().strip_edges() == ca.save_to_string().strip_edges(), "and it is the certificate of the server")
+	var bad := ["", "localhost", "localhost:7777", "localhost#" + c[2], ":7777#" + c[2], "localhost:0#" + c[2], "localhost:70000#" + c[2], card.left(-60), card + "#", "localhost:7777#" + "A".repeat(400), "localhost:7777#<" + c[2]]
+	ok(bad.all(func(x: String) -> bool: return Card.read(x).is_empty()), "damaged ones are not")
+	Save.use("user://test_card.cfg")
+	Save.off = true
+	DirAccess.copy_absolute(dir + "/card", dir + "/" + Card.FILE)
+	Card.look([dir])
+	ok(Online.known() and Online.server() == "localhost" and Online.door() == 7777, "a card beside the game is enough")
+	Save.set_option("server", "10.0.0.5")
+	Card.look([dir])
+	ok(Online.server() == "10.0.0.5", "and does not undo what one writes later")
 	var mute := PacketPeerUDP.new()                        # somebody listens and never answers
 	mute.bind(port + 1, "127.0.0.1")
 	var g := friend()

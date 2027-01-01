@@ -39,6 +39,7 @@ var _samples := PackedFloat32Array()
 
 func _ready() -> void:
 	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
+	Card.look()
 	Controls.start()
 	Input.joy_connection_changed.connect(_plugged)
 	Fx.calm = Save.option("calm", false)

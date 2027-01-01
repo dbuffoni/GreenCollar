@@ -19,7 +19,7 @@ rc=0; no() { echo "FAILED: $1"; rc=1; }
 grep -lE 'SCRIPT ERROR|sync_failed":[1-9]|SYNC mismatch|AMMO REFUSED' "$D"/* && no 'errors in the logs above'
 [ "$(grep -c seat_resumed "$D/server_fast")" -ge 6 ] || no 'some dropped line did not come back'
 [ "$(grep -c seat_resumed "$D/server_bad")" = 2 ] || no 'nine seconds of darkness were too many'
-[ "$(grep -l 'shift_over' "$D/server_fast" | wc -l)" = 1 ] || no 'no shift got to its end'
+[ "$(grep -c '^OUTCOME' "$D/server_fast")" -ge 2 ] || no 'the two teams did not finish a floor each'
 [ "$(grep -l '^REPORT peer' "$D"/ann_bad "$D"/joe_bad | wc -l)" = 2 ] || no 'the pair on the bad network did not finish'
-grep -h 'shift_over\|^LINE packets\|^REPORT' "$D"/* | cut -c1-200
+grep -h 'shift_over\|^OUTCOME\|^LINE packets\|^REPORT' "$D"/* | cut -c1-200
 [ $rc = 0 ] && echo 'ONLINE GAMES OK' || { echo 'ONLINE GAMES FAILED'; exit 1; }

@@ -18,7 +18,7 @@ const CONF := {
 	"max_connections": [32, 2, 128], "tick_rate": [30, 30, 30], "snapshot_rate": [15, 15, 15], "lobby_timeout_seconds": [1800, 10, 86400],
 	"reconnect_timeout_seconds": [120, 5, 600], "drain_timeout_seconds": [300, 0, 3600], "invite_code_length": [8, 8, 8], "allow_public_lobbies": [false],
 	"allow_join_in_progress": [false], "require_host_access_code": [true], "require_encryption": [true], "log_level": ["info"],
-	"tls_certificate": ["/etc/greencollar/tls/fullchain.pem"], "tls_private_key": ["/etc/greencollar/tls/privkey.pem"],
+	"tls_certificate": ["/etc/greencollar/tls/server.crt"], "tls_private_key": ["/etc/greencollar/tls/server.key"],
 	"host_access_code_file": ["/etc/greencollar/host_access_code"], "state_directory": ["/var/lib/greencollar"],
 }
 const LEVELS := ["debug", "info", "warning", "error"]

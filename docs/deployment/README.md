@@ -1,6 +1,6 @@
 # A Green Collar server at home: Proxmox, Alpine, and the router
 
-What you get: an unprivileged container that runs the server, one UDP port for the game, a name that follows your address, a certificate that renews itself.
+What you get: an unprivileged container that runs the server, one UDP port for the game, a name that follows your address, and a line to give to the players.
 Wherever you read `play.example.net`, `192.0.2.10` or `7777`, put your own.
 
 **Before you start**
@@ -31,31 +31,32 @@ cat /etc/greencollar/host_access_code     # for those who may open lobbies
 | `/opt/greencollar/releases`, `current` | releases, and the one in use |
 | `/etc/greencollar/server.json` | settings; `greencollar-server --check-config` explains what is wrong |
 | `/etc/greencollar/host_access_code` | the access code: one line, at least 10 characters |
-| `/etc/greencollar/tls` | certificate and key |
-| `/etc/greencollar/cert.env` | name and authority for the certificate, root only |
+| `/etc/greencollar/tls` | certificate and key of the server: **back them up** |
 | `/var/log/greencollar` | log, one JSON object a line, at most seven files of 5 MB |
 | `/var/lib/greencollar` | `status.json`, nothing else of value |
 
-## 3. Name and certificate
+## 3. Name and card
 
-Turn on the DDNS of the router and check that `nslookup play.example.net` gives your WAN address. Then forward **TCP 80** to the container: the certificate authority (Let's Encrypt) calls the name there to see that it is yours.
-Something listens only for those seconds. The rule must stay, because the certificate renews itself every couple of months.
+Turn on the DDNS of the router and check that `nslookup play.example.net` gives your WAN address. Then print the card of the server:
 
 ```sh
-vi /etc/greencollar/cert.env     # DOMAIN: the name
-greencollar-cert                 # rehearsal with the staging authority
+greencollar-card play.example.net          # add the port if the one open on the router is not 7777
 ```
 
-If the rehearsal works, set `ACME_SERVER=letsencrypt`, delete `/var/lib/greencollar-acme/certificates` and run `greencollar-cert` again. From then on cron looks at it every hour. A renewed certificate is used at the next restart,
-which happens by itself when nobody is in (or in any case three days before the old one expires).
+It is one line, `play.example.net:7777#MII...`: the address, and the certificate the server made for itself. Give it to the players, who have two ways to use it:
 
-If it does not work: the router may keep port 80 for its own page (move that page, and never leave it open to the internet), or the provider may block it. Without port 80 you can bring a certificate for that name from elsewhere,
-for instance one the router obtained, with `greencollar-cert --install FULLCHAIN KEY`; set `ACME_SERVER=none` in `cert.env`, and renewing it is up to you.
+- paste it in *Settings > Network*, in the first field: the rest fills itself in;
+- or find it already there, if you put the line in a file called `server.txt` beside the program of the game before giving them the folder.
 
-## 4. Start
+There is nothing secret in the card, but it says where your house is on the internet: do not publish it. The `Identity` printed under it must be the one the game shows.
+
+**Keep `/etc/greencollar/tls`.** The game recognises the server by it: if it is lost, or somebody else may have read `server.key`, delete both files, run `./install.sh install` again, and give everybody the new card.
+
+## 4. Check
+
+The installer has already started the service, now and at every boot.
 
 ```sh
-rc-service greencollar start
 rc-service greencollar status
 ss -lun | grep 7777
 ps -o user,args | grep greencollar-engine     # not root
@@ -65,10 +66,10 @@ Reboot the container once and check again.
 
 ## 5. Firewall
 
-See [firewall examples](../../deploy/firewall/README.md). In short: the router forwards **only UDP 7777 and TCP 80** to the container; the container may reach DNS and HTTPS on the internet, and nothing in your house.
+See [firewall examples](../../deploy/firewall/README.md). In short: the router forwards **only UDP 7777** to the container; the container may reach DNS and HTTPS on the internet (for the updates of Alpine), and nothing in your house.
 
-Then try from **another network** (a phone as hotspot): in the game, *Settings > Network*, name and port, *Test the connection*. From inside your house the name must also work: either the router supports
-hairpin NAT, or your internal DNS answers `play.example.net` with the private address. Always use the name: the certificate is for that.
+Then try from **another network** (a phone as hotspot): in the game, *Settings > Network*, paste the card, *Test the connection*. Inside your house the name may not work (the router
+would have to support hairpin NAT): then, after pasting the card, write the private address of the container over the name. The identity stays the same, and that is what counts.
 
 ## 6. Everyday life
 
@@ -79,12 +80,11 @@ hairpin NAT, or your internal DNS answers `play.example.net` with the private ad
 | Go back | `./install.sh rollback` |
 | New access code | write it in `host_access_code`, restart |
 | Name trouble | the DDNS page of the router; `nslookup play.example.net` must give your WAN address |
-| Certificate trouble | `/var/lib/greencollar-acme/last.log` |
 | Remove | `./install.sh uninstall`; with `--purge` also configuration and certificates |
 
 Back up the container with Proxmox (it contains secrets: encrypt the backups) and try restoring it once. A stop of the service ends the shifts that do not finish in time: nothing survives a restart.
 
-**If something is wrong**: turn off the forwarding rules on the router, stop the service, change the access code, read the logs, reinstall a release you trust.
+**If something is wrong**: turn off the forwarding rule on the router, stop the service, change the access code, read the logs, reinstall a release you trust.
 
 **What stays open**: somebody with enough bandwidth can still fill your line. No setting here prevents that; changing address and closing the port does.
 

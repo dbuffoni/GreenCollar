@@ -22,7 +22,7 @@ var address := ""
 var port := Wire.PORT
 var want := []                    # [kind, fields...] of Wire, or ["test"]
 var again := true                 # reconnect by itself
-var trust: X509Certificate        # tests only: another authority, instead of those of the system
+var trust: X509Certificate        # the certificate of the server, from its Card: no other is accepted
 var code := ""                    # the invitation, as shown to people
 var me := 0                       # my seat
 var team := {"boss": 0, "most": 4, "playing": false, "seats": []}
@@ -150,6 +150,8 @@ func _look() -> void:
 	_to(L.LOOKING)
 	if address == "":
 		_end("Server unavailable")
+	elif trust == null:                                            # never ask the authorities of the system instead
+		_end("Secure connection failed")
 	elif address.is_valid_ip_address():
 		_knock(address)
 	else:
@@ -162,7 +164,7 @@ func _look() -> void:
 func _knock(ip: String) -> void:
 	_ip = ip
 	_host = ENetConnection.new()
-	if _host.create_host(1, Wire.CHANNELS) != OK or _host.dtls_client_setup(address, TLSOptions.client(trust)) != OK:
+	if _host.create_host(1, Wire.CHANNELS) != OK or _host.dtls_client_setup(Card.NAME, TLSOptions.client(trust, Card.NAME)) != OK:
 		_fail("Secure connection failed")
 		return
 	_peer = _host.connect_to_host(ip, port, Wire.CHANNELS)
@@ -303,7 +305,7 @@ func _examine() -> void:
 	_udp = PacketPeerUDP.new()
 	_udp.connect_to_host(_ip, port)
 	_probe = PacketPeerDTLS.new()
-	_probe.connect_to_peer(_udp, address, TLSOptions.client(trust))
+	_probe.connect_to_peer(_udp, Card.NAME, TLSOptions.client(trust, Card.NAME))
 
 
 func _talk(m: Array) -> void:

@@ -51,8 +51,8 @@ func _ready() -> void:
 	go_button.custom_minimum_size.x = 340
 	_busy(false)
 	line.tested.connect(_answer)
-	if server() == "":
-		seen.text = "Write the address of your server in the network settings first."
+	if not known():
+		seen.text = "Paste the card of your server in the network settings first."
 		go_button.disabled = true
 		set_up.grab_focus()
 	else:
@@ -68,6 +68,16 @@ static func door() -> int:
 	return clampi(int(Save.option("server_port", Wire.PORT)), 1, 65535)
 
 
+## Address and certificate are both there.
+static func known() -> bool:
+	return server() != "" and Card.certificate(str(Save.option("server_key", ""))) != null
+
+
+static func call_up(l: Line, what: Array) -> void:
+	l.trust = Card.certificate(str(Save.option("server_key", "")))
+	l.go(server(), door(), what)
+
+
 func _field(to: Control, hint: String) -> LineEdit:
 	var e := LineEdit.new()
 	e.placeholder_text = hint
@@ -81,7 +91,7 @@ func _field(to: Control, hint: String) -> LineEdit:
 func _probe() -> void:
 	seen.text = "Looking for it..."
 	seen.add_theme_color_override("font_color", Ui.MUTED)
-	line.go(server(), door(), ["test"])
+	call_up(line, ["test"])
 
 
 func _answer(ok: bool, text: String) -> void:
@@ -101,7 +111,7 @@ func _go() -> void:
 		_busy(false)
 		note.text = ""
 		return
-	if server() == "":
+	if not known():
 		return
 	var what := field.text.strip_edges()
 	if what == "":
@@ -113,7 +123,7 @@ func _go() -> void:
 		if line.busy():                                    # the question to the server gives way to this
 			seen.text = ""
 		line.again = Save.option("reconnect", true)
-		line.go(server(), door(), [Wire.CREATE if making else Wire.JOIN, what, Save.clean(called.text), wear[0], wear[1], Save.points(), PackedByteArray(Save.benefits())])
+		call_up(line, [Wire.CREATE if making else Wire.JOIN, what, Save.clean(called.text), wear[0], wear[1], Save.points(), PackedByteArray(Save.benefits())])
 		_busy(true)
 
 

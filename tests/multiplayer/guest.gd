@@ -1,7 +1,7 @@
 extends Node
 ## Tests only (debug builds, guest= on the command line): a computer that opens or joins an online game by itself and plays it with a bot.
 ## guest=create|join, server=HOST:PORT, ca=FILE, access=CODE, invite=FILE (written by whoever creates, awaited by whoever joins), crew=N (start with N people), called=NAME,
-## look=team|create|join|network|lobby|hold: no bot, only that page, for the pictures. drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
+## look=team|create|join|wrong|network|lobby|hold: no bot, only that page, for the pictures. drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
 var o := {"guest": "create", "server": "localhost:7777", "ca": "", "access": "correct-horse", "invite": "", "crew": "1", "called": "Bot", "drop": "", "runs": "99", "look": ""}
 var line: Line
 var drops: Array = []
@@ -46,17 +46,20 @@ func _look() -> void:
 		"network":
 			m._go("settings")
 			m.page.network()
-		"create", "join":
+		"create", "join", "wrong":
 			m._go("team")
 			m.page.online.emit(o.look == "create")
 			m.page.called.text = o.called
+			if o.look == "wrong":                               # through the page, like a person: an invitation nobody has sent
+				m.page.field.text = "gc 2222 3333"
+				m.page.go_button.pressed.emit()
 
 
 func _process(dt: float) -> void:
 	t += dt / Engine.time_scale
-	if not sat and t > 0.5 and o.look in ["team", "network", "create", "join"]:
+	if not sat and t > 0.5 and o.look in ["team", "network", "create", "join", "wrong"]:
 		_look()
-	if o.look in ["team", "network", "create", "join"]:
+	if o.look in ["team", "network", "create", "join", "wrong"]:
 		return
 	if o.look == "hold" and line.team.playing and t > 9.0 and not get_parent().hold:
 		line._gone_for = 31.0

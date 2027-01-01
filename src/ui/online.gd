@@ -110,6 +110,8 @@ func _go() -> void:
 		note.text = "An invitation looks like GC-XXXX-XXXX"
 	else:
 		note.text = "Connecting..."
+		if line.busy():                                    # the question to the server gives way to this
+			seen.text = ""
 		line.again = Save.option("reconnect", true)
 		line.go(server(), door(), [Wire.CREATE if making else Wire.JOIN, what, Save.clean(called.text), wear[0], wear[1], Save.points(), PackedByteArray(Save.benefits())])
 		_busy(true)

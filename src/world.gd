@@ -271,6 +271,7 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int, called: Strin
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	backpack.send(id)
 	if back:
+		ref.guns.erase(id)                                # their weapon is at the ready again, as on their screen
 		rpc_id(id, "cl_ammo_of", arsenal.kit[id].ammo)
 	for i in room.entries.size():
 		if room.entries[i].open:

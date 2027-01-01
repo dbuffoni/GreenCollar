@@ -311,6 +311,9 @@ func two_teams() -> void:
 	f[0].line._send(1, PackedByteArray([0]) + "hello".to_ascii_buffer(), Wire.SURE, ENetPacketPeer.FLAG_RELIABLE)
 	await wait(0.3)
 	ok(heard == [1, 0], "a packet only reaches the world of whoever sent it")
+	for i in 100: f[0].line._send(1, PackedByteArray([1, 0, 0]), Wire.SURE, ENetPacketPeer.FLAG_RELIABLE)
+	await wait(0.3)
+	ok(a.seats[f[0].line.me].paths > Session.PATHS, "nobody fills the memory with invented names")
 	f[1].line._run = 99
 	f[1].line._send(1, PackedByteArray([0, 1, 2]), Wire.SURE, ENetPacketPeer.FLAG_RELIABLE)
 	await wait(0.3)

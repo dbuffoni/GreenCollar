@@ -3,7 +3,7 @@ extends Node
 ## One team on the dedicated server: the lobby, the seats, and the shift while there is one. It knows nothing of the other sessions, and only hears the packets of its own people.
 ## Its world lives in Main/World below this node: the same path, seen from here, that it has on the computers of the players.
 enum S { CREATED, LOBBY, STARTING, ACTIVE, RESULTS, CLOSED }
-const LATE := 20.0                # seconds a computer has to load the floor before its place counts as absent
+const PATHS := 64                 # the game has about fifteen
 
 
 class Seat:
@@ -16,6 +16,7 @@ class Seat:
 	var ready := false
 	var guest: Hall.Guest         # null: the connection is gone, the seat is kept for a while
 	var lost := 0.0               # when
+	var paths := 0                # nodes it has introduced by name: the engine remembers each of them
 	var inside := false           # its computer is in the world of this run
 	var key := PackedByteArray()      # digest of the token that gives the seat back
 	var old := PackedByteArray()      # the one before, until the new one has certainly arrived
@@ -279,7 +280,12 @@ func packet(g: Hall.Guest, d: PackedByteArray, channel: int) -> void:
 	var s: Seat = seats[g.seat]
 	if not s.inside:
 		s.inside = true
+		s.paths = 0
 		tube.seat(s.id)
+	if d[1] & 7 == 1:
+		s.paths += 1
+		if s.paths > PATHS:
+			return
 	tube.deliver(s.id, d.slice(1), channel)
 
 

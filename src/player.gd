@@ -491,7 +491,7 @@ func _build_tree(ap: AnimationPlayer) -> void:
 ## Full-body gesture: trap, dodge, getting up.
 func act(k: String) -> void:
 	if local and k != "get_up":
-		world.rpc("cl_act", k, reloading)
+		world.rpc_id(1, "sv_act", k, reloading)
 	if k == "reload":
 		return
 	_act = k
@@ -562,6 +562,21 @@ func teleport(p: Vector2) -> void:
 	grab = -1
 	_hold = {}
 	_kick_t = 0.0
+
+
+## Where whoever runs the game knows them to be: on a screen the others slide there a moment later.
+func stood() -> Vector2:
+	return pos if local else _tpos
+
+
+## The referee has put them back.
+func put_back(at: Vector2) -> void:
+	pos = at
+	_tpos = at
+	grab = -1                                             # what was being held would carry them off again
+	_hold = {}
+	_dash = 0.0
+	vel = Vector2.ZERO
 
 
 ## The real tip of the barrel. If it is too close to a wall the shot starts further back.
@@ -1216,7 +1231,7 @@ func _process(dt: float) -> void:
 		_send -= dt
 		if _send <= 0.0:
 			_send = 0.05
-			world.rpc("cl_state", pos, aim_yaw, weapon, grab, using, sprinting)
+			world.rpc_id(1, "sv_state", world._stamp, pos, aim_yaw, weapon, grab, using, sprinting)
 	else:
 		var old := pos
 		if grab >= 0 and _hold.get("id", -1) != grab:

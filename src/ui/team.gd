@@ -1,9 +1,10 @@
 class_name Team
 extends Control
-## Before a run: alone, hosting or joining. Shows how the connection is going.
+## Before a run: alone, on this network, or online through a server. Shows how the connection is going.
 signal solo
 signal host
 signal join(address: String)
+signal online(making: bool)            # a game on the dedicated server: a new one, or with an invitation
 signal cancel
 signal closed
 
@@ -24,22 +25,25 @@ func _ready() -> void:
 	Ui.words(a, "No colleagues to share the points with. Once per floor you get back up by yourself.", 20, Ui.MUTED)
 	Ui.gap(a)
 	alone = Ui.button(a, "Play alone", solo.emit, "Primary")
-	var b := Ui.panel(h, "Host a game")
-	Ui.words(b, "Up to three colleagues can join, at any moment.", 20, Ui.MUTED)
+	var b := Ui.panel(h, "On this network")
 	var here := addresses()
-	Ui.words(b, "They need this address:\n" + (here if here != "" else "no local network found"), 20, Ui.BLUE)
-	Ui.gap(b)
-	_others.append(Ui.button(b, "Host", host.emit))
-	var c := Ui.panel(h, "Join a game")
-	Ui.words(c, "Address of whoever is hosting:", 20, Ui.MUTED)
+	Ui.words(b, "Your computer hosts. Colleagues join at any moment at:\n" + (here if here != "" else "no local network found"), 20, Ui.MUTED)
+	_others.append(Ui.button(b, "Host local game", host.emit))
+	var r := Ui.row(b, 10)
 	ip = LineEdit.new()
 	ip.text = Save.option("address", "127.0.0.1")
 	ip.placeholder_text = "192.168.1.20"
 	ip.custom_minimum_size.y = 50
-	c.add_child(ip)
+	ip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(ip)
 	ip.text_submitted.connect(func(_t: String) -> void: _enter())
+	enter = Ui.button(r, "Join", _enter)
+	enter.custom_minimum_size.x = 120
+	var c := Ui.panel(h, "Online")
+	Ui.words(c, "Through a server, wherever your colleagues are. An invitation code is all they need.", 20, Ui.MUTED)
 	Ui.gap(c)
-	enter = Ui.button(c, "Join", _enter)
+	_others.append(Ui.button(c, "Create online game", online.emit.bind(true)))
+	_others.append(Ui.button(c, "Join online game", online.emit.bind(false)))
 	for x: Control in [a, b, c]:
 		x.get_parent().custom_minimum_size.y = 330
 	var who := Ui.row(Ui.panel(body), 60)

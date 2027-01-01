@@ -31,6 +31,9 @@ var register: Register
 var _since := 0.0              # when this game started, for the time on duty
 var hero := ""                 # character from the command line; empty = the one chosen in the menu
 var nohud := false
+var line := Line.new()         # to a dedicated server (src/net): idle unless an online game is opened
+var done := {}                 # floors already counted, across a dropped connection: see World.done
+var hold: Control              # "Reconnecting..."
 var _samples := PackedFloat32Array()
 
 
@@ -46,6 +49,13 @@ func _ready() -> void:
 	_scale3d()
 	add_child(Sfx.new())
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	line.name = "Line"
+	add_child(line)
+	line.seated.connect(_seated)
+	line.begin.connect(_begin)
+	line.over.connect(_lobby)
+	line.lost.connect(_lost)
+	line.ended.connect(_ended)
 	_menu()
 	multiplayer.connected_to_server.connect(_start)
 	multiplayer.connection_failed.connect(func() -> void: _refused("Nobody answers at that address"))
@@ -55,6 +65,7 @@ func _ready() -> void:
 		if a in ["solo", "host"] or a.begins_with("join=") or a.begins_with("review") or a.begins_with("trial"): mode = a
 		elif a == "bot": bot = true
 		elif a == "nohud": nohud = true
+		elif a.begins_with("guest=") and OS.is_debug_build(): add_child(load("res://tests/multiplayer/guest.gd").new())
 		elif a.begins_with("hero="): hero = a.substr(5)
 		elif a.begins_with("weapon="): arm = a.substr(7)
 		elif a.begins_with("port="): port = int(a.substr(5))
@@ -140,6 +151,13 @@ func _go(where: String) -> void:
 			t.solo.connect(_solo)
 			t.host.connect(_host)
 			t.join.connect(_join)
+			t.online.connect(func(making: bool) -> void:
+				_close_page()
+				var o := Online.new()
+				o.line = line
+				o.making = making
+				o.wear = [my_hero(), my_weapon()]
+				_open(o, where))
 			t.cancel.connect(_refused.bind(""))
 			_open(t, where)
 		"handbook":
@@ -157,6 +175,8 @@ func _go(where: String) -> void:
 		"settings":
 			var s := Settings.new()
 			s.detail.connect(_scale3d)
+			s.line = line
+			s.playing = world != null or line.busy()
 			_open(s, where)
 
 
@@ -176,6 +196,8 @@ func _shut() -> void:
 		return
 	if page is Team and (page as Team).busy:
 		_refused("")
+	if page is Lobby and not (page as Lobby).moving or page is Online:      # leaving the page is leaving the team
+		line.hang_up()
 	var from: String = page.get_meta("from")
 	page.get_parent().queue_free()
 	page = null
@@ -443,6 +465,7 @@ func _host() -> void:
 	if p.create_server(port, 3) != OK:
 		_refused("Port %d is busy" % port)
 		return
+	(multiplayer as SceneMultiplayer).server_relay = false      # colleagues only hear what the host has checked
 	multiplayer.multiplayer_peer = p
 	_start()
 
@@ -489,6 +512,7 @@ func _start() -> void:
 	world.god = bench > 0 or trial != ""
 	world.trial = trial
 	world.drill = drill
+	world.done = done
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	if zoom > 0.0:
@@ -504,10 +528,71 @@ func _start() -> void:
 	add_child(h)
 
 
-func _back(msg: String) -> void:
-	_shut()
-	_pause(false)
+# ---------- online ----------
+## A seat in a lobby, for the first time or again. If the shift is on, its world comes next.
+func _seated() -> void:
+	if not line.team.playing and world == null and not page is Lobby:
+		_lobby()
+
+
+## The page of the team: after sitting down, and after every shift.
+func _lobby() -> void:
+	_hold(false)
+	if page is Lobby:
+		return
+	_drop()
+	if page is Online:
+		(page as Online).moving = true
+	_close_page()
+	var l := Lobby.new()
+	l.line = line
+	_open(l, "team")
+
+
+## A shift, or the same one after the connection dropped: the world is built anew and the server tells how things are.
+func _begin(tube: Tube) -> void:
+	_hold(false)
+	_drop()
+	_close_page()
+	multiplayer.multiplayer_peer = tube
+	tube.peer_connected.emit(1)                   # from here on it is like joining any other host: see _start
+
+
+func _lost() -> void:
 	if world:
+		_pause(false)
+		_hold(true)
+
+
+func _ended(why: String) -> void:
+	_hold(false)
+	if page is Online:
+		(page as Online).failed(why)
+	else:
+		_back(why)
+
+
+func _hold(on: bool) -> void:
+	if hold:
+		hold.get_parent().queue_free()
+		hold = null
+	if world:
+		world.hands_off(on)
+	if on:
+		hold = Online.holding(line, _back.bind(""))
+		_layer(7, hold)
+
+
+## The page goes without this meaning anything for the team.
+func _close_page() -> void:
+	if page:
+		page.get_parent().queue_free()
+		page = null
+
+
+func _drop() -> void:
+	if world:
+		_pause(false)
 		_clock_out()
 		world.name = "Left"
 		world.queue_free()
@@ -515,6 +600,14 @@ func _back(msg: String) -> void:
 		var old := get_node("Hud")
 		old.name = "Gone"                     # the next game may start before this one is really gone
 		old.queue_free()
+
+
+func _back(msg: String) -> void:
+	_hold(false)
+	line.hang_up()
+	_shut()
+	_pause(false)
+	_drop()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	menu.visible = true
 	_home()
@@ -635,6 +728,8 @@ func _report() -> void:
 		world.phase_t, world.kills, world.alive_z, world.traps.size(), world.room.furn.size(), hash(world.room.kind), m.stats.shots, m.stats.moves, " ".join(hp)])
 	if world.sync[0] + world.sync[1] > 0:
 		print("SYNC ok=%d failed=%d" % world.sync)
+	if world.ref.pulls + world.fixes > 0:
+		print("REFEREE pulls=%d fixes=%d" % [world.ref.pulls, world.fixes])
 	if _samples.size() > 10:
 		_samples.sort()
 		print("BENCH zombies=%d average=%.1f fps  p99=%.1f ms  sim=%.2f ms  gpu=%s  window=%s x%.2f  tri=%s" % [world.alive_z, 1000.0 * _samples.size() / _sum(_samples), _samples[int(_samples.size() * 0.99)],

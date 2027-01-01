@@ -1,6 +1,6 @@
 class_name Settings
 extends Control
-## The options of this computer: general, and the controls of each device (Bindings). Only what really works.
+## The options of this computer: general, the controls of each device (Bindings), the server for online games. Only what really works.
 signal closed
 signal detail                      # the 3D detail has changed
 const DETAIL := [[800, "Low"], [1200, "Normal"], [2160, "High"]]
@@ -12,6 +12,8 @@ var full: Button
 var calm: Button
 var gentle: Button
 var _detail := {}
+var line: Line                     # for the connection test
+var playing := false               # there is a team already: no tests meanwhile
 
 
 func _ready() -> void:
@@ -20,7 +22,7 @@ func _ready() -> void:
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := Ui.col(h, 10)
 	left.custom_minimum_size.x = 260
-	for d: Array in [["General", _general], ["Keyboard and mouse", _controls.bind(Controls.KEYS)], ["Controller", _controls.bind(Controls.PAD)]]:
+	for d: Array in [["General", _general], ["Keyboard and mouse", _controls.bind(Controls.KEYS)], ["Controller", _controls.bind(Controls.PAD)], ["Network", _network]]:
 		var i := tabs.size()
 		tabs.append(Ui.button(left, d[0], func() -> void: _turn(i, d[1])))
 	Ui.gap(left)
@@ -83,6 +85,69 @@ func _general() -> void:
 	how.custom_minimum_size.x = 290
 	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_show()
+
+
+## Codes are never kept here: they are asked for each time.
+func _network() -> void:
+	var v := Ui.col(_sheet, 22)
+	Ui.words(v, "Only for online games. Playing alone or on your own network needs none of this.", 20, Ui.MUTED)
+	var where := _entry(_line(v, "Server"), "server", "", "game.example.org", 440)
+	var door := _entry(_line(v, "Port"), "server_port", str(Wire.PORT), str(Wire.PORT), 140)
+	_switch(_line(v, "Reconnect by itself"), "reconnect", true, "Your place is kept for two minutes")
+	_switch(_line(v, "Show the delay"), "latency", false, "Milliseconds to the server, in a corner")
+	_switch(_line(v, "Connection details"), "figures", false, "Everything about the line, for whoever runs the server")
+	var t := _line(v, "")
+	var test := Ui.button(t, "Test the connection", Callable())
+	test.custom_minimum_size.x = 260
+	var said := Ui.words(t, "", 21, Ui.MUTED)
+	said.custom_minimum_size.x = 420
+	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	test.disabled = playing or line == null
+	if playing:
+		said.text = "Not while you are in a team"
+	test.pressed.connect(func() -> void:
+		where.text_changed.emit(where.text)
+		if Online.server() == "":
+			said.text = "Write the address first"
+			return
+		said.text = "Looking for it..."
+		line.go(Online.server(), Online.door(), ["test"]))
+	if line:
+		var tell := func(ok: bool, text: String) -> void:
+			said.text = text
+			said.add_theme_color_override("font_color", Ui.GREEN if ok else Ui.AMBER)
+		line.tested.connect(tell)
+		said.tree_exiting.connect(func() -> void: line.tested.disconnect(tell))
+	door.text_changed.connect(func(x: String) -> void:
+		if not x.is_valid_int() or int(x) < 1 or int(x) > 65535:
+			Save.set_option("server_port", Wire.PORT))
+
+
+func _entry(to: Control, what: String, plain: String, hint: String, wide: float) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = str(Save.option(what, plain))
+	e.placeholder_text = hint
+	e.max_length = 253
+	e.custom_minimum_size = Vector2(wide, 50)
+	to.add_child(e)
+	e.text_changed.connect(func(x: String) -> void: Save.set_option(what, x.strip_edges()))
+	return e
+
+
+func _switch(to: Control, what: String, plain: bool, why: String) -> void:
+	var b := Ui.button(to, "", Callable())
+	b.custom_minimum_size.x = 140
+	var show := func() -> void:
+		var on: bool = Save.option(what, plain)
+		b.text = "On" if on else "Off"
+		b.theme_type_variation = "Primary" if on else ""
+	b.pressed.connect(func() -> void:
+		Save.set_option(what, not Save.option(what, plain))
+		show.call())
+	show.call()
+	var w := Ui.words(to, why, 18, Ui.MUTED)
+	w.custom_minimum_size.x = 420
+	w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func _line(to: Control, what: String) -> HBoxContainer:

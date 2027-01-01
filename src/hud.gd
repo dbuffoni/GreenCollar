@@ -57,6 +57,8 @@ var _care_bar: ProgressBar
 var wheel := Wheel.new()
 var status := TeamStatus.new()
 var marker: Marker
+@onready var _wire: Line = get_node_or_null("../Line")
+var _delay: Label              # online: how far the server is, if the settings ask for it
 var _diag := {}                    # developer mode: key -> Label
 var _gear: HBoxContainer
 var _gear_of := ""
@@ -712,6 +714,15 @@ func _toggle(k: int) -> void:
 
 ## Developer mode: F4 network, F5 simulation. Never an address.
 func _diagnose() -> void:
+	if multiplayer.multiplayer_peer is Tube:
+		var want: String = "\n".join(Online.figures(_wire, world)) if Save.option("figures", false) else "%d ms" % roundi(_wire.rtt) if Save.option("latency", false) else ""
+		if want != "" and _delay == null:
+			_delay = Ui.label(_play, "", 16, Ui.PAPER)
+			_delay.add_theme_color_override("font_outline_color", Color.BLACK)
+			_delay.add_theme_constant_override("outline_size", 6)
+			_place(_delay, Control.PRESET_CENTER_RIGHT, 24)
+		if _delay:
+			_delay.text = want
 	if _diag.has(KEY_F4):
 		var out := ["%s, %d peers" % ["host" if world.server else "guest", multiplayer.get_peers().size()]]
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -719,6 +730,8 @@ func _diagnose() -> void:
 				var e: ENetPacketPeer = multiplayer.multiplayer_peer.get_peer(id)
 				if e:
 					out.append("peer %d  %d ms  loss %.1f%%" % [id % 1000, e.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), e.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / 655.36])
+		if multiplayer.multiplayer_peer is Tube and not world.server:
+			out = Online.figures(_wire, world)
 		_diag[KEY_F4].text = "\n".join(out)
 	if _diag.has(KEY_F5):
 		_diag[KEY_F5].text = "phase %d  %.1f s\nalive %d  killed %d\nfurniture %d  traps %d  items %d\ncabinet %s %.1f\ntick %.2f ms" % [world.phase, world.phase_t, world.alive_z, world.kills,

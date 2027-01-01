@@ -1,6 +1,6 @@
 class_name World
 extends Node3D
-## A game. Peer 1 (the host) simulates zombies, furniture, traps and damage; the others receive events and snapshots.
+## A game. Peer 1 (the host, or a dedicated server where nobody plays) simulates zombies, furniture, traps and damage; the others receive events and snapshots.
 
 enum P { PREP, SIEGE, CLEAR, OVER, WIN }
 const BLEED := 30.0
@@ -64,6 +64,15 @@ var _refill_t := 0.0
 var _hot := {}                 # id of what is smoking -> about to blow up
 var first := 1
 var server := false
+var paper := false             # a dedicated server: no screen, no player of its own (Paper, Shift room in src/net)
+var cast := {}                 # dedicated server: peer -> {hero, weapon, name, points, benefits}, as agreed in the lobby. Nobody else gets in
+var absent := {}               # peer -> true: the connection is gone, the place is kept. Nothing can happen to them
+var ref: Referee               # whoever runs the game checks what the others say they did
+var fixes := 0                 # times this computer was put back by the referee
+var _stamp := 0                # the last time that happened: see Referee.pull
+var done := {}                 # paid, recorded -> seed of the floor already counted on this computer: coming back to it must not count twice
+var _pay := []                 # server: what cl_paid said on this floor, for whoever comes back a moment later
+signal over                    # dedicated server: the run is finished and its last page has been read
 var doors := PackedFloat32Array()      # assault each door can still take, in seconds
 var coffee := true              # alone: you get back up once per floor
 var _vit := {}                 # peer -> {hp,down,bleed,revive}
@@ -112,6 +121,13 @@ const TRAP_SOUND := {"mine": "explosion", "copybomb": "explosion", "electric": "
 
 func _ready() -> void:
 	server = multiplayer.is_server()
+	ref = Referee.new(self)
+	if paper:
+		for n: Node in [view, hview, fx]:
+			n.free()
+		view = Paper.Place.new()
+		hview = Paper.Crowd.new()
+		fx = Paper.Effects.new()
 	staff.name = "Staff"
 	staff.w = self
 	arsenal.name = "Arsenal"
@@ -129,6 +145,16 @@ func _ready() -> void:
 		d[0].w = self
 	for n in [view, hview, fx, cam, staff, arsenal, backpack, bombs, zones, gadgets, medic, kick, dispenser, pings]:
 		add_child(n)
+	if not paper:
+		_scene()
+	if server:
+		_serve()
+	else:
+		rpc_id(1, "sv_ready", hero, total, benefits, main_weapon, badge)
+
+
+## Camera and lights.
+func _scene() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 11.5
 	cam.far = 120.0
@@ -158,32 +184,36 @@ func _ready() -> void:
 	moon.directional_shadow_max_distance = 60.0
 	add_child(moon)
 	_moon = moon
-	if server:
-		horde = Horde.new()
-		horde.rng.randomize()
-		horde.died.connect(func(id: int, d: Vector2) -> void:
-			rpc("cl_died", id, d)
-			points += Balance.points(phase_t if phase == P.SIEGE else 0.0)
-			if _by != "" and goal.id == _by:
-				_goal(1))
-		horde.hurt.connect(func(id: int, clip: String, part: int, how: String, secs: float, d: Vector2) -> void:
-			rpc("cl_hurt", id, Gore.CLIPS.find(clip), part, Gore.HOWS.find(how), secs, d))
-		horde.dropped.connect(_loot)
-		horde.burnt.connect(func(z: Horde.Z) -> void:
-			if gadgets.kits.has(z.green):
-				gadgets.kits[z.green].rise(z))
-		horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
-		horde.acted.connect(staff.acted)
-		horde.gripped.connect(func(q: int, id: int) -> void: staff.rpc("cl_held", q, id))
-		horde.hit_player.connect(_bitten)
-		horde.hit_furn.connect(_hurt_furn)
-		horde.kicked.connect(_kicked)
-		multiplayer.peer_connected.connect(_joined)
+
+
+func _serve() -> void:
+	horde = Horde.new()
+	horde.rng.randomize()
+	horde.died.connect(func(id: int, d: Vector2) -> void:
+		rpc("cl_died", id, d)
+		points += Balance.points(phase_t if phase == P.SIEGE else 0.0)
+		if _by != "" and goal.id == _by:
+			_goal(1))
+	horde.hurt.connect(func(id: int, clip: String, part: int, how: String, secs: float, d: Vector2) -> void:
+		rpc("cl_hurt", id, Gore.CLIPS.find(clip), part, Gore.HOWS.find(how), secs, d))
+	horde.dropped.connect(_loot)
+	horde.burnt.connect(func(z: Horde.Z) -> void:
+		if gadgets.kits.has(z.green):
+			gadgets.kits[z.green].rise(z))
+	horde.exploded.connect(func(p: Vector2, r: float) -> void: _explode.call_deferred(p, r))
+	horde.acted.connect(staff.acted)
+	horde.gripped.connect(func(q: int, id: int) -> void: staff.rpc("cl_held", q, id))
+	horde.hit_player.connect(_bitten)
+	horde.hit_furn.connect(_hurt_furn)
+	horde.kicked.connect(_kicked)
+	if paper:                                            # the whole team is known already: each one is absent until their computer is ready
+		for q: int in cast:
+			absent[q] = true
+			cl_spawn(q, cast[q].hero, cast[q].benefits, cast[q].weapon, cast[q].name)
+	else:
 		multiplayer.peer_disconnected.connect(func(id: int) -> void: rpc("cl_left", id))
 		cl_spawn(1, hero, benefits if Balance.valid_benefits(benefits, total) else [], main_weapon, badge)
-		new_room(first)
-	else:
-		rpc_id(1, "sv_ready", hero, total, benefits, main_weapon, badge)
+	new_room(first)
 
 
 func me() -> Player:
@@ -191,29 +221,58 @@ func me() -> Player:
 
 
 # ---------- players joining ----------
-func _joined(_id: int) -> void:
-	pass
+## Dedicated server: the connection of this player is gone. Their place, their things and their character wait for them.
+func away(q: int) -> void:
+	if not players.has(q) or absent.has(q):
+		return
+	absent[q] = true
+	medic.stop(q, "stop")
+	medic.stop(medic.by(q), "stop")
+	kick.forget(q)
+	if players[q].held != 0:
+		staff.rpc("cl_held", q, 0)
+	players[q].grab = -1
+	players[q].using = false
+	rpc("cl_away", q, true)
+
+
+@rpc("authority", "call_local", "reliable")
+func cl_away(q: int, on: bool) -> void:
+	if on:
+		absent[q] = true
+	else:
+		absent.erase(q)
+	if players.has(q):
+		players[q].visible = not on
 
 
 @rpc("any_peer", "reliable")
 func sv_ready(who: int, their_points: int, taken: Array, arm: int, called: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
+	var back := players.has(id)                        # a place kept for them: nothing is given twice
+	if back and not absent.has(id) or paper and not back:
+		return
 	for q in players:
 		rpc_id(id, "cl_spawn", q, players[q].hero, players[q].benefits, players[q].main, players[q].badge)
 		rpc_id(id, "cl_perks", q, players[q].perks, players[q].active)
 	for z in horde.list:                               # late joiners see the maimed as they are
 		if z.cut:
 			rpc_id(id, "cl_hurt", z.id, 0, z.cut, 0, 0.0, Vector2.ZERO)
-	rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [],      # more than the rank allows: none
-		arm if Arsenal.allowed(arm, their_points) else 1, Save.clean(called))
-	arsenal.begin(id)
-	backpack.begin(id)
+	if not back:
+		rpc("cl_spawn", id, clampi(who, 0, DB.HEROES.size() - 1), taken if Balance.valid_benefits(taken, their_points) else [],      # more than the rank allows: none
+			arm if Arsenal.allowed(arm, their_points) else 1, Save.clean(called))
+		arsenal.begin(id)
+		backpack.begin(id)
 	for q: int in gadgets.owned:
 		gadgets.rpc_id(id, "cl_gear", q, gadgets.owned[q], gadgets.vouchers[q])
-	gadgets.begin(id, level - 1 + int(phase == P.CLEAR))      # one voucher for every floor already cleared
+	if not back:
+		gadgets.begin(id, level - 1 + int(phase == P.CLEAR))      # one voucher for every floor already cleared
 	var fs := room.furn.values()
 	rpc_id(id, "cl_room", seed_value, level, fs)
 	backpack.send(id)
+	if back:
+		ref.guns.erase(id)                                # their weapon is at the ready again, as on their screen
+		rpc_id(id, "cl_ammo_of", arsenal.kit[id].ammo)
 	for i in room.entries.size():
 		if room.entries[i].open:
 			rpc_id(id, "cl_open", i)
@@ -230,14 +289,41 @@ func sv_ready(who: int, their_points: int, taken: Array, arm: int, called: Strin
 		rpc_id(id, "cl_ready", q, true)
 	rpc_id(id, "cl_goal", goal_n)
 	rpc_id(id, "cl_points", points)
+	rpc_id(id, "cl_tally", kills)
+	for q: int in absent:
+		if q != id:
+			rpc_id(id, "cl_away", q, true)
+	if back:
+		rpc("cl_away", id, false)
+		if offers.has(id) and offers[id].taken < 0:
+			rpc_id(id, "cl_offer", Perks.masked(offers[id].cards, Balance.STAGES[stage].up))
+		elif offers.has(id):
+			rpc_id(id, "cl_revealed", offers[id].taken, true)
+		gadgets.again(id)
+		if phase >= P.CLEAR and not _pay.is_empty():
+			rpc_id(id, "cl_paid", _pay[0], _pay[1])
+	for q: int in players:                             # everybody where they really are, this one included
+		if q != id:
+			rpc_id(id, "cl_state", q, players[q].stood(), players[q].aim_yaw, players[q].weapon, players[q].grab, false, false)
+	ref.pull(id, players[id].stood())
 	_push_vitals()
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_tally(n: int) -> void:
+	kills = n
+
+
+@rpc("authority", "call_remote", "reliable")
+func cl_ammo_of(a: Array) -> void:
+	arsenal.cl_ammo(a)
 
 
 @rpc("authority", "call_local", "reliable")
 func cl_spawn(id: int, who: int, taken: Array, arm := 1, called := "") -> void:
 	if players.has(id):
 		return
-	var p := Player.new()
+	var p: Player = Paper.Person.new() if paper else Player.new()
 	p.world = self
 	p.peer = id
 	p.hero = who
@@ -272,6 +358,8 @@ func cl_left(id: int) -> void:
 	ready_set.erase(id)
 	offers.erase(id)
 	decks.erase(id)
+	absent.erase(id)
+	ref.forget(id)
 
 
 func _start_pos(id: int) -> Vector2:
@@ -294,10 +382,14 @@ func new_room(lvl: int) -> void:
 		v.down = false
 		v["self"] = 0.0
 	coffee = true
+	_pay = []
 	rpc("cl_room", Training.SEED if drill else randi() if bench == 0 else 7, lvl, [])
 	for q: int in backpack.bags:
 		if players.has(q):
-			backpack.send(q)
+			if not absent.has(q):
+				backpack.send(q)
+			if q != 1 and not absent.has(q):
+				ref.pull(q, players[q].stood())
 	horde.setup(room, lvl)
 	arrived = 0
 	_waves.clear()
@@ -410,7 +502,7 @@ func cl_phase(p: int, t: float, ex: bool) -> void:
 	if room == null:            # just joined: broadcasts arrive before this computer gets its floor (cl_room)
 		return
 	if server and bot_mode and p >= P.CLEAR and phase == P.SIEGE:
-		print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
+		if not paper or bot_mode: print("OUTCOME %s floor=%d players=%d t=%.0f stage=%s killed=%d streak=%d goal=%s %d/%d memo=%s" % ["fallen" if p == P.OVER else "cleared", level, players.size(), t, Balance.STAGES[Balance.stage_at(t)].id, kills, combo_best, goal.id, goal_n, goal.n, memo.id if memo.id != "" else "none"])
 	if p != phase and server:
 		medic.stop_all()
 	if p != phase and p >= P.CLEAR and trial == "" and not drill:
@@ -457,8 +549,13 @@ func sv_barricaded(on: bool) -> void:
 		rpc("cl_ready", q, on)
 
 
+## Who can act right now: everyone, except those whose connection is gone.
+func present() -> Array:
+	return players.keys().filter(func(q: int) -> bool: return not absent.has(q))
+
+
 func all_ready() -> bool:
-	return not players.is_empty() and players.keys().all(func(q: int) -> bool: return ready_set.has(q))
+	return not present().is_empty() and present().all(func(q: int) -> bool: return ready_set.has(q))
 
 
 ## Is this spot inside the lit square in front of the exit?
@@ -475,8 +572,11 @@ func cl_points(n: float) -> void:
 ## The team made it out: each computer saves only its own player's share, once.
 @rpc("authority", "call_local", "reliable")
 func cl_paid(n: float, each: int) -> void:
-	if _paid or room == null:
+	if server:
+		_pay = [n, each]
+	if _paid or room == null or paper or done.get("paid", 0) == seed_value:
 		return
+	done["paid"] = seed_value
 	_paid = true
 	points = n
 	share = each
@@ -487,6 +587,9 @@ func cl_paid(n: float, each: int) -> void:
 
 
 func _record(p: int) -> void:
+	if paper or done.get("recorded", 0) == seed_value:    # careers live on the computers of the players
+		return
+	done["recorded"] = seed_value
 	Save.add("zombies", kills)
 	Save.best("best_floor", level)
 	Save.best("best_streak", combo_best)
@@ -514,6 +617,8 @@ func cl_open(i: int) -> void:
 func _server_phase(dt: float) -> void:
 	if drill:
 		return
+	if present().is_empty() and paper:                    # everybody is trying to come back: the floor waits for them
+		return
 	match phase:
 		P.PREP:
 			if phase_t >= (2.0 if bench > 0 else 5.0 if trial != "" else Balance.BARRICADE) or all_ready():
@@ -538,7 +643,7 @@ func _server_phase(dt: float) -> void:
 				if absf(b - boss) > 0.004:
 					rpc("cl_boss", b)
 			_server_exit(dt)
-			if phase == P.SIEGE and not players.keys().any(func(q: int) -> bool: return not _vit[q].down or _vit[q].get("self", 0.0) > 0.0):
+			if phase == P.SIEGE and not present().any(func(q: int) -> bool: return not _vit[q].down or _vit[q].get("self", 0.0) > 0.0):
 				rpc("cl_phase", P.OVER, phase_t, false)
 		_:
 			_exit_t += dt
@@ -555,7 +660,10 @@ func _server_phase(dt: float) -> void:
 				return
 			if _exit_t > (2.5 if phase == P.CLEAR else Balance.ENDING_SECS):
 				_exit_t = 0.0
-				new_room(level + 1 if phase == P.CLEAR else 1)
+				if paper and phase > P.CLEAR:
+					over.emit()
+				else:
+					new_room(level + 1 if phase == P.CLEAR else 1)
 
 
 ## The exit: lit only in its windows, and never while the CEO is alive. Everyone, standing, in the square for three seconds.
@@ -565,7 +673,7 @@ func _server_exit(dt: float) -> void:
 	var lit: bool = trial == "" and bench == 0 and not ceo and (Balance.STAGES[n].exit or _exit_t > 0.0)      # a countdown that has started may finish
 	if n != stage or lit != exit_open:
 		rpc("cl_phase", P.SIEGE, phase_t, lit)
-	var here := lit and players.keys().all(func(q: int) -> bool: return not _vit[q].down and in_square(players[q].pos))
+	var here := lit and not present().is_empty() and present().all(func(q: int) -> bool: return not _vit[q].down and in_square(players[q].pos))
 	if not here:
 		if _exit_t > 0.0:
 			_exit_t = 0.0
@@ -643,7 +751,7 @@ func _hurt(q: int, dmg: float, from := Vector2.INF) -> void:
 		if traps[-q].hp <= 0.0:
 			rpc("cl_trap_fire", -q, true, Vector2.ZERO)
 		return
-	if god or not _vit.has(q) or _vit[q].down:
+	if god or not _vit.has(q) or _vit[q].down or absent.has(q):
 		return
 	if from != Vector2.INF and gadgets.kits.has(q):
 		dmg = gadgets.kits[q].guard(dmg, from)
@@ -746,6 +854,8 @@ const BRUTE := 3
 
 
 func _lights(off: bool) -> void:
+	if paper:
+		return
 	_env.ambient_light_energy = 0.07 if off else 0.26
 	_moon.light_energy = 0.12 if off else 0.32
 	if off:
@@ -795,6 +905,10 @@ func _streak() -> void:
 				me().adren = maxf(me().adren, 5.0)
 			if server:
 				_prize.call_deferred(i)
+		if combo == Shift.STREAK[i][0] and i == 1 and server:
+			ref.ready.clear()
+			for q: int in players:
+				ref.hurry(q, 6.0)
 
 
 func _prize(i: int) -> void:
@@ -956,7 +1070,7 @@ func cl_perks(q: int, owned: Dictionary, act: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func sv_ability(dir: Vector2) -> void:
 	var q := _caller()
-	if not players.has(q) or _vit[q].down or players[q].active < 0:
+	if not players.has(q) or _vit[q].down or players[q].active < 0 or not dir.is_finite() or q != 1 and not ref.ability(q):
 		return
 	var p: Vector2 = players[q].pos
 	var id: String = Perks.LIST[players[q].active].id
@@ -981,11 +1095,15 @@ func sv_ability(dir: Vector2) -> void:
 					_shove(_furn_id)
 					break
 			if room.furn.size() == had:
+				ref.ready.erase(q)
 				rpc_id(q, "cl_refund")
 				return
 		"turret":
 			_trap_id += 1
 			rpc("cl_turret", _trap_id, room.nearest_free(ahead), q, 15.0)
+	match id:
+		"dash": ref.allow(q, 3.6)
+		"adren": ref.hurry(q, 9.0)
 	rpc("cl_ability", q, id)
 
 
@@ -1101,7 +1219,7 @@ func _server_vitals(dt: float) -> void:
 	var dirty := false
 	for q in _vit:
 		var v: Dictionary = _vit[q]
-		if not v.down:
+		if not v.down or absent.has(q):
 			continue
 		_second_coffee(q, dt)
 		dirty = true
@@ -1319,6 +1437,7 @@ func cl_furn_gone(id: int) -> void:
 		return
 	room.remove_furn(id)
 	view.remove_furn(id)
+	_note_state()
 
 
 ## A visible hit (Gore): the reaction, the flying pieces, the blood.
@@ -1573,10 +1692,20 @@ func _furn_sound(f: Dictionary, top: bool, dur: float) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func sv_fire(wpn: int, o: Vector2, dirs: PackedVector2Array, number := 0) -> void:
 	var q := _caller()
-	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q) or not arsenal.spend(q, wpn, number):
+	if wpn < 0 or wpn >= DB.WEAPONS.size() or dirs.size() > DB.WEAPONS[wpn].pellets or not _vit.has(q):
+		return
+	if q != 1:
+		if not ref.shot(q, wpn, dirs):
+			if arsenal.kit.has(q) and wpn == arsenal.kit[q].main:
+				arsenal.refuse(q, "shot too soon")
+			return
+		o = ref.muzzle(q, o)
+	if not arsenal.spend(q, wpn, number):
 		return
 	if _vit[q].down or medic.busy(q):                                   # fired before hearing of the fall: the round is gone all the same, or the two counts drift apart
 		return
+	if gadgets.level(q, "exit") and wpn == players[q].main:      # Early Exit throws them back
+		ref.allow(q, gadgets.num(q, "exit", "far") + 0.5)
 	var ends := PackedFloat32Array()
 	var hits := PackedByteArray()
 	var pl: Player = players[q]
@@ -1685,7 +1814,7 @@ func cl_homer(q: int, at: Vector2) -> void:
 
 @rpc("authority", "call_local", "unreliable")
 func cl_shot(q: int, wpn: int, o: Vector2, dirs: PackedVector2Array, ends: PackedFloat32Array, hits: PackedByteArray, pts: PackedVector2Array) -> void:
-	if room == null:
+	if room == null or paper:
 		return
 	var p: Player = players.get(q)
 	if p == null:
@@ -2046,10 +2175,21 @@ func cl_trap_fire(id: int, gone: bool, end: Vector2) -> void:
 
 # ---------- continuous network ----------
 ## Gestures others can see too: reload, trap, dodge.
-@rpc("any_peer", "unreliable")
-func cl_act(k: String, t: float) -> void:
-	var p: Player = players.get(multiplayer.get_remote_sender_id())
-	if p == null:
+@rpc("any_peer", "call_local", "unreliable")
+func sv_act(k: String, t: float) -> void:
+	var q := _caller()
+	if players.has(q) and is_finite(t) and (k == "reload" or Player.ACTS.has(k)):
+		for o in multiplayer.get_peers():
+			if o != q:
+				rpc_id(o, "cl_act", q, k, t)
+		if q != 1:
+			cl_act(q, k, t)
+
+
+@rpc("authority", "unreliable")
+func cl_act(q: int, k: String, t: float) -> void:
+	var p: Player = players.get(q)
+	if p == null or p.local:
 		return
 	if k == "reload":
 		p.reloading = clampf(t, 0.0, 6.0)
@@ -2057,11 +2197,36 @@ func cl_act(k: String, t: float) -> void:
 		p.act(k)
 
 
-@rpc("any_peer", "call_remote", "unreliable_ordered")
-func cl_state(p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
-	var q: Player = players.get(multiplayer.get_remote_sender_id())
-	if q and wpn >= 0 and wpn < DB.WEAPONS.size() and p.is_finite():
-		q.net_state(p, yaw, wpn, g, u, spr)
+## Where a player is, what they look at and hold. The referee decides, then everyone else hears of it.
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func sv_state(said: int, p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
+	var q := _caller()
+	if room == null or not players.has(q) or absent.has(q) or wpn < 0 or wpn >= DB.WEAPONS.size() or not p.is_finite() or not is_finite(yaw) or g >= 0 and not room.furn.has(g):
+		return
+	if q != 1:
+		if not ref.step(q, p, said, g):
+			return
+		players[q].net_state(p, yaw, wpn, g, u, spr)
+	for o in multiplayer.get_peers():
+		if o != q:
+			rpc_id(o, "cl_state", q, p, yaw, wpn, g, u, spr)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func cl_state(q: int, p: Vector2, yaw: float, wpn: int, g: int, u: bool, spr: bool) -> void:
+	if players.has(q) and not players[q].local:
+		players[q].net_state(p, yaw, wpn, g, u, spr)
+
+
+## The referee does not agree with where this computer puts its player.
+@rpc("authority", "call_remote", "reliable")
+func cl_pull(at: Vector2, n: int) -> void:
+	if room == null or me() == null:
+		return
+	_stamp = n
+	if me().pos.distance_to(at) > 0.05:
+		fixes += 1
+		me().put_back(at)
 
 
 @rpc("authority", "call_remote", "unreliable")
@@ -2073,7 +2238,7 @@ func cl_horde(b: PackedByteArray) -> void:
 func _physics_process(dt: float) -> void:
 	if room == null:
 		return
-	if phase <= P.SIEGE:
+	if phase <= P.SIEGE and not (paper and present().is_empty()):
 		phase_t += dt
 	if phase == P.SIEGE and not server:
 		stage = Balance.stage_at(phase_t)
@@ -2094,7 +2259,7 @@ func _physics_process(dt: float) -> void:
 	_server_phase(dt)
 	horde.players.clear()
 	for q in players:
-		if not _vit[q].down:
+		if not _vit[q].down and not absent.has(q):
 			horde.players[q] = players[q].pos
 	if phase == P.SIEGE:                          # decoys count as targets, with a negative id
 		for id in traps:
@@ -2107,7 +2272,7 @@ func _physics_process(dt: float) -> void:
 				horde.gear[id] = _trap_area(traps[id]).get_center()
 		for id in turrets:
 			horde.gear[id] = turrets[id].pos
-	if phase <= P.SIEGE:
+	if phase <= P.SIEGE and not (paper and present().is_empty()):
 		kick.tick(dt)
 		horde.tick(dt)
 		staff.tick(dt)
@@ -2168,6 +2333,8 @@ func _state_text() -> String:
 
 @rpc("any_peer", "reliable")
 func sv_check(h: int, info: String) -> void:
+	if not bot_mode:                                  # only tests compare notes: nobody else may write in the log of a server
+		return
 	var good := _hist.has(h) or h == _print_of()      # the current state too: it may have changed after the last tick
 	sync[0 if good else 1] += 1
 	var late := _hist.size() - 1 - _hist.rfind(h)

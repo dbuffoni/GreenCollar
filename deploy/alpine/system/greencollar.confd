@@ -1,0 +1,3 @@
+# Options of /etc/init.d/greencollar. Keep retry longer than drain_timeout_seconds in server.json.
+#config=/etc/greencollar/server.json
+#retry="TERM/320/KILL/5"

@@ -69,7 +69,7 @@ func spend(q: int, wpn: int, number := 0) -> bool:
 	var a: Array = kit[q].ammo
 	if a[0] <= 0:
 		if not w.god:
-			_refuse(q, "shot")
+			refuse(q, "shot")
 		return w.god
 	a[0] -= 1
 	return true
@@ -89,8 +89,8 @@ func sv_reloaded(n: int) -> void:
 		a[1] -= fits
 		rpc_id(q, "cl_give", fits - n, n - fits)      # a difference here too: shots fired since then are on their way
 		return
-	if n < 0 or n > a[1] or n > room:
-		_refuse(q, "reload of %d" % n)
+	if n < 0 or n > a[1] or n > room or q != 1 and n > 0 and not w.ref.reloaded(q, kit[q].main):
+		refuse(q, "reload of %d" % n)
 		return
 	a[0] += n
 	a[1] -= n
@@ -99,9 +99,9 @@ func sv_reloaded(n: int) -> void:
 		k.reloaded(n)
 
 
-func _refuse(q: int, what: String) -> void:
+func refuse(q: int, what: String) -> void:
 	if w.bot_mode:                                 # with honest players it never happens: the network tests look for this
-		print("AMMO REFUSED %s, peer %d, %s" % [what, q, kit[q]])
+		if not w.paper or w.bot_mode: print("AMMO REFUSED %s, peer %d, %s" % [what, q, kit[q]])
 	rpc_id(q, "cl_ammo", kit[q].ammo)
 
 

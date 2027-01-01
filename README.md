@@ -25,10 +25,11 @@ Ten floors of 4-5 rooms, ten zombie characters, 16 weapons, dismemberment, and a
 Godot 4.8 (GDScript) + Blender.
 
     source ~/Dev/AssetPipeline/env.sh
-    $GODOT --path .                      # menu: play alone, host, join (UDP port 27800)
+    $GODOT --path .                      # menu: play alone, host, join (UDP port 27800), or online through a server
     tests/run.sh                         # all the tests without graphics, in parallel
     tests/one.sh kick medic "gadgets a"  # only these
     tests/play.sh ; tests/four.sh        # network games played by bots: pairs, and four players
+    tests/multiplayer/unit.sh ; tests/multiplayer/play.sh    # dedicated server: its rules, then bots on it (docs/online.md has the others)
     tests/balance.sh 1 1 1 10            # difficulty: players, floor, seconds of siege before leaving, games
     tests/balance.sh 1 5 1 10 "" sniper  # the same with a weapon; from floor 2 on bots start with the vouchers of the floors below
     tests/balance.sh 1 1 1 10 base:7,alive:2.5      # the same with other horde numbers, without touching the files
@@ -136,6 +137,14 @@ A module is a list of steps (what to say, when it is done): `tests/test_training
 
 **Things that explode** (`boom` in `DB.FURN`, `DB.PILE`; `tests/test_boom.gd`): a copier takes 5 revolver shots, a server 10 with a bigger blast, an
 extinguisher one. Extinguishers close together go off together and add up. They hurt players too.
+
+## Online
+
+A dedicated server (`src/net/`, entry `src/net/server.tscn`) runs the same `World` without a screen (`world.paper`), several teams at once behind one encrypted UDP port. Protocol, limits, codes and what is
+checked: [docs/online.md](docs/online.md). Installing one on Alpine: [docs/deployment](docs/deployment/README.md), files in `deploy/`.
+Rules to keep: a client asks and the host decides, also about positions (`sv_state`, `referee.gd`); whoever has lost the connection is in `world.absent` and nothing may happen to them; what
+happens when they come back is in `sv_ready`, so **new state of a floor must be sent there too**; nothing in the rules may read the screen unless `src/net/paper.gd` has its counterpart; raise `Wire.VERSION`
+when a remote call changes. A server on this computer: `tests/multiplayer/server.sh FOLDER PORT` (access code `correct-horse`), then `guest=create|join` as in `tests/multiplayer/guest.gd`.
 
 ## Playable characters
 | code | name | background | advantage | files (`assets/characters/`) | height |

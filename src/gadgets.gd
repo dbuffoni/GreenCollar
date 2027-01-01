@@ -265,6 +265,12 @@ func welcome(q: int) -> void:
 	rpc_id(q, "cl_shop", true, SECS)
 
 
+## Back after losing the connection: the counter is still open for whoever had not finished.
+func again(q: int) -> void:
+	if open.has(q) and not open[q]:
+		rpc_id(q, "cl_shop", true, SECS)
+
+
 func start_clock() -> void:
 	for q: int in open:
 		if not open[q]:

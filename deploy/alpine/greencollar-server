@@ -1,0 +1,58 @@
+#!/bin/sh
+# Starts the Green Collar server and stops it politely. The engine dies at once on a signal, so this stands in front of it: on TERM the players get the time to finish
+# (drain_timeout_seconds in server.json), a second TERM ends everything now. --health answers by itself, without starting another engine.
+set -u
+here=$(dirname "$(readlink -f "$0")")
+engine=$here/greencollar-engine
+config=/etc/greencollar/server.json
+mode=run; next=
+for a in "$@"; do
+  if [ -n "$next" ]; then config=$a; next=; continue; fi
+  case $a in
+    --headless|--) ;;
+    --config) next=1 ;;
+    --config=*) config=${a#--config=} ;;
+    --health) mode=health ;;
+    --version|--check-config|--self-test) mode=$a ;;
+    *) echo "Unknown option: $a" >&2; exit 2 ;;
+  esac
+done
+of() { jq -r --arg d "$2" ".$1 // \$d" "$config" 2>/dev/null || echo "$2"; }
+state=$(of state_directory /var/lib/greencollar)
+export HOME="$state" XDG_DATA_HOME="$state/.data" XDG_CONFIG_HOME="$state/.config" XDG_CACHE_HOME="$state/.cache"
+
+health() {
+  s=$state/status.json
+  [ -r "$s" ] || { echo "DOWN: no status in $state"; return 1; }
+  age=$(( $(date +%s) - $(jq -r .time "$s") ))
+  [ "$age" -le 30 ] || { echo "DOWN: last sign of life $age s ago"; return 1; }
+  port=$(jq -r .port "$s")
+  if command -v ss >/dev/null && ! ss -Hlun 2>/dev/null | grep -q ":$port "; then echo "DOWN: nobody listens on UDP $port"; return 1; fi
+  cert=$(of tls_certificate /etc/greencollar/tls/server.crt)
+  end=$(openssl x509 -noout -enddate -in "$cert" 2>/dev/null | cut -d= -f2)
+  openssl x509 -noout -checkend 0 -in "$cert" >/dev/null 2>&1 || { echo "DOWN: the certificate has expired or cannot be read (${end:-$cert})"; return 1; }
+  warn=; openssl x509 -noout -checkend 1209600 -in "$cert" >/dev/null 2>&1 || warn=" WARNING: certificate about to expire"
+  echo "UP $(jq -r '"version=\(.version) sessions=\(.sessions) playing=\(.playing) connections=\(.connections) tick_ms=\(.tick_ms) memory_mib=\(.memory_mib) draining=\(.draining)"' "$s") certificate_until=\"$end\"$warn"
+}
+
+case $mode in
+  health) health; exit $? ;;
+  run) ;;
+  --self-test|--version) exec "$engine" --headless -- "$mode" ;;
+  *) exec "$engine" --headless -- --config="$config" "$mode" ;;
+esac
+
+rm -f "$state/drain"
+"$engine" --headless -- --config="$config" &
+child=$!
+asked=
+stop() {
+  if [ -n "$asked" ]; then kill -KILL "$child" 2>/dev/null; else asked=1; : >"$state/drain"; fi
+}
+trap stop TERM INT
+while :; do                                     # a signal interrupts the wait: go back to it until the engine is really gone
+  wait "$child"; code=$?
+  kill -0 "$child" 2>/dev/null || break
+done
+rm -f "$state/drain" "$state/status.json"
+exit "$code"

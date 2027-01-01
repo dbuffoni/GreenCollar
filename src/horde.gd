@@ -988,7 +988,7 @@ func snapshots() -> Array[PackedByteArray]:
 	var i := 0
 	var all := list + allies
 	while i < all.size():
-		var n := mini(130, all.size() - i)
+		var n := mini(115, all.size() - i)
 		var b := PackedByteArray()
 		b.resize(n * 9)
 		for k in n:

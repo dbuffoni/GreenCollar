@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs as root INSIDE a throwaway Alpine: everything deploy/ does, from nothing to nothing. In /t: the package, the test certificates, guests/ (shared with outside).
-# PART=service: release, crash, shift, updates. PART=cloud: DNS and certificates. PORT and PORT+1 are used.
+# PART=service: release, crash, shift, updates. PART=cert: certificates from an authority. PORT to PORT+5 are used.
 # Without other users available (rootless container) SINGLE=1: owners are only recorded, and the service stays root.
 fails=0
 ok() { if eval "$2" >/tmp/out 2>&1; then echo "  ok   $1"; else echo "  FAIL $1"; tail -5 /tmp/out | sed 's/^/         /'; fails=$((fails + 1)); fi; }
@@ -17,8 +17,8 @@ fi
 mkdir -p $P; tar xzf /t/package.tar.gz -C $P --strip-components=1
 ok "installs" "$P/install.sh install"
 ok "installs again without harm" "cp -p /etc/greencollar/host_access_code /tmp/code; $P/install.sh install; cmp /tmp/code /etc/greencollar/host_access_code"
-ok "secrets are not for everybody" '[ "$(stat -c %a /etc/greencollar/host_access_code /etc/greencollar/server.json /etc/greencollar/ddns.env /etc/greencollar/cert.env /etc/greencollar | xargs)" = "640 640 600 600 750" ]'
-ok "two jobs in cron, once each" '[ "$(grep -c greencollar /etc/crontabs/root)" = 2 ]'
+ok "secrets are not for everybody" '[ "$(stat -c %a /etc/greencollar/host_access_code /etc/greencollar/server.json /etc/greencollar/cert.env /etc/greencollar | xargs)" = "640 640 600 750" ]'
+ok "one job in cron, once" '[ "$(grep -c greencollar /etc/crontabs/root)" = 1 ]'
 ok "does not start without a certificate" '! rc-service greencollar start'
 echo correct-horse >/etc/greencollar/host_access_code
 jq '.port = '$PORT' | .bind_address = "127.0.0.1" | .drain_timeout_seconds = 12' /t/server.json >/etc/greencollar/server.json; chmod 640 /etc/greencollar/server.json
@@ -51,33 +51,25 @@ ok "back to the first release" "/t/next/install.sh rollback && $H && ! readlink 
 ok "no codes in the logs" "! grep -rE 'correct-horse|GC-|Ann|Bob|127\.0\.0\.1' /var/log/greencollar"
 ok "logs rotate" "head -c 6000000 /dev/zero | tr '\\0' 'x' >>/var/log/greencollar/server.log; logrotate /etc/logrotate.d/greencollar && ls /var/log/greencollar/server.log.1.gz && [ \$(stat -c %s /var/log/greencollar/server.log) -lt 100000 ]"
 else
-# DDNS
-F=/t/cloud; E=/etc/greencollar/ddns.env; printf 'CF_API=http://127.0.0.1:%s/v4\nCF_API_TOKEN=secret-token\nCF_ZONE_ID=f00d\nCF_RECORD_ID=abc123\nCF_RECORD_NAME=play.example.net\nIP_URL=http://127.0.0.1:%s/ip\n' $((PORT + 1)) $((PORT + 1)) >$E
-echo 8.8.4.4 >$F/ip; echo 9.9.9.9 >$F/content; echo ok >$F/mode; rm -f $F/calls
-N() { DDNS_SAY=1 $D/greencollar-ddns; }; now() { cat $F/content; }
-ok "a new address reaches the record" "N && [ \$(now) = 8.8.4.4 ]"
-ok "the same address changes nothing" "rm $F/calls; N && ! grep -q PATCH $F/calls"
-for x in 192.168.1.4 10.0.0.1 100.70.1.1 127.0.0.1 1.2.3 1.2.3.4.5 '<html>' '8.8.8.8 9.9.9.9' 203.0.113.7 08.8.8.8 ''; do echo "$x" >$F/ip; ok "not a public address: '$x'" "! N && [ \$(now) = 8.8.4.4 ]"; done
-ok "failures are counted" "[ \$(cat /var/lib/greencollar-ddns/failures) = 11 ]"
-echo 1.1.1.1 >$F/ip; for m in down denied other; do echo $m >$F/mode; ok "Cloudflare $m: the record stays" "! N && [ \$(now) = 8.8.4.4 ]"; done
-echo ok >$F/mode; ok "then it recovers" "N && [ \$(now) = 1.1.1.1 ] && [ \$(cat /var/lib/greencollar-ddns/failures) = 0 ]"
-ok "one at a time" "(flock 9; rm -f $F/calls; N; [ ! -e $F/calls ]) 9>/var/lib/greencollar-ddns/lock"
-ok "the token is never an argument" "! grep -rn 'secret-token' $D /var/log && ! grep -q 'CF_API_TOKEN.*curl' $D/greencollar-ddns"
-ok "nor is a file open to all accepted" "chmod 644 $E; ! N; chmod 600 $E"
-# renewal, with an authority that answers from a file
-mv /usr/bin/lego /usr/bin/lego.real
-cat >/usr/bin/lego <<'L'
-#!/bin/sh
-[ -n "$CF_DNS_API_TOKEN" ] || exit 1
-case "$*" in *"$CF_DNS_API_TOKEN"*) exit 1;; esac
-[ -e /t/acme_down ] && exit 1
-mkdir -p /var/lib/greencollar-acme/certificates; cp /t/new.crt /var/lib/greencollar-acme/certificates/localhost.crt; cp /t/new.key /var/lib/greencollar-acme/certificates/localhost.key
-L
-chmod +x /usr/bin/lego; sed -i 's/^CF_DNS_API_TOKEN=.*/CF_DNS_API_TOKEN=another-token/' /etc/greencollar/cert.env
-touch /t/acme_down; ok "the authority does not answer: the old certificate stays" "! $D/greencollar-cert && cmp /t/good.crt /etc/greencollar/tls/fullchain.pem"; rm /t/acme_down
-a=$(e); ok "a renewed certificate, and a restart when nobody is in" "CERT_SAY=1 $D/greencollar-cert && cmp /t/new.crt /etc/greencollar/tls/fullchain.pem && sleep 3 && $H && [ \$(e) != $a ]"
-a=$(e); ok "nothing new, nothing done" "$D/greencollar-cert && [ \$(e) = $a ]"
-mv /usr/bin/lego.real /usr/bin/lego; ok "the real client knows these options" "lego run --help | grep -q -- --accept-tos && lego dnshelp -c cloudflare 2>&1 | grep -q CF_DNS_API_TOKEN"
+# a real authority for tests (Pebble), which really calls on HTTP, here on port PORT+2 instead of 80
+apk add --no-progress -q pebble openssl; mkdir -p /t/acme; cd /t/acme
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout k.pem -out c.pem 2>/dev/null
+echo '{"pebble":{"listenAddress":"127.0.0.1:'$((PORT + 1))'","managementListenAddress":"127.0.0.1:'$((PORT + 3))'","certificate":"/t/acme/c.pem","privateKey":"/t/acme/k.pem","httpPort":'$((PORT + 2))',"tlsPort":'$((PORT + 4))',"ocspResponderURL":"","externalAccountBindingRequired":false}}' >conf.json
+PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=0 pebble -config conf.json >pebble.log 2>&1 & authority=$!; sleep 2
+sed -i "s|^ACME_SERVER=.*|ACME_SERVER=https://localhost:$((PORT + 1))/dir|" /etc/greencollar/cert.env
+export LEGO_CA_CERTIFICATES=/t/acme/c.pem LEGO_NO_RANDOM_SLEEP=true CERT_SAY=1; L=/etc/greencollar/tls/fullchain.pem; C="$D/greencollar-cert"
+ok "the authority cannot call: the old certificate stays" "! LEGO_HTTP_ADDRESS=127.0.0.1:$((PORT + 5)) $C && cmp /t/good.crt $L"
+export LEGO_HTTP_ADDRESS=127.0.0.1:$((PORT + 2))
+a=$(e); ok "a certificate from the authority, and a restart when nobody is in" "$C && ! cmp -s /t/good.crt $L && openssl x509 -noout -issuer -in $L | grep -qi pebble && sleep 3 && $H && [ \$(e) != $a ]"
+ok "the game does not keep the lock" "flock -n /var/lib/greencollar-acme/lock true"
+a=$(e); cp $L /tmp/first; ok "nothing due, nothing done" "$C && cmp /tmp/first $L && [ \$(e) = $a ]"
+ok "nobody listens afterwards" "! ss -ltn | grep -q :$((PORT + 2))"
+a=$(e); ok "a renewal, and a restart" "LEGO_RENEW_FORCE=true $C && ! cmp -s /tmp/first $L && sleep 3 && $H && [ \$(e) != $a ]"
+cp $L /tmp/first; kill $authority; sleep 1; ok "the authority is away: the old certificate stays" "! LEGO_RENEW_FORCE=true $C && cmp /tmp/first $L && $H"
+ok "with none it asks nobody" "sed -i 's/^ACME_SERVER=.*/ACME_SERVER=none/' /etc/greencollar/cert.env; $C && cmp /tmp/first $L"
+ok "no name, no request" "cp -p /etc/greencollar/cert.env /tmp/ce; sed -i 's/^DOMAIN=.*/DOMAIN=/' /etc/greencollar/cert.env; ! $C; cp -p /tmp/ce /etc/greencollar/cert.env"
+ok "settings open to everybody are refused" "chmod 644 /etc/greencollar/cert.env; ! $C; chmod 600 /etc/greencollar/cert.env"
+cd /
 fi
 ok "stops at once when nobody plays" "s=\$(date +%s); rc-service greencollar stop; [ \$((\$(date +%s) - s)) -le 8 ] && [ -z \"\$(e)\" ]"
 ok "uninstalls, keeping what is yours" "$P/install.sh uninstall && [ ! -e /opt/greencollar ] && [ ! -e /etc/init.d/greencollar ] && [ -s /etc/greencollar/server.json ] && ! grep -q greencollar /etc/crontabs/root"

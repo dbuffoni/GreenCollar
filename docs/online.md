@@ -93,5 +93,5 @@ Not checked, because there are no accounts: the points and benefits a player say
 | `tests/multiplayer/unit.sh` | messages, certificates, door, lobby, two teams, lost lines, limits, closing down |
 | `tests/multiplayer/play.sh` | two teams of bots at once with dropped lines; a pair through 150 ms and 2% losses, and nine seconds of nothing |
 | `tests/multiplayer/load.sh ENGINE_FOLDER [TEAMS]` | processor, memory and traffic of a packaged server |
-| `tests/multiplayer/alpine.sh PACKAGE ALPINE_ROOTFS.tar.gz` | installer, service, updates, certificates and DNS in a throwaway Alpine |
+| `tests/multiplayer/alpine.sh PACKAGE ALPINE_ROOTFS.tar.gz` | installer, service, updates, and certificates from a test authority in a throwaway Alpine |
 | `tests/test_referee.gd` | honest play is left alone, the rest is not (in `tests/run.sh`) |

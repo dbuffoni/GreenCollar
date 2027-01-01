@@ -12,7 +12,7 @@ die() { say err "$1"; exit 1; }
 
 [ -r "$env_file" ] || die "cannot read $env_file"
 case $(stat -c %a "$env_file") in 600|400) ;; *) die "$env_file must be readable by root only (chmod 600)" ;; esac
-DOMAIN=; EMAIL=; CF_DNS_API_TOKEN=; ACME_SERVER=letsencrypt-staging
+DOMAIN=; EMAIL=; ACME_SERVER=letsencrypt-staging
 . "$env_file"
 case "$DOMAIN" in ''|*[!A-Za-z0-9.-]*) die "DOMAIN is missing or not a name" ;; esac
 mkdir -p "$store" "$tls"
@@ -35,13 +35,11 @@ install_pair() { # certificate, key
 
 if [ "${1:-}" = --install ]; then                          # a certificate from elsewhere: --install FULLCHAIN KEY
   install_pair "$2" "$3"
-else
-  [ -n "$CF_DNS_API_TOKEN" ] || die "CF_DNS_API_TOKEN is missing"
-  export CF_DNS_API_TOKEN
-  if ! lego --log.format text run --accept-tos ${EMAIL:+--email "$EMAIL"} --server "$ACME_SERVER" --dns cloudflare --domains "$DOMAIN" --path "$store" >"$store/last.log" 2>&1; then
-    die "no certificate from $ACME_SERVER: see $store/last.log"
+elif [ "$ACME_SERVER" != none ]; then
+  # port 80 is open only for the seconds in which the authority calls
+  if ! lego --log.format text run --accept-tos ${EMAIL:+--email "$EMAIL"} --server "$ACME_SERVER" --http --domains "$DOMAIN" --path "$store" >"$store/last.log" 2>&1; then
+    die "no certificate from $ACME_SERVER: see $store/last.log (does TCP port 80 of $DOMAIN arrive here?)"
   fi
-  unset CF_DNS_API_TOKEN
   crt=$store/certificates/$DOMAIN.crt; key=$store/certificates/$DOMAIN.key
   [ -s "$crt" ] && [ -s "$key" ] || die "the certificate is not where it should be: $crt"
   cmp -s "$crt" "$tls/fullchain.pem" || install_pair "$crt" "$key"
@@ -51,7 +49,8 @@ fi
 if [ -e "$store/restart" ] && rc-service -q greencollar status >/dev/null 2>&1; then
   urgent=; openssl x509 -noout -checkend 259200 -in "$tls/fullchain.pem" >/dev/null 2>&1 || urgent=1
   if "$server" --health | grep -q ' sessions=0 ' || [ -n "$urgent" ]; then
-    rc-service greencollar restart >/dev/null 2>&1 && rm -f "$store/restart" && say notice "restarted with the new certificate"
+    # 9>&-: the game must not inherit the lock, or no renewal would ever run again
+    rc-service greencollar restart >/dev/null 2>&1 9>&- && rm -f "$store/restart" && say notice "restarted with the new certificate"
   fi
 else
   rm -f "$store/restart"

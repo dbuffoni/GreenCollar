@@ -35,19 +35,18 @@ system_files() {
   s=$here/system
   install -m 0755 "$s/greencollar.initd" /etc/init.d/greencollar
   install -m 0644 "$s/greencollar.logrotate" /etc/logrotate.d/greencollar
-  install -d /usr/local/sbin /etc/local.d
-  install -m 0755 "$s/greencollar-ddns" "$s/greencollar-cert" /usr/local/sbin/
-  printf '#!/bin/sh\n# The address may have changed while the machine was off.\n/usr/local/sbin/greencollar-ddns &\n' >/etc/local.d/greencollar-ddns.start; chmod 0755 /etc/local.d/greencollar-ddns.start
+  install -d /usr/local/sbin
+  install -m 0755 "$s/greencollar-cert" /usr/local/sbin/
   [ -e /etc/conf.d/greencollar ] || install -m 0644 "$s/greencollar.confd" /etc/conf.d/greencollar
-  cron=/etc/crontabs/root; touch "$cron"; sed -i '/greencollar-ddns$/d; /greencollar-cert$/d' "$cron"
-  printf '*/5 * * * * /usr/local/sbin/greencollar-ddns\n17 * * * * /usr/local/sbin/greencollar-cert\n' >>"$cron"
+  cron=/etc/crontabs/root; touch "$cron"; sed -i '/greencollar-cert$/d' "$cron"
+  printf '17 * * * * /usr/local/sbin/greencollar-cert\n' >>"$cron"
   # Alpine rotates once a day: with the limit of 5 MB that is enough for what the server writes
 }
 
 case ${1:-} in
   install)
     verify
-    apk add --no-progress -q ca-certificates curl jq openssl logrotate iproute2 lego openrc busybox-openrc
+    apk add --no-progress -q ca-certificates jq openssl logrotate iproute2 lego openrc busybox-openrc
     getent group greencollar >/dev/null || addgroup -S greencollar
     getent passwd greencollar >/dev/null || adduser -S -D -H -h "$var" -s /sbin/nologin -G greencollar greencollar
     mkdir -p "$base/releases" "$etc/tls" "$var" "$log"
@@ -56,7 +55,7 @@ case ${1:-} in
     chown root:greencollar "$etc" "$etc/tls"; chmod 0750 "$etc" "$etc/tls"
     [ -e "$etc/server.json" ] || install -m 0640 "$here/system/server.json" "$etc/server.json"
     chown root:greencollar "$etc/server.json"; chmod 0640 "$etc/server.json"
-    for f in ddns cert; do [ -e "$etc/$f.env" ] || install -m 0600 "$here/system/$f.env" "$etc/$f.env"; done
+    [ -e "$etc/cert.env" ] || install -m 0600 "$here/system/cert.env" "$etc/cert.env"
     if [ ! -e "$etc/host_access_code" ]; then
       (umask 077; openssl rand -base64 18 >"$etc/host_access_code")
       echo "A new host access code is in $etc/host_access_code: give it only to those who may open lobbies."
@@ -64,13 +63,13 @@ case ${1:-} in
     chown root:greencollar "$etc/host_access_code"; chmod 0640 "$etc/host_access_code"
     system_files
     r=$(place); [ -L "$base/current" ] || point "$r"
-    rc-update -q add greencollar default; rc-update -q add crond default; rc-update -q add local default
+    rc-update -q add greencollar default; rc-update -q add crond default
     rc-service -q crond start >/dev/null 2>&1 || true
     if [ "$(readlink "$base/current")" != "$r" ]; then echo "Another release is in use: ./install.sh update to change it."; fi
     if [ -e "$etc/tls/fullchain.pem" ]; then
       running || rc-service greencollar start
     else
-      echo "Still missing: $etc/cert.env, then greencollar-cert; $etc/ddns.env, then greencollar-ddns; then rc-service greencollar start."
+      echo "Still missing: $etc/cert.env, then greencollar-cert, then rc-service greencollar start."
     fi ;;
   update)
     verify; [ -L "$base/current" ] || die "nothing to update: ./install.sh install"
@@ -105,11 +104,11 @@ case ${1:-} in
   uninstall)
     running && rc-service greencollar stop || true
     rc-update -q del greencollar default 2>/dev/null || true
-    rm -f /etc/init.d/greencollar /etc/logrotate.d/greencollar /usr/local/sbin/greencollar-ddns /usr/local/sbin/greencollar-cert /etc/local.d/greencollar-ddns.start
-    [ ! -f /etc/crontabs/root ] || sed -i '/greencollar-ddns$/d; /greencollar-cert$/d' /etc/crontabs/root
+    rm -f /etc/init.d/greencollar /etc/logrotate.d/greencollar /usr/local/sbin/greencollar-cert
+    [ ! -f /etc/crontabs/root ] || sed -i '/greencollar-cert$/d' /etc/crontabs/root
     rm -rf "$base"
     if [ "${2:-}" = --purge ]; then
-      rm -rf "$etc" "$var" "$log" /var/lib/greencollar-ddns /var/lib/greencollar-acme /etc/conf.d/greencollar
+      rm -rf "$etc" "$var" "$log" /var/lib/greencollar-acme /etc/conf.d/greencollar
       deluser greencollar 2>/dev/null || true; delgroup greencollar 2>/dev/null || true
       echo "Everything is gone."
     else

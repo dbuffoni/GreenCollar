@@ -21,9 +21,10 @@ log_level_in: nolog
 
 [RULES]
 IN ACCEPT -p udp -dport 7777 -log nolog # the game
+IN ACCEPT -p tcp -dport 80 -log nolog # certificate authority; something listens only while it calls
 IN ACCEPT -p icmp -icmp-type fragmentation-needed -log nolog # packets too big for the way
 OUT ACCEPT -dest 192.0.2.1 -p udp -dport 53 -log nolog # resolver, before the private networks are closed
 OUT ACCEPT -dest 192.0.2.1 -p tcp -dport 53 -log nolog
 OUT DROP -dest +private -log nolog # nothing in the house, Proxmox included
-OUT ACCEPT -p tcp -dport 443 -log nolog # Cloudflare, certificates, updates of Alpine
+OUT ACCEPT -p tcp -dport 443 -log nolog # certificates, updates of Alpine
 OUT ACCEPT -p icmp -icmp-type echo-request -log nolog

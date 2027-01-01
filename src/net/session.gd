@@ -240,7 +240,7 @@ func _start(g: Hall.Guest) -> void:
 func _over() -> void:
 	if world == null:
 		return
-	hall.note("info", "shift_over", {"session": tag, "floor": world.level, "won": world.phase == World.P.WIN})
+	hall.note("info", "shift_over", {"session": tag, "floor": world.level, "won": world.phase == World.P.WIN} if not hall.bots else {"session": tag, "sync_ok": world.sync[0], "sync_failed": world.sync[1], "pulls": world.ref.pulls})
 	_dismiss()
 	state = S.LOBBY
 	touched = hall.now
@@ -254,6 +254,7 @@ func _over() -> void:
 func _dismiss() -> void:
 	if world == null:
 		return
+	world.process_mode = Node.PROCESS_MODE_DISABLED
 	world.name = "Left"
 	world.queue_free()
 	world = null

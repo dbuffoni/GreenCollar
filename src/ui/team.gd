@@ -28,6 +28,7 @@ func _ready() -> void:
 	var b := Ui.panel(h, "On this network")
 	var here := addresses()
 	Ui.words(b, "Your computer hosts. Colleagues join at any moment at:\n" + (here if here != "" else "no local network found"), 20, Ui.MUTED)
+	Ui.gap(b)
 	_others.append(Ui.button(b, "Host local game", host.emit))
 	var r := Ui.row(b, 10)
 	ip = LineEdit.new()

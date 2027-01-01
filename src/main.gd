@@ -157,6 +157,10 @@ func _go(where: String) -> void:
 				o.line = line
 				o.making = making
 				o.wear = [my_hero(), my_weapon()]
+				o.network.connect(func() -> void:
+					_shut()
+					_go("settings")
+					(page as Settings).network())
 				_open(o, where))
 			t.cancel.connect(_refused.bind(""))
 			_open(t, where)
@@ -594,6 +598,8 @@ func _drop() -> void:
 	if world:
 		_pause(false)
 		_clock_out()
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()      # not one more word from a world that is over
+		world.process_mode = Node.PROCESS_MODE_DISABLED
 		world.name = "Left"
 		world.queue_free()
 		world = null

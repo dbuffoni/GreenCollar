@@ -33,6 +33,12 @@ func _ready() -> void:
 	tabs[0].grab_focus()
 
 
+## Straight to the page of the line.
+func network() -> void:
+	_turn(3, _network)
+	tabs[3].grab_focus()
+
+
 func _turn(i: int, f: Callable) -> void:
 	for k in tabs.size():
 		tabs[k].theme_type_variation = "Primary" if k == i else ""
@@ -97,7 +103,7 @@ func _network() -> void:
 	_switch(_line(v, "Show the delay"), "latency", false, "Milliseconds to the server, in a corner")
 	_switch(_line(v, "Connection details"), "figures", false, "Everything about the line, for whoever runs the server")
 	var t := _line(v, "")
-	var test := Ui.button(t, "Test the connection", Callable())
+	var test := Ui.button(t, "Test the connection", func() -> void: pass)
 	test.custom_minimum_size.x = 260
 	var said := Ui.words(t, "", 21, Ui.MUTED)
 	said.custom_minimum_size.x = 420
@@ -135,7 +141,7 @@ func _entry(to: Control, what: String, plain: String, hint: String, wide: float)
 
 
 func _switch(to: Control, what: String, plain: bool, why: String) -> void:
-	var b := Ui.button(to, "", Callable())
+	var b := Ui.button(to, "", func() -> void: pass)
 	b.custom_minimum_size.x = 140
 	var show := func() -> void:
 		var on: bool = Save.option(what, plain)

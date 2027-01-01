@@ -120,7 +120,7 @@ func _card(s: Dictionary) -> void:
 	var me := id == line.me
 	var hero: Dictionary = DB.HEROES[clampi(int(s.hero), 0, DB.HEROES.size() - 1)]
 	var arm: Dictionary = DB.WEAPONS[clampi(int(s.weapon), 0, DB.WEAPONS.size() - 1)]
-	Ui.label(v, "Supervisor" if id == int(line.team.boss) else "You" if me else "Colleague", 17, Ui.BLUE, true)
+	Ui.label(v, ("Supervisor (you)" if me else "Supervisor") if id == int(line.team.boss) else "You" if me else "Colleague", 17, Ui.BLUE, true)
 	var n: String = Save.clean(s.name)
 	Ui.label(v, n if n != "" else "No name", 27, Ui.PAPER, true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	Ui.label(v, Balance.RANKS[Balance.rank(int(s.points))][1], 18, Ui.MUTED).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

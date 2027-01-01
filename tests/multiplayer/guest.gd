@@ -1,8 +1,8 @@
 extends Node
 ## Tests only (debug builds, guest= on the command line): a computer that opens or joins an online game by itself and plays it with a bot.
 ## guest=create|join, server=HOST:PORT, ca=FILE, access=CODE, invite=FILE (written by whoever creates, awaited by whoever joins), crew=N (start with N people), called=NAME,
-## drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
-var o := {"guest": "create", "server": "localhost:7777", "ca": "", "access": "correct-horse", "invite": "", "crew": "1", "called": "Bot", "drop": "", "runs": "99"}
+## look=team|create|join|network|lobby|hold: no bot, only that page, for the pictures. drop=S[,S...] (the connection dies at these seconds), runs=N (shifts to play before leaving).
+var o := {"guest": "create", "server": "localhost:7777", "ca": "", "access": "correct-horse", "invite": "", "crew": "1", "called": "Bot", "drop": "", "runs": "99", "look": ""}
 var line: Line
 var drops: Array = []
 var t := 0.0
@@ -36,8 +36,31 @@ func _say(what: String) -> void:
 	print("LINE %s %.1f %s" % [o.called, t, what])
 
 
+func _look() -> void:
+	sat = true
+	var m: Node = get_parent()
+	Save.set_option("server", o.server.get_slice(":", 0))
+	Save.set_option("server_port", int(o.server.get_slice(":", 1)))
+	match o.look:
+		"team": m._go("team")
+		"network":
+			m._go("settings")
+			m.page.network()
+		"create", "join":
+			m._go("team")
+			m.page.online.emit(o.look == "create")
+			m.page.called.text = o.called
+
+
 func _process(dt: float) -> void:
 	t += dt / Engine.time_scale
+	if not sat and t > 0.5 and o.look in ["team", "network", "create", "join"]:
+		_look()
+	if o.look in ["team", "network", "create", "join"]:
+		return
+	if o.look == "hold" and line.team.playing and t > 9.0 and not get_parent().hold:
+		line._gone_for = 31.0
+		get_parent()._lost()
 	if not sat:
 		var code: String = o.access
 		if o.guest == "join":
@@ -61,5 +84,5 @@ func _process(dt: float) -> void:
 				_say("LEFT")
 			elif not line.mate(line.me).get("ready", true):
 				line.say(Wire.READY, [1])
-			elif line.is_boss() and line.team.seats.size() >= int(o.crew):
+			elif line.is_boss() and o.look != "lobby" and line.team.seats.size() >= int(o.crew):
 				line.say(Wire.START)

@@ -3,6 +3,7 @@ extends Control
 ## The way into an online game: a new lobby with the access code of the server, or somebody's invitation. The address of the server is in Settings > Network.
 ## Codes stay in this page: never saved, never shown in clear unless asked.
 signal closed
+signal network                     # to the settings of the line
 
 var line: Line
 var making := true                 # a new lobby; otherwise an invitation
@@ -37,7 +38,8 @@ func _ready() -> void:
 	Ui.label(b, server() if server() != "" else "None yet", 26, Ui.PAPER, true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	seen = Ui.words(b, "", 20, Ui.MUTED)
 	Ui.gap(b)
-	Ui.words(b, "Its address is in Settings, under Network. Your address is only seen by the server.", 20, Ui.MUTED)
+	Ui.words(b, "Your own address is only seen by the server, never by your colleagues.", 20, Ui.MUTED)
+	var set_up := Ui.button(b, "Network settings", network.emit)
 	for x: Control in [a, b]:
 		x.get_parent().custom_minimum_size.y = 350
 	note = Ui.words(body, "", 22, Ui.AMBER)
@@ -50,9 +52,9 @@ func _ready() -> void:
 	_busy(false)
 	line.tested.connect(_answer)
 	if server() == "":
-		seen.text = "Write the address of your server in Settings > Network first."
+		seen.text = "Write the address of your server in the network settings first."
 		go_button.disabled = true
-		back.grab_focus()
+		set_up.grab_focus()
 	else:
 		field.grab_focus()
 		_probe()

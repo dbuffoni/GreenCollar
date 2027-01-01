@@ -93,6 +93,14 @@ func _initialize() -> void:
 		ask(); wait(0.6); ok(w.room.furn[900].toppled, "%s topples" % type)
 	clean(); put("desk", Room.cell_of(o + Vector2(1.0, 0))); ask(); wait(0.6); ok(not w.room.furn[900].toppled and w.room.furn[900].hp == 100.0, "a desk does not, and is not damaged")
 	clean(); put("desk", Room.cell_of(o + Vector2(1.0, 0))); p.grab = 900; ask(PI / 2, 900); wait(0.6); ok(p.grab == 900, "a desk held stays in the hands")
+	clean()
+	var looks := 0                                  # furniture on the last cells of the map: the boot must not look beyond them
+	for c: Vector2i in [Vector2i(4, w.room.h - 1), Vector2i(4, 0), Vector2i(0, 4), Vector2i(w.room.w - 1, 4)]:
+		put("cabinet", c); var body := w.room.area_of(w.room.furn[900])
+		for i in 400:
+			w.kick.meets(body.get_center() + Vector2.from_angle(i * 0.37) * (0.3 + (i % 20) * 0.05), Vector2.from_angle(i * 1.13), 900); looks += 1
+		w.cl_furn_gone(900)
+	ok(looks == 1600, "furniture on the edge of the map can be looked at from every side")
 	clean(); put("cabinet", Room.cell_of(o + Vector2(1.0, 0))); p.teleport(Vector2(w.room.area_of(w.room.furn[900]).position.x - 0.45, w.room.area_of(w.room.furn[900]).get_center().y))
 	p.grab = 900; ask(PI / 2, 900); wait(0.6); ok(w.room.furn[900].toppled and p.grab < 0, "a cabinet held falls, and is let go")
 	print("colleagues")

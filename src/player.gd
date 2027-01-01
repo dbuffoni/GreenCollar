@@ -1103,7 +1103,7 @@ func in_the_way() -> Array[int]:
 
 func _warn() -> void:
 	var who: Array[int] = []
-	if grab < 0:
+	if grab < 0 and not _aim_trap and not treating():     # the weapon is not what the hands are about to use
 		who = in_the_way()
 	line.visible = not who.is_empty()
 	if who.is_empty():

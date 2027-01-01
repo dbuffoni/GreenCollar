@@ -29,6 +29,7 @@ var _t := 0.0                    # seconds in this step
 var _note := {}                  # what a step wants to remember
 var _over := false
 var _mark := MeshInstance3D.new()
+var _arrow := MeshInstance3D.new()
 var _goal := Vector2.INF         # where the marker stands
 var _panel: PanelContainer
 var _head: Label
@@ -38,20 +39,22 @@ var _bar: ProgressBar
 
 
 func _ready() -> void:
-	var c := CylinderMesh.new()
-	c.top_radius = 0.45
-	c.bottom_radius = 0.45
-	c.height = 0.9
-	c.cap_top = false
-	c.cap_bottom = false
-	_mark.mesh = c
-	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ring := TorusMesh.new()                       # a ring on the floor, and an arrow over it
+	ring.inner_radius = 0.48
+	ring.outer_radius = 0.58
+	_mark.mesh = ring
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.2
+	cone.bottom_radius = 0.0
+	cone.height = 0.42
+	_arrow.mesh = cone
+	_mark.add_child(_arrow)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.25, 1.0, 0.55, 0.38)
-	_mark.material_override = m
+	m.albedo_color = Color(0.25, 1.0, 0.55)
+	for n: MeshInstance3D in [_mark, _arrow]:
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mark.visible = false
 	add_child(_mark)
 	_build()
@@ -142,8 +145,8 @@ func _show(s: Dictionary) -> void:
 	_foot.text = MODULES[module].line
 	_mark.visible = _goal != Vector2.INF and _wait <= 0.0
 	if _mark.visible:
-		_mark.position = Vector3(_goal.x, 0.46, _goal.y)
-		_mark.scale = Vector3.ONE * (1.0 if Fx.calm else 1.0 + 0.07 * sin(_t * 5.0))
+		_mark.position = Vector3(_goal.x, 0.03, _goal.y)
+		_arrow.position.y = 1.0 + (0.0 if Fx.calm else 0.12 * sin(_t * 5.0))
 
 
 ## "{kick}" becomes the key of whoever is reading.

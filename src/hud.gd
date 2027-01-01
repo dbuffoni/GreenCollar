@@ -727,7 +727,7 @@ func _diagnose() -> void:
 
 ## What can be done here and now, with the right keys.
 func _hints(m: Player) -> void:
-	var h := _can(m)
+	var h := _can(m).filter(func(d: Array) -> bool: return d[0] == "" or Ui.key(d[0]) != "")      # an action without a key has nothing to suggest
 	var key := str(h) + str(Ui.pad) + str(Controls.opts.glyphs)
 	if key == _hint_of:
 		return
@@ -828,6 +828,7 @@ func _build_help() -> void:
 	help.theme = Ui.theme()
 	add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	help.offset_bottom = -46                # a little higher than the middle: the health stays in view
 	var v := Ui.panel(help, "Controls", true)
 	_halt = Ui.label(v, "", 19, Color("4b6472"), true)
 	_help_col = Ui.col(v, 8)
@@ -842,10 +843,13 @@ func show_help(on: bool) -> void:
 	if on:                                                # written now: the keys may have changed
 		fold()
 		Ui.empty(_help_col)
-		Handbook.keys(_help_col)
-		_help_col.add_child(HSeparator.new())
+		var h := Ui.row(_help_col, 34)
+		Handbook.keys(h)
+		var v := Ui.col(h, 7)
+		v.custom_minimum_size.x = 460
+		Ui.label(v, "House rules", 18, Color("4b6472"), true)
 		for r: String in Handbook.RULES:
-			Ui.words(_help_col, r, 16, Ui.INK)
+			Ui.words(v, r, 16, Ui.INK)
 		Ui.ghost(help)
 	_halt.text = "The game is paused." if world.alone() else "Online, the game goes on: find somewhere safe."
 	reading.emit(on)

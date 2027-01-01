@@ -61,6 +61,7 @@ func think(dt: float) -> Dictionary:
 		return c
 	var near := 99.0
 	var tgt := Vector2.INF
+	var light := false                    # the nearest one is somebody a kick sends away
 	var push := Vector2.ZERO
 	for v in w.hview.items.values():
 		var d: Vector2 = v.pos - p.pos
@@ -70,6 +71,7 @@ func think(dt: float) -> Dictionary:
 		if l < near and w.room.inside(Room.cell_of(v.pos)) and w.room.ray(p.pos, d / maxf(l, 0.01), l) >= l - 0.2:
 			near = l
 			tgt = v.pos
+			light = DB.ZOMBIES[v.type].kick == "small"
 	if tgt != Vector2.INF:
 		c.aim = atan2(tgt.x - p.pos.x, tgt.y - p.pos.y)
 		if near < DB.WEAPONS[p.weapon].range * (0.75 if DB.WEAPONS[p.weapon].range > 5.0 else 1.0):
@@ -80,16 +82,16 @@ func think(dt: float) -> Dictionary:
 	var close: bool = DB.WEAPONS[p.main].has("radius") and near < DB.WEAPONS[p.main].radius + 1.0      # a grenade there would hurt the bot too
 	if close and p.weapon == p.main:
 		c.fire = false
-	c.kick = near < 0.9 + Horde.RADIUS and tgt != Vector2.INF
-	if p.special > 0 and (near < 2.2 and p.hand_slot() < 0 or near > 4.0 and p.hand_slot() >= 0) and _swap_t <= 0.0:      # a bat comes out up close, and goes back
-		_swap_t = 1.0
+	c.kick = near < 0.9 + Horde.RADIUS and light and (p.reloading > 0.0 or p.ammo[p.weapon][0] <= 0)      # the boot buys the time of a reload: with rounds in, shooting is better
+	if p.special > 0 and (near < 2.2 and p.hand_slot() < 0 or near > 2.6 and p.hand_slot() >= 0) and _swap_t <= 0.0:      # a bat comes out up close, and goes back
+		_swap_t = 0.5
 		p.sel = p.hand_slot() if p.hand_slot() >= 0 else Backpack.find(p.bag, "weapon")
 		c.trap = true
 	elif near > 4.5:
 		_bandage(c)
 	var to := w.room.start
 	var loot := _want()
-	if loot >= 0 and near > 2.5:
+	if loot >= 0 and near > (1.2 if w.items[loot].kind == "ammo" and p.left_in(p.main) <= 0 else 2.5):      # with an empty weapon the box is worth the risk
 		to = w.items[loot].pos
 	if fallen and near > 1.5:
 		to = fallen.pos
@@ -103,7 +105,8 @@ func think(dt: float) -> Dictionary:
 	if c.use or w.exit_open and w.phase_t > leave_at and w.in_square(p.pos) and not fallen:
 		mv = Vector2.ZERO
 	elif near < 3.0:
-		mv = (mv * 0.5 + push.normalized()).normalized()
+		var dry: bool = loot >= 0 and w.items[loot].kind == "ammo" and p.left_in(p.main) <= 0      # then the box comes first
+		mv = (mv * (1.5 if dry else 0.5) + push.normalized()).normalized()
 	c.move = mv
 	_still = _still + dt if mv != Vector2.ZERO and p.pos.distance_to(_was) < 0.02 * 60.0 * dt else 0.0
 	_was = p.pos
@@ -182,14 +185,15 @@ func shop(dt: float) -> void:
 		g.rpc_id(1, "sv_done")
 
 
-## Nearest useful item: ammo below half, anything else if the backpack has room.
+## Nearest useful item: ammo as soon as a whole box fits (the cabinet only works on the next one once this is gone), anything else if the backpack has room.
 func _want() -> int:
 	var best := -1
 	var bd := 14.0
+	var dry: bool = p.left_in(p.main) * 5 < Arsenal.most(p.main)      # almost nothing left: the cabinet is worth the walk, wherever it is
 	for i in p.world.items:
 		var it: Dictionary = p.world.items[i]
-		if (it.kind == "ammo" and p.left_in(p.main) * 2 < Arsenal.most(p.main)) or (it.kind != "ammo" and Backpack.gap(p.bag) >= 0 and it.from != p.peer):
-			var d: float = it.pos.distance_to(p.pos)
+		if (it.kind == "ammo" and Arsenal.most(p.main) - p.left_in(p.main) >= DB.WEAPONS[p.main].box) or (it.kind != "ammo" and Backpack.gap(p.bag) >= 0 and it.from != p.peer):
+			var d: float = it.pos.distance_to(p.pos) * (0.3 if it.kind == "ammo" and dry else 1.0)
 			if d < bd:
 				bd = d
 				best = i

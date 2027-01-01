@@ -509,9 +509,12 @@ func _back(msg: String) -> void:
 	_pause(false)
 	if world:
 		_clock_out()
+		world.name = "Left"
 		world.queue_free()
 		world = null
-		get_node("Hud").queue_free()
+		var old := get_node("Hud")
+		old.name = "Gone"                     # the next game may start before this one is really gone
+		old.queue_free()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	menu.visible = true
 	_home()

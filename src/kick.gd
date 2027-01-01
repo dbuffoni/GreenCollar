@@ -102,7 +102,7 @@ func meets(p: Vector2, d: Vector2, id: int) -> Vector2:
 		var e := d.rotated(turn)
 		var l := w.room.gap(p, e, Balance.KICK.reach + 0.06)
 		var q := p + e * (l + 0.08)
-		if l < Balance.KICK.reach and a.grow(0.03).has_point(q) and w.room.owner_id[w.room.idx(Room.cell_of(q))] == id:
+		if l < Balance.KICK.reach and a.grow(0.03).has_point(q) and w.room.inside(Room.cell_of(q)) and w.room.owner_id[w.room.idx(Room.cell_of(q))] == id:
 			at = q
 			break
 	return at

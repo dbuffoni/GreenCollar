@@ -66,7 +66,7 @@ func _keys() -> void:
 static func keys(to: Node) -> void:
 	var g := GridContainer.new()
 	g.columns = 3
-	g.add_theme_constant_override("h_separation", 36)
+	g.add_theme_constant_override("h_separation", 24)
 	g.add_theme_constant_override("v_separation", 9)
 	to.add_child(g)
 	for t: String in ["", "Keyboard and mouse", "Gamepad"]:

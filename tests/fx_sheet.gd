@@ -6,7 +6,7 @@ const H := 300
 class Still extends Bot:
 	var fire := false
 	func think(_dt: float) -> Dictionary:
-		return {"move": Vector2.ZERO, "fire": fire, "fire_just": fire, "sprint": false, "use": false, "use_just": false, "rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
+		return {"move": Vector2.ZERO, "fire": fire, "fire_just": fire, "sprint": false, "use": false, "use_just": false, "rotate": false, "kick": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
 
 func _initialize() -> void:
 	root.unfocusable = true                   # does not steal keys from whoever is working
@@ -40,7 +40,7 @@ func _initialize() -> void:
 		w.phase_t = 0.0
 		w.fx.clear(); w.horde.list.clear(); w.hview.clear()
 		p.teleport(o); p.aim_yaw = PI / 2
-		p.bag.clear(); w.cam.size = 6.0; w.cam_target = 0.35; w.cam_yaw = 0.35
+		p.bag = [[], [], []]; w.cam.size = 6.0; w.cam_target = 0.35; w.cam_yaw = 0.35
 		var wi := -1
 		for i in DB.WEAPONS.size():
 			if DB.WEAPONS[i].id == id: wi = i

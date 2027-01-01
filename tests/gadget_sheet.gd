@@ -9,7 +9,7 @@ var o: Vector2
 
 class Still extends Bot:
 	func think(_dt: float) -> Dictionary:
-		return {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false, "rotate": false, "topple": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
+		return {"move": Vector2.ZERO, "fire": false, "fire_just": false, "sprint": false, "use": false, "use_just": false, "rotate": false, "kick": false, "reload": false, "trap": false, "ability": false, "aim": PI / 2}
 
 
 func wait(s: float) -> void:

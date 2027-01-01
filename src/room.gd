@@ -24,6 +24,7 @@ var themes := PackedInt32Array()       # theme of every room
 var walls: Array[Dictionary] = []      # inner walls {vert, at, a, b, doors:[first cell of the gap]}
 var items: Array[Dictionary] = []      # starting items {kind, type, pos}
 var start := Vector2.ZERO
+var depot := {}                        # the ammunition cabinet: {c, size, pos, dir, out (where the box lands)}
 var _clear: Array[Rect2i] = []         # areas without furniture at the start (gaps)
 var dist := PackedInt32Array()
 var next := PackedInt32Array()
@@ -65,6 +66,9 @@ func _layout(rng: RandomNumberGenerator) -> void:
 			entries.append(e)
 	for c in _front_cells(exit, 3):
 		reserved[idx(c)] = 1
+	_depot()
+	if depot.is_empty():
+		return
 	var id := 1
 	themes.clear()
 	var th := _shuffled(rng, DB.THEMES.size())
@@ -72,13 +76,49 @@ func _layout(rng: RandomNumberGenerator) -> void:
 		themes.append(th[i % th.size()])
 		id = _furnish(rng, id, rooms[i], DB.THEMES[themes[i]])
 	start = nearest_free(Vector2(rooms[order[1]].get_center()) * CELL)
-	# items: something secondary in every room but the first, and ammo in two of them
+	# items: something secondary in every room but the first
 	var away := order.filter(func(i: int) -> bool: return i != order[1])
 	for i: int in away:
 		var s := DB.secondary(rng, level)
 		_item(rng, rooms[i], s[0], s[1])
-	for k in Arsenal.BOXES:
-		_item(rng, rooms[away[k % away.size()]], "ammo", 0)
+
+
+## The ammunition cabinet: against a wall as near as possible to the middle of the floor, away from doors and gaps, with room in front.
+## It is part of the building: its cells count as wall, so nobody moves it and nobody breaks it.
+func _depot() -> void:
+	depot = {}
+	var mid := Vector2(w, h) * 0.5
+	var best := INF
+	for r in rooms:
+		for s in 4:
+			var d := DIRS[s]
+			var along := absi(d.y) == 1
+			for t in range(2, (r.size.x if along else r.size.y) - 4):
+				var c := r.position + (Vector2i(t, 0 if s == 0 else r.size.y - 1) if along else Vector2i(0 if s == 1 else r.size.x - 1, t))
+				var size := Vector2i(2, 1) if along else Vector2i(1, 2)
+				var far := (Vector2(c) + Vector2(size) * 0.5).distance_to(mid)
+				var free := Rect2i(c, size).merge(Rect2i(c + d * 3, size)).grow_individual(int(along), int(not along), int(along), int(not along))
+				if far < best and _solid(c - d) and _solid(c - d + size - Vector2i.ONE) and not _busy(free):
+					best = far
+					var at := (Vector2(c) + Vector2(size) * 0.5) * CELL
+					depot = {"c": c, "size": size, "pos": at, "dir": Vector2(d), "out": at + Vector2(d) * 0.75, "free": free}
+	if depot.is_empty():
+		return
+	for y in depot.size.y:
+		for x in depot.size.x:
+			kind[idx(depot.c + Vector2i(x, y))] = WALL
+			owner_id[idx(depot.c + Vector2i(x, y))] = -2
+	_clear.append(depot.free)
+
+
+func _solid(c: Vector2i) -> bool:
+	return not inside(c) or kind[idx(c)] == WALL
+
+
+## Is this part of a gap, or in front of an entrance?
+func _busy(r: Rect2i) -> bool:
+	return _clear.any(func(z: Rect2i) -> bool: return z.intersects(r)) or (entries + [exit]).any(func(o: Dictionary) -> bool:
+		return _front_cells(o, 4).any(func(c: Vector2i) -> bool: return r.grow(1).has_point(c)))
 
 
 func _shuffled(rng: RandomNumberGenerator, n: int) -> Array:      # Array.shuffle would not use the floor seed
@@ -245,13 +285,14 @@ func _try(id: int, type: String, c: Vector2i, rot: int) -> int:
 
 ## From the exit every entrance, room and item can be reached without moving or breaking anything.
 func _playable() -> bool:
-	if exit.is_empty() or entries.size() < 3 or rooms.size() < 4 or furn.size() < 14:
+	if exit.is_empty() or depot.is_empty() or entries.size() < 3 or rooms.size() < 4 or furn.size() < 14:
 		return false
 	compute_flow([cell_of(exit.pos + exit.dir * 0.75)], true)
 	var pts: Array = [start]
 	for e in entries: pts.append(e.pos + e.dir * 0.25)
 	for r in rooms: pts.append(nearest_free(Vector2(r.get_center()) * CELL))
 	for i in items: pts.append(i.pos)
+	pts.append(depot.out)
 	for p: Vector2 in pts:
 		var c := idx(cell_of(p))
 		if dist[c] >= UNREACHED:

@@ -27,10 +27,10 @@ func fire(id: String) -> void:
 	var i := DB.weapon(id)
 	var d := DB.WEAPONS[i]
 	if d.has("rank"): w.arsenal.kit[1] = {"main": i, "ammo": [5, 0]}
-	elif d.has("melee"): w.backpack.bags[1] = [["weapon", i, 20]]
+	elif d.has("melee"): w.backpack.bags[1] = [Backpack.item("weapon", i, 20), [], []]
 	var dirs := PackedVector2Array()
 	for k in d.pellets: dirs.append(Vector2(1, 0))
-	w.sv_fire(i, o, dirs)
+	w.sv_fire(i, o, dirs, w.backpack.bags[1][0][3] if d.has("melee") else 0)
 
 func _initialize() -> void:
 	seed(4)

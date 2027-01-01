@@ -387,6 +387,28 @@ def table():      # 5x2, meeting table
 
 
 # ---------- on the walls: back at y 0, middle at the origin ----------
+def dispenser():  # the ammunition cabinet, 2x1: part of the building
+    box((0, .020, .900), (.980, .440, 1.740), "olive", .012); box((0, .020, .030), (1.000, .470, .060), "gun", .006); box((0, .020, 1.785), (1.000, .470, .040), "gun", .008)
+    box((0, -.2030, 1.560), (.900, .012, .250), "gun", .004); box((0, -.2100, 1.560), (.880, .004, .230), "yellow", .002); label("AMMUNITION", (0, -.2126, 1.575), .1180, "ink", 1, "Y"); label("ONE BOX PER PERSON PER CATASTROPHE", (0, -.2126, 1.478), .0330, "ink", 1, "Y")
+    stripes((0, -.2040, 1.395), (.900, .010, .050), n=14)
+    box((-.150, -.2040, 1.130), (.560, .012, .400), "gun", .006); box((-.150, -.2110, 1.130), (.520, .004, .360), "hole", 0)      # the window on the stock
+    for r in range(2):
+        for c in range(3): box((-.325 + c * .175, -.1850, 1.020 + r * .180), (.150, .060, .130), "olive", .004); box((-.325 + c * .175, -.2150, 1.020 + r * .180), (.090, .002, .050), "paper", 0)
+    for z in (.945, 1.125): box((-.150, -.2160, z), (.530, .008, .008), "bright", .001)
+    box((.295, -.2050, 1.130), (.250, .014, .400), "file", .005); box((.295, -.2130, 1.235), (.205, .004, .120), "screen", 0)      # screen: the seconds are written by the game
+    rod((.295, -.2160, 1.075), .042, .020, "red", "Y", 24); rod((.295, -.2150, 1.075), .054, .010, "gun", "Y", 24); label("DO NOT SHAKE", (.295, -.2130, .990), .0220, "red", 1, "Y")
+    box((0, -.2060, .640), (.700, .020, .440), "gun", .010); box((0, -.2170, .640), (.600, .004, .340), "hole", 0)               # the mouth
+    for x in (-.322, .322): box((x, -.2240, .640), (.036, .018, .380), "bright", .004)
+    plate([(-.300, .470), (-.300, .452), (.300, .452), (.300, .470)], .170, "steel", .003, .004, at=(0, -.285, 0), axis="Y")
+    for i in range(5): rod((-.240 + i * .120, -.285, .4745), .008, .150, "bright", "Y", 12)
+    box((0, -.2060, .250), (.820, .012, .260), "tin", .004); label("PLEASE QUEUE", (0, -.2126, .300), .0560, "ink", 1, "Y"); label("THE DEAD HAVE PRIORITY", (0, -.2126, .215), .0330, "red", 1, "Y")
+    for s in (-1, 1):
+        for i in range(8): box((s * .4905, .06, 1.20 + i * .030), (.003, .220, .012), "hole", 0)
+    for x in (-.455, .455):
+        for z in (.110, 1.700): rod((x, -.2030, z), .013, .008, "steel", "Y", 8)
+    rod((0, .020, 1.825), .060, .040, "gun", "Z", 24); tag((-.4905, -.05, .80), -1, "X", 2.0)
+
+
 def _frame(w, h, m, d=.026, k=.026):
     for s in (-1, 1): box((s * (w - k) / 2, -d / 2, 0), (k, d, h), m, .003); box((0, -d / 2, s * (h - k) / 2), (w - k * 2, d, k), m, .003)
     box((0, -.004, 0), (w - k, .008, h - k), "poly", 0)
@@ -491,7 +513,7 @@ def wall_fuses():
     for x in (-.17, 0, .17): rod((x, -.055, .395), .018, .060, "tin", "Z", 12)
 
 
-ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, door, door_frame, exit_frame, doorway]
+ALL = [desk, desk_b, bookshelf_b, partition_b, chair, cabinet, bookshelf, copier, sofa, plant, partition, rack, counter, fridge, table, dispenser, door, door_frame, exit_frame, doorway]
 WALL = [wall_clock, wall_whiteboard, wall_synergy, wall_resilience, wall_employee, wall_notices, wall_vent, wall_alarm, wall_tv, wall_menu, wall_socket, wall_fuses]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); print("device", use_gpu()); gearlib.SCALE[:] = [3.0, 1]

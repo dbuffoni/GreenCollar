@@ -27,6 +27,7 @@ Godot 4.8 (GDScript) + Blender.
     source ~/Dev/AssetPipeline/env.sh
     $GODOT --path .                      # menu: play alone, host, join (UDP port 27800)
     tests/run.sh                         # all the tests without graphics, in parallel
+    tests/one.sh kick medic "gadgets a"  # only these
     tests/play.sh ; tests/four.sh        # network games played by bots: pairs, and four players
     tests/balance.sh 1 1 1 10            # difficulty: players, floor, seconds of siege before leaving, games
     tests/balance.sh 1 5 1 10 "" sniper  # the same with a weapon; from floor 2 on bots start with the vouchers of the floors below
@@ -42,20 +43,27 @@ Check sheets, saved as pictures:
     $GODOT --fixed-fps 60 --path . -s res://tests/siege_sheet.gd -- sheet.png cabinet                 # barricades
     $GODOT --fixed-fps 60 --path . -s res://tests/stance_sheet.gd -- hero=P03 sheet.png               # weapons in a character's hands
     $GODOT --windowed --disable-vsync --resolution 1280x720 --path . -s res://tests/gadget_sheet.gd -- FOLDER forms|effects   # gadgets
+    $GODOT --fixed-fps 60 --windowed --disable-vsync --resolution 1280x720 --path . -s res://tests/act_sheet.gd -- sheet.png kick|self|mate   # kick and first aid on every character
     $GODOT --path . -s res://tests/gallery.gd -- picture.png                                          # weapons and traps
     $GODOT --path . -s res://tests/staff_group.gd -- sheet.png                                        # all the zombies in a row
 
-| action | keyboard and mouse | gamepad |
+The standard keys; every one can be changed in *Settings*, and the hints on screen, the handbook and the training always show the ones in use.
+
+| action | keyboard and mouse | controller (Action / Classic where it differs) |
 |---|---|---|
-| move / run / aim and shoot | WASD / Shift / mouse | sticks and right trigger |
-| grab furniture, revive, swap weapon | E | see H in the game |
-| rotate furniture held, or reload | R | |
-| topple a cabinet, bookshelf, fridge or server | F | |
-| bomb, trap or melee weapon of the backpack: hold to aim, release to use it / change item | G or right button / T | left trigger / D-pad down |
-| main weapon / revolver, view, zoom | 1 / 2 (Tab toggles), Q and C, wheel | B |
-| active ability / choose a card | Space / 1-3 | |
-| done barricading | Enter | D-pad left |
-| help, pause: alone, both stop the game | H, Esc | Back, Start |
+| move / run / aim and shoot | WASD or arrows / Shift / mouse | left stick / LB (L3) / right stick and RT |
+| grab or release furniture, exchange an item, revive (hold) | E | A |
+| reload, or rotate the furniture held | R | X |
+| kick: push a small zombie back, topple a cabinet, bookshelf, fridge or server | F | B (Y) |
+| backpack item: hold to aim, release to use / cancel | right button or G / Esc | LT / B |
+| next item / slots 1, 2 and 3 | T / 1, 2, 3 | Y (D-pad down) |
+| active ability / choose a card | Space / 1-3 | RB (L3 is run, R3 the ability) |
+| turn the view / zoom | Q and C / wheel | D-pad (LB and RB) |
+| signal: tap to mark, hold for the wheel / team status | middle button / Tab | hold View / tap View |
+| done barricading | Enter | R3 (D-pad left) |
+| controls, pause: alone, both stop the game | H or F1, Esc | Menu |
+
+F3 frame rate, F12 a picture in `user://screenshots`. With `-- dev` also F4 network, F5 simulation, F6 grid and paths.
 
 ## Rules
 The numbers behind phases, horde, exit, points, career and benefits are all in **`src/balance.gd`**.
@@ -86,7 +94,7 @@ gets one at random. Cards last for one run.
 cleared and are lost if the team falls. They build a career of seven ranks; every promotion gives one small benefit, redistributed freely from the profile.
 
 **Staff archive** (`save.gd`, `register.gd`, `profile.gd`). Up to four people on one computer, each with a name, career, choices and record of service. The first
-start asks for a name, then shows the orientation film; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
+start asks for a name, then shows the orientation film and offers the training; with several people the game asks who is clocking in. It is a small database in `user://save_staff.cfg`, on this computer only: every
 write goes to a new file that then takes the place of the old one, which stays as a copy and is used if the file is damaged. Online, colleagues see the name only.
 `Save.newcomer()` is true until somebody has finished a run or cleared a floor. The film (`src/ui/film.gd`) is `assets/film/intro.ogv` (Ogg Theora, the only video Godot plays): it is **not in the repository**, and without it the game
 goes straight to the menu. What must be shown once (film, training) goes in `Save.ONCE`: ask
@@ -109,13 +117,22 @@ Diagonals are real steps, a piece pushed against a wall next to a doorway slips 
 longer. They walk around furniture while there is another way, otherwise they break it; chairs and plants get trampled, with a stumble.
 
 **Weapons and traps.** The main weapon is chosen before the run among those the career has unlocked, and stays for the whole run;
-the revolver has infinite ammo and takes over when the other is empty, until an ammo box is found (two per floor, one kind for every weapon). The host counts the rounds
-(`arsenal.gd`), players predict them. The backpack (`backpack.gd`)
-has three places for bombs, traps and what breaks (bat, axe, extinguisher). Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`).
+the revolver has infinite ammo, takes over by itself when the other is empty and goes back as soon as there are rounds: no key changes weapon. The host counts the rounds
+(`arsenal.gd`), players predict them. Ordinary ammunition comes only from the **cabinet** of the floor (`dispenser.gd`, `Room.depot`): one box at a time, the next after
+`Balance.REFILL` seconds of siege (40 alone, 15 with four). The **backpack** (`backpack.gd`) has three fixed places for bombs, traps, first aid kits and what breaks (bat, axe, extinguisher); equal items
+take one place each, nothing ever shifts, and every item has a number, so the host knows exactly which one is used or exchanged. Bombs (`bombs.gd`) leave patches on the floor (`zones.gd`).
 Every floor cleared pays a stationery voucher (`shop.gd`): gadgets for the main weapon (`gadgets.gd`, all 48 in one table; `src/kits/` has one file per weapon with what they do, on the host only; `gadget_fx.gd` and
 `final_form.gd` what is seen), their second level, the final form, or a refill. What a gadget does never triggers another gadget. Every weapon has its
 own rhythm (`burst`, `gap`, `spin` in `db.gd`; `tests/test_fire.gd` prints shots and damage per second). Melee has a short reach but is very strong: every
 third bat hit in a row counts double. Water carries shocks, oil catches fire. Alone, you get back up once per floor.
+
+**The kick** (`kick.gd`, `Balance.KICK`): no damage, one target, 1.2 m, one a second. Small zombies (`"kick"` in `DB.ZOMBIES`) go back 2 m unless something is in the way, medium ones stagger, heavy ones do not move.
+The host decides at the moment of impact. Colleagues are never moved. **First aid kits** (`medic.gd`, `Balance.AID`): one per player on every floor; 30 health in 2.5 s, to oneself or to somebody within 1.5 m.
+A blow, the distance or the cancel key interrupt the treatment, and the kit is used up only at the end. **Signals** (`pings.gd`): a mark for five seconds, one a second per player.
+
+**Training** (`training.gd`, `induction.gd`): seven modules on a floor that is always the same (`Training.SEED`), with the real game and `World.drill` on: no clock, no arrivals, nothing reaches the career.
+Newcomers are invited after the film; who stops halfway goes on from that module, who finishes or skips is not asked again until `Save.EDITION` is raised. It is always in the portal and the handbook.
+A module is a list of steps (what to say, when it is done): `tests/test_training.gd` plays them all.
 
 **Things that explode** (`boom` in `DB.FURN`, `DB.PILE`; `tests/test_boom.gd`): a copier takes 5 revolver shots, a server 10 with a bigger blast, an
 extinguisher one. Extinguishers close together go off together and add up. They hurt players too.
@@ -190,6 +207,8 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `horde_view.gd` + `horde.gdshader` one MultiMesh per body, with animations baked into a texture (`horde_body.gd`, `horde_baker.gd`).
 - `staff.gd` effects of the special actions: pools, thrown furniture, grabs, firings, the guard's shots.
 - `arsenal.gd` main weapons and ammo; `locker.gd` the catalogue and their choice in the menu.
+- `controls.gd` every command: keys of both devices, contexts, conflicts, names on screen. Nothing else reads a key of the game: ask `Controls.just("kick")`, write `Ui.key("kick")`. `src/ui/bindings.gd` is its page in the settings.
+- `kick.gd`, `medic.gd`, `dispenser.gd`, `pings.gd`, `training.gd`; `marker.gd` the sign under what the hints talk about.
 - `backpack.gd`, `bombs.gd`, `zones.gd`, `friendly.gd` (what players do to each other).
 - `player.gd`, `bot.gd`; `aim_modifier.gd`, `grip_modifier.gd` (hands on furniture), `stance_modifier.gd` (how each weapon is held).
 - `walls.gd`, `wall.gdshader`, `floor.gdshader` finish of each room (`low`, `high`, `finish`, `cover`, `rug` in `DB.THEMES`), what hangs on the walls (`wall_*` in `make_props.py`) and the map of their damage. Damage is looks only: walls always stop everyone. Pictures: `tests/test_walls.gd -- FOLDER`, with a window.
@@ -197,17 +216,17 @@ animation up close with their props, and P photographs the scene into `GreenColl
 - `src/ui/` the look (`ui.gd`: colours, font, theme and the pieces of every page) and the pages: `portal.gd` main menu, `team.gd`, `handbook.gd`, `settings.gd`, `break.gd` pause, `film.gd`, `directory.gd`
   (the zombies, one record at a time as their floor is reached), `showcase.gd` (one 3D model on a small stage), `thumb.gd` (a photo of one),
   `results.gd` (floor cleared and cards), `verdict.gd` (end of a run; alone it waits for a choice, online the next run starts after `Balance.ENDING_SECS`). `hud.gd` is only
-  what is on screen during a shift; its hints follow the hands in use (`Ui.pad`, `Ui.key`). F3 shows frame rate and simulation time. "Reduce flashes" is `Fx.calm`.
+  what is on screen during a shift; its hints follow the hands in use (`Ui.pad`, `Ui.key`). `wheel.gd` the wheel of signals, `status.gd` the team. "Reduce flashes" is `Fx.calm`.
   A page has a `closed` signal and opens with `Main._open`. While a menu is open `World.hushed()` keeps commands from the character.
   Font: Lato, SIL Open Font License (`assets/fonts/OFL.txt`).
 
 ## Assets from AssetPipeline
-- **Breaking glass and office equipment** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.
+- **Breaking glass, office equipment, kicks, first aid and the ammunition cabinet** (`assets/sfx/gc_own`): `$KPY -I tools/make_sounds.py assets/sfx/gc_own`, synthesised, no samples.
 - **Gadget icons** (`assets/gadgets.png`): `$KPY -I tools/make_icons.py assets/gadgets.png`, one white drawing per gadget, coloured by the interface.
 - **Furniture:** `$BLENDER -b --factory-startup -P tools/blender/make_props.py -- assets/props [name ...]`. Outer sizes must not change (hands, collisions and toppling use them). `desk_b`, `bookshelf_b` and `partition_b` are second versions of the same size (`RoomView.TWIN`).
 - **Weapons, traps, bombs, ammo and the parts gained with the fourth gadget:** `$BLENDER -b --factory-startup -P tools/blender/make_gear.py -- assets/props [name ...]`. Shapes and materials are in `gearlib.py`; every object gets its own baked texture. In the `.import` file of a new one set `gltf/embedded_image_handling=2`, so the texture stays inside the model and compressed. To look at them up close: `tests/gear_sheet.gd`.
 - **Animations** (Kimodo): choose the sample in `animations/selection.json`. Players start in `work/gc_marine` and are imported with
-  `tools/anims/import_anims.sh marine|p02_curling|...` (`tests/anim_sheet.gd` makes the check sheet); zombies start in `work/gc_infected`, `gc_staff`, `gc_gaits`
+  `tools/anims/import_anims.sh marine|p02_curling|...` (`tests/anim_sheet.gd` makes the check sheet). After importing, `ground.gd`, and for the kick `tools/anims/plant.gd`, which keeps the standing foot still; zombies start in `work/gc_infected`, `gc_staff`, `gc_gaits`
   and `gc_hits` and are baked with `tools/anims/bake_staff.sh`. Approved packages are never touched.
 - **Sounds** are built there with `--only package`, then the folder inside each group's `godot/` is copied into `assets/sfx/` under the name used here:
   `packages/sfx/gc_armi` → `gc_weapons`, `packages/sfx/gc_zombi` → `gc_zombies`, `packages/sfx/gc_mondo` → `gc_world`, `packages/sfx/gc_staff` → `gc_staff`.

@@ -3,7 +3,6 @@ extends Node
 ## Main weapons and their ammo. The host counts the rounds; each player predicts its own, so shooting never waits for the network.
 ## Child of World, named "Arsenal".
 const LOW := 10.0            # seconds of fire left below which the counter turns red
-const BOXES := 2             # ammo boxes in the rooms of every floor
 
 var w: World
 var _gave := {}              # server: peer -> instant of the last gift
@@ -61,12 +60,12 @@ func begin(q: int) -> void:
 	kit[q] = {"main": p.main, "ammo": full(p.main, p.mag_of(p.main))}
 
 
-## A shot was asked for: is there a round for it? Counts it.
-func spend(q: int, wpn: int) -> bool:
+## A shot was asked for: is there a round for it? Counts it. number: which melee weapon of the backpack is in hand.
+func spend(q: int, wpn: int, number := 0) -> bool:
 	if wpn == 0 or not kit.has(q):
 		return wpn == 0 or w.god
 	if wpn != kit[q].main:
-		return w.backpack.wear(q, wpn) or w.god
+		return w.backpack.wear(q, wpn, number) or w.god
 	var a: Array = kit[q].ammo
 	if a[0] <= 0:
 		if not w.god:

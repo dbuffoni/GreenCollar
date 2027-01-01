@@ -47,7 +47,7 @@ const GLASS_TIME := 75.0      # seconds a single zombie takes to knock the glass
 const DOOR_HELD := 0.28      # a door propped by furniture gives way at this speed
 const TOPPLED_LEN := 4      # cells taken by tall furniture once it is on the ground
 
-## The first is always there: infinite reserve (-1). rank: main weapon, chosen before the run and unlocked by the career (Arsenal); box: rounds in an ammo box.
+## The first is always there: infinite reserve (-1). rank: main weapon, chosen before the run and unlocked by the career (Arsenal); box: rounds in a box from the ammunition cabinet.
 ## melee: temporary weapon found in the rooms, it breaks after mag uses. reserve does not include the magazine. walk: speed while shooting.
 ## lvl: from floor. mode: absent = bullet; cone = jet; melee = arc in front; blast = explosion; chain = chain lightning.
 ## Rhythm: burst + gap = a volley of n shots gap apart, then a pause of rate; spin = how many times slower it starts, before spinning up.
@@ -107,9 +107,14 @@ const BOMBS: Array[Dictionary] = [
 	{"id": "toner", "name": "Toner Bomb", "lvl": 3, "radius": 2.0, "zone": "toner", "tip": "a cloud that slows them down, and burns"},
 ]
 
+## Carried in the backpack and used on oneself or on a colleague (Medic). Never part of the ordinary supplies: every floor has its own, one for each player.
+const MEDS: Array[Dictionary] = [
+	{"id": "firstaid", "name": "First Aid Kit", "tip": "hold to choose who, release to treat"},
+]
+
 ## start: how many at the start of a game. charges: how many times it triggers (0 = always). kind decides the behaviour in world.gd.
 const TRAPS: Array[Dictionary] = [
-	{"id": "electric", "kind": "area", "as": 6, "name": "Electric Floor", "size": Vector2i(2, 2), "start": 1, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
+	{"id": "electric", "kind": "area", "as": 6, "name": "Electric Floor", "size": Vector2i(2, 2), "start": 0, "charges": 14, "period": 0.9, "dmg": 24.0, "stun": 0.8, "lvl": 1},
 	{"id": "mine", "kind": "mine", "name": "Stapler Mine", "size": Vector2i(1, 1), "start": 1, "charges": 1, "radius": 2.4, "dmg": 150.0, "kb": 7.0, "lvl": 1},
 	{"id": "water", "kind": "area", "name": "Water Puddle", "size": Vector2i(3, 3), "start": 0, "charges": 0, "period": 0.3, "dmg": 0.0, "slow": 0.6, "lvl": 1},
 	{"id": "oil", "kind": "area", "as": 7, "name": "Printer Oil", "size": Vector2i(3, 3), "start": 0, "charges": 22, "period": 0.8, "dmg": 2.0, "stun": 0.9, "lvl": 1},
@@ -146,31 +151,32 @@ static func random_of(list: Array[Dictionary], rng: RandomNumberGenerator, level
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
-const DROP_CHANCE := 0.04   # chance of a zombie dropping something: half ammo, half secondary items
+const DROP_CHANCE := 0.04   # chance of a zombie looking for something in its pockets: half the time it is a secondary item, otherwise nothing
 const MELEE_SHARE := 0.10   # of the secondary items
 
 ## w: spawn weight; lvl: debut floor, one new type per floor (Shift.roster decides who is really in tonight); ramp: extra weight per minute of siege. brk: damage to furniture. kb: how far it is pushed back.
+## kick: what a boot does (Kick): small = sent back two metres, medium = staggers, heavy = does not notice.
 ## body: model in assets/characters/staff. act: [length, wait between two actions, moment the action takes effect] (see Horde._special).
 const ZOMBIES: Array[Dictionary] = [
-	{"id": "clerk", "body": "z07_clerk", "name": "Clerk", "line": "Works just like before. Nobody has noticed the difference.", "tip": "", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 10.0, "lvl": 1, "ramp": 0.0},
-	{"id": "junior", "body": "z04_junior", "name": "Junior Developer", "line": "Running to a meeting from three weeks ago.", "tip": "Jumps over desks and low barricades", "act": [0.95, 2.0, 1.0],
+	{"id": "clerk", "kick": "small", "body": "z07_clerk", "name": "Clerk", "line": "Works just like before. Nobody has noticed the difference.", "tip": "", "hp": 70.0, "speed": 1.25, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 10.0, "lvl": 1, "ramp": 0.0},
+	{"id": "junior", "kick": "small", "body": "z04_junior", "name": "Junior Developer", "line": "Running to a meeting from three weeks ago.", "tip": "Jumps over desks and low barricades", "act": [0.95, 2.0, 1.0],
 		"hp": 45.0, "speed": 3.5, "dmg": 7.0, "clip": "sprint", "clip_speed": 5.0, "scale": 1.0, "w": 0.9, "lvl": 1, "ramp": 2.0},
-	{"id": "crawler", "body": "", "name": "Crawler", "line": "", "tip": "", "hp": 40.0, "speed": 0.9, "dmg": 8.0, "clip": "walk", "clip_speed": 0.6, "scale": 0.97, "w": 1.0, "lvl": 2, "ramp": 0.0},
-	{"id": "janitor", "body": "z08_janitor", "name": "Janitor", "line": "They denied him a trolley for the furniture. Now he throws it.", "tip": "Lifts furniture and throws it at you", "act": [2.4, 8.0, 0.62],
+	{"id": "crawler", "kick": "medium", "body": "", "name": "Crawler", "line": "", "tip": "", "hp": 40.0, "speed": 0.9, "dmg": 8.0, "clip": "walk", "clip_speed": 0.6, "scale": 0.97, "w": 1.0, "lvl": 2, "ramp": 0.0},
+	{"id": "janitor", "kick": "heavy", "body": "z08_janitor", "name": "Janitor", "line": "They denied him a trolley for the furniture. Now he throws it.", "tip": "Lifts furniture and throws it at you", "act": [2.4, 8.0, 0.62],
 		"hp": 420.0, "speed": 1.0, "dmg": 22.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.16, "w": 0.35, "lvl": 3, "ramp": 0.35, "brk": 4.0, "kb": 0.25},
-	{"id": "manager", "body": "z03_manager", "name": "Manager", "line": "Swallowed criticism for years. Now it's all coming out.", "tip": "Vomits acid and explodes: keep your distance", "act": [2.0, 7.0, 0.5],
+	{"id": "manager", "kick": "medium", "body": "z03_manager", "name": "Manager", "line": "Swallowed criticism for years. Now it's all coming out.", "tip": "Vomits acid and explodes: keep your distance", "act": [2.0, 7.0, 0.5],
 		"hp": 110.0, "speed": 1.0, "dmg": 8.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.06, "w": 0.7, "lvl": 5, "ramp": 0.4, "boom": 2.3},
-	{"id": "director", "body": "z02_director", "name": "Director", "line": "Motivates her team by screaming.", "tip": "Calls and enrages everyone nearby", "act": [1.9, 8.0, 0.4],
+	{"id": "director", "kick": "medium", "body": "z02_director", "name": "Director", "line": "Motivates her team by screaming.", "tip": "Calls and enrages everyone nearby", "act": [1.9, 8.0, 0.4],
 		"hp": 70.0, "speed": 1.4, "dmg": 6.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.4, "lvl": 8, "ramp": 0.2},
-	{"id": "ceo", "body": "z01_ceo", "name": "CEO", "line": "Fires people.", "tip": "Whoever is fired has the whole horde after them", "act": [2.0, 9.0, 0.4],
+	{"id": "ceo", "kick": "heavy", "body": "z01_ceo", "name": "CEO", "line": "Fires people.", "tip": "Whoever is fired has the whole horde after them", "act": [2.0, 9.0, 0.4],
 		"hp": 2600.0, "speed": 1.7, "dmg": 34.0, "clip": "walk", "clip_speed": 1.1, "scale": 1.42, "w": 0.0, "lvl": 99, "ramp": 0.0, "brk": 8.0, "kb": 0.05},
-	{"id": "guard", "body": "z10_guard", "name": "Security Guard", "line": "Was supposed to stop strangers. No longer recognises anyone.", "tip": "Shoots at random, other zombies included", "act": [2.1, 3.0, 0.3],
+	{"id": "guard", "kick": "medium", "body": "z10_guard", "name": "Security Guard", "line": "Was supposed to stop strangers. No longer recognises anyone.", "tip": "Shoots at random, other zombies included", "act": [2.1, 3.0, 0.3],
 		"hp": 85.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.7, "lvl": 4, "ramp": 0.15},
-	{"id": "developer", "body": "z05_developer", "name": "Developer", "line": "To her, your traps are bugs to fix.", "tip": "Disarms traps: stop her first", "act": [2.8, 1.0, 1.0],
+	{"id": "developer", "kick": "medium", "body": "z05_developer", "name": "Developer", "line": "To her, your traps are bugs to fix.", "tip": "Disarms traps: stop her first", "act": [2.8, 1.0, 1.0],
 		"hp": 90.0, "speed": 1.5, "dmg": 7.0, "clip": "walk", "clip_speed": 0.9, "scale": 1.0, "w": 0.5, "lvl": 7, "ramp": 0.15},
-	{"id": "accountant", "body": "z06_accountant", "name": "Accountant", "line": "Won't let anyone go until the numbers add up.", "tip": "Grabs you: shoot her to break free", "act": [0.8, 6.0, 0.6],
+	{"id": "accountant", "kick": "medium", "body": "z06_accountant", "name": "Accountant", "line": "Won't let anyone go until the numbers add up.", "tip": "Grabs you: shoot her to break free", "act": [0.8, 6.0, 0.6],
 		"hp": 120.0, "speed": 1.35, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 6, "ramp": 0.2, "kb": 0.7},
-	{"id": "cleaner", "body": "z09_cleaner", "name": "Cleaner", "line": "Mops a floor that never gets clean.", "tip": "Wets the floor: it is slippery, and it conducts electricity", "act": [1.6, 9.0, 0.5],
+	{"id": "cleaner", "kick": "medium", "body": "z09_cleaner", "name": "Cleaner", "line": "Mops a floor that never gets clean.", "tip": "Wets the floor: it is slippery, and it conducts electricity", "act": [1.6, 9.0, 0.5],
 		"hp": 105.0, "speed": 1.1, "dmg": 9.0, "clip": "walk", "clip_speed": 0.75, "scale": 1.0, "w": 0.5, "lvl": 2, "ramp": 0.1},
 ]
 const BOSS := 6

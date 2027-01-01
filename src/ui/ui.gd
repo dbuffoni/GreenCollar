@@ -15,10 +15,6 @@ const INK := Color("102337")
 const MARGIN := 48
 const WIDEST := 1700.0             # on very wide screens a page stays in the middle
 
-## The keys of every action, as they are called on the keyboard and on the gamepad.
-const KEYS := {"use": ["E", "A"], "topple": ["F", "Y"], "rotate": ["R", "X"], "reload": ["R", "X"], "trap": ["G", "LT"], "next_trap": ["T", "D-pad down"], "ability": ["Space", "D-pad up"],
-	"ready": ["Enter", "D-pad left"], "help": ["H", "Back"], "move": ["WASD", "Left stick"], "main": ["1", "B"], "revolver": ["2", "B"], "pause": ["Esc", "Start"]}
-
 static var pad := false            # the last thing touched was a gamepad: the hints speak its language
 static var _theme: Theme
 
@@ -194,8 +190,9 @@ static func icon(to: Node, weapon: int, k: int, px: float, tint: Color) -> Textu
 	return t
 
 
+## How an action is given right now, in the words of the last thing touched.
 static func key(action: String) -> String:
-	return KEYS[action][1 if pad else 0]
+	return Controls.glyph(action)
 
 
 ## A key as it looks on the keyboard.
@@ -245,7 +242,9 @@ static func gap(to: Node) -> Control:
 
 ## Fills "root" with the company stationery: header, title, footer. Returns the column where the page goes.
 ## night: where the picture of the branch begins, from 0 to 1 of the width, to the right of the words; 0 = no picture.
-static func page(root: Control, office: String, title: String, sub := "", night := 0.0, hint := "Esc / B   Back") -> VBoxContainer:
+static func page(root: Control, office: String, title: String, sub := "", night := 0.0, hint := "-") -> VBoxContainer:
+	if hint == "-":
+		hint = "%s   Back" % Controls.label("joy:1") if Controls.pad_shown() else "Esc   Back"
 	root.theme = theme()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()

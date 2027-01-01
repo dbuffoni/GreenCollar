@@ -9,7 +9,7 @@ const MEMOS: Array[Dictionary] = [
 		"text": "You may leave early today! Anyone who feels the urge is asked to have another coffee."},
 	{"id": "wet", "name": "Freshly Mopped Floor", "desc": "Zombies keep slipping", "lvl": 2,
 		"text": "Caution, slippery floor. Injuries after death are not covered."},
-	{"id": "stock", "name": "Warehouse Clearance", "desc": "More ammo and traps, but a denser horde", "lvl": 2, "spawn": 1.3,
+	{"id": "stock", "name": "Warehouse Clearance", "desc": "More bombs and traps lying around, but a denser horde", "lvl": 2, "spawn": 1.3,
 		"text": "Everything must go. You too, if possible before midnight."},
 	{"id": "gas", "name": "Spoiled Canteen", "desc": "One zombie in six explodes when it dies", "lvl": 3,
 		"text": "The dish of the day has been withdrawn. Anyone who already ate it should stay away from colleagues."},
@@ -26,7 +26,7 @@ const GOALS: Array[Dictionary] = [
 ]
 ## Streak rewards: [kills, title, what happens]
 const STREAK := [[10, "Efficient!", "+10 health to everyone"], [25, "Synergy!", "Ability ready and 5 s of adrenaline"],
-	[50, "Above and beyond!", "Supplies incoming"], [90, "Employee of the month!", "Shockwave for the whole team"]]
+	[50, "Above and beyond!", "Supplies incoming, and the ammunition cabinet refills at once"], [90, "Employee of the month!", "Shockwave for the whole team"]]
 
 
 static func memo(s: int, lvl: int) -> Dictionary:

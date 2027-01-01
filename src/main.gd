@@ -7,6 +7,7 @@ var page: Control              # team, settings, handbook or film: one at a time
 var world: World
 var bot := false
 var bench := 0
+var drill := false               # the next game is the training
 var trial := ""                 # hit test: "-" or the weapon to start with
 var leave := 60.0
 var zoom := 0.0
@@ -35,7 +36,8 @@ var _samples := PackedFloat32Array()
 
 func _ready() -> void:
 	Save.off = DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty()      # tests and bots do not touch the records
-	_inputs()
+	Controls.start()
+	Input.joy_connection_changed.connect(_plugged)
 	Fx.calm = Save.option("calm", false)
 	Fx.gentle = Save.option("gentle", false)
 	if Save.option("fullscreen", false):
@@ -86,55 +88,6 @@ func _scale3d() -> void:
 	get_viewport().scaling_3d_scale = minf(1.0, float(Save.option("lines", 1200)) / maxf(h, 1.0))
 
 
-func _key(n: String, evs: Array) -> void:
-	InputMap.add_action(n, 0.25)
-	for e in evs:
-		var ev: InputEvent
-		if e is Array:
-			ev = InputEventJoypadMotion.new()
-			ev.axis = e[0]
-			ev.axis_value = e[1]
-		elif e is String:
-			ev = InputEventJoypadButton.new()
-			ev.button_index = int(e)
-		elif e < 20:
-			ev = InputEventMouseButton.new()
-			ev.button_index = e
-		else:
-			ev = InputEventKey.new()
-			ev.physical_keycode = e
-		InputMap.action_add_event(n, ev)
-
-
-func _inputs() -> void:
-	for d: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:      # Godot gives the menus the stick, but no button to confirm
-		var ev := InputEventJoypadButton.new()
-		ev.button_index = d[1]
-		ev.device = -1
-		if not InputMap.action_has_event(d[0], ev):
-			InputMap.action_add_event(d[0], ev)
-	_key("up", [KEY_W, KEY_UP, [JOY_AXIS_LEFT_Y, -1.0]]); _key("down", [KEY_S, KEY_DOWN, [JOY_AXIS_LEFT_Y, 1.0]])
-	_key("left", [KEY_A, KEY_LEFT, [JOY_AXIS_LEFT_X, -1.0]]); _key("right", [KEY_D, KEY_RIGHT, [JOY_AXIS_LEFT_X, 1.0]])
-	_key("aim_up", [[JOY_AXIS_RIGHT_Y, -1.0]]); _key("aim_down", [[JOY_AXIS_RIGHT_Y, 1.0]])
-	_key("aim_left", [[JOY_AXIS_RIGHT_X, -1.0]]); _key("aim_right", [[JOY_AXIS_RIGHT_X, 1.0]])
-	_key("fire", [MOUSE_BUTTON_LEFT, [JOY_AXIS_TRIGGER_RIGHT, 1.0]])
-	_key("sprint", [KEY_SHIFT, str(JOY_BUTTON_LEFT_STICK)])
-	_key("use", [KEY_E, str(JOY_BUTTON_A)])
-	_key("rotate", [KEY_R, str(JOY_BUTTON_X)]); _key("reload", [KEY_R, str(JOY_BUTTON_X)])
-	_key("topple", [KEY_F, str(JOY_BUTTON_Y)])
-	_key("trap", [KEY_G, MOUSE_BUTTON_RIGHT, [JOY_AXIS_TRIGGER_LEFT, 1.0]])
-	_key("next_trap", [KEY_T, str(JOY_BUTTON_DPAD_DOWN)])
-	_key("next_weapon", [KEY_TAB, str(JOY_BUTTON_B)])
-	_key("ability", [KEY_SPACE, str(JOY_BUTTON_DPAD_UP)])
-	_key("pause", [KEY_ESCAPE, str(JOY_BUTTON_START)])
-	_key("ready", [KEY_ENTER, KEY_KP_ENTER, str(JOY_BUTTON_DPAD_LEFT)])
-	_key("help", [KEY_H, str(JOY_BUTTON_BACK)])
-	for i in 2:
-		_key("weapon%d" % (i + 1), [KEY_1 + i])
-	_key("cam_left", [KEY_Q, str(JOY_BUTTON_LEFT_SHOULDER)]); _key("cam_right", [KEY_C, str(JOY_BUTTON_RIGHT_SHOULDER)])
-	_key("zoom_in", [MOUSE_BUTTON_WHEEL_UP]); _key("zoom_out", [MOUSE_BUTTON_WHEEL_DOWN])
-
-
 func _layer(n: int, c: Control) -> void:
 	var cl := CanvasLayer.new()
 	cl.layer = n
@@ -163,6 +116,8 @@ func _menu() -> void:
 	pause.visible = false
 	pause.resume.connect(_pause.bind(false))
 	pause.leave.connect(_back.bind(""))
+	pause.again.connect(_again)
+	pause.skip.connect(_skip_training)
 	pause.handbook.connect(_go.bind("handbook"))
 	pause.settings.connect(_go.bind("settings"))
 	_home()
@@ -190,10 +145,14 @@ func _go(where: String) -> void:
 		"handbook":
 			var h := Handbook.new()
 			h.in_game = world != null
+			h.training.connect(func() -> void:
+				_shut()
+				_go("training"))
 			h.film.connect(func() -> void:
 				_shut()
 				_film())
 			_open(h, where)
+		"training": _invite()
 		"directory": _open(Directory.new(), where)
 		"settings":
 			var s := Settings.new()
@@ -240,6 +199,56 @@ func _welcome() -> void:
 func _orient() -> void:
 	if Save.due("story") and Film.there():
 		_film()
+		page.closed.connect(func() -> void: _offer.call_deferred())
+	else:
+		_offer()
+
+
+## Whoever is new is invited to the training; "not now" leaves the invitation for the next time.
+func _offer() -> void:
+	if Save.due("training") and page == null and world == null and register == null:
+		_invite()
+
+
+func _invite(done := false) -> void:
+	var o := Induction.new()
+	o.done = done
+	o.at = Save.reached() if Save.due("training") else 0
+	o.begin.connect(_train)
+	o.skip.connect(func() -> void:
+		Save.mark("training")
+		_shut())
+	_open(o, "training")
+
+
+## The training: a game alone on a floor of its own. Nothing in it touches the career.
+func _train(from: int) -> void:
+	if world:
+		return
+	drill = true
+	_solo()
+	drill = false
+	var t := Training.new()
+	t.name = "Training"
+	t.w = world
+	t.hud = get_node("Hud")
+	t.module = from
+	world.add_child(t)
+	t.finished.connect(func() -> void:
+		Save.mark("training")
+		Save.reach(0)
+		_back("")
+		_invite(true))
+
+
+func _again() -> void:
+	_pause(false)
+	world.get_node("Training").again()
+
+
+func _skip_training() -> void:
+	Save.mark("training")
+	_back("")
 
 
 func _film() -> void:
@@ -402,6 +411,7 @@ func _review(code := "") -> void:
 ## Alone the game really stops; online only the panel opens.
 func _pause(on: bool) -> void:
 	if on and world:
+		get_node("Hud").fold()
 		get_node("Hud").show_help(false)
 	var alone := multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	pause.visible = on
@@ -410,7 +420,7 @@ func _pause(on: bool) -> void:
 		world.hands_off(on)
 		get_node("Hud").hush(on)
 	if on:
-		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "")
+		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "", world != null and world.drill)
 
 
 ## The controls are open (H): the same pause, without its menu.
@@ -478,6 +488,7 @@ func _start() -> void:
 	world.first = first
 	world.god = bench > 0 or trial != ""
 	world.trial = trial
+	world.drill = drill
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	if zoom > 0.0:
@@ -498,9 +509,12 @@ func _back(msg: String) -> void:
 	_pause(false)
 	if world:
 		_clock_out()
+		world.name = "Left"
 		world.queue_free()
 		world = null
-		get_node("Hud").queue_free()
+		var old := get_node("Hud")
+		old.name = "Gone"                     # the next game may start before this one is really gone
+		old.queue_free()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	menu.visible = true
 	_home()
@@ -510,7 +524,10 @@ func _back(msg: String) -> void:
 
 ## Time on duty, also for games left halfway. The hit test is not work.
 func _clock_out() -> void:
-	if world and trial == "" and bench == 0:
+	if world and world.drill:
+		if world.has_node("Training") and Save.due("training"):
+			Save.reach(world.get_node("Training").module)
+	elif world and trial == "" and bench == 0:
 		Save.add("seconds", int(clock - _since))
 		Save.write()
 	_since = clock
@@ -524,17 +541,44 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_clock_out()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Controls.let_go()
 
 
 ## Which hands are playing: the hints on screen follow them.
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey or e is InputEventMouseButton or e is InputEventMouseMotion and e.relative.length() > 3.0:
+	Controls.notice(e)
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F12 and review == null:
+		_photo()
+		get_viewport().set_input_as_handled()
+
+
+## A controller comes or goes: nothing stays pressed, and a game in progress waits for whoever was holding it.
+func _plugged(id: int, on: bool) -> void:
+	if on:
+		return
+	Controls.let_go()
+	if Ui.pad and id == Controls.device:
 		Ui.pad = false
-	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
-		Ui.pad = true
+		if world and not bot and not pause.visible and world.phase <= World.P.SIEGE:
+			_pause(true)
+
+
+## F12: a picture in the folder of the game. The address of whoever hosts never ends up in it.
+func _photo() -> void:
+	pause.discreet(true)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var f := "user://screenshots/green_collar_%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
+	await _shot(f)
+	pause.discreet(false)
+	if world and world.me():
+		world.me().say("Screenshot saved")
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if world and world.me() and not pause.visible and page == null and (world.me().occupied() or world.wheel) and (e.is_action_pressed("pause") or e.is_action_pressed("cancel")):
+		return                                             # it only calls off what the hands are doing: see Player
 	if register and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		register.leave()
 		get_viewport().set_input_as_handled()

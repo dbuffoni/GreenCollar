@@ -41,7 +41,7 @@ func put(id: String, flat := false) -> void:
 	_n.position = -b.get_center()
 	hub.add_child(_n)
 	_n = hub
-	hub.rotation.y = 0.6 if flat else 1.35
+	hub.rotation.y = 0.6 if flat else 0.5 if id == "firstaid" else 1.35
 	_view.add_child(hub)
 	var r := b.size.length() * 0.5
 	_cam.look_at_from_position(Vector3(0, r * (1.9 if flat else 0.4), r * (3.0 if flat else 3.6)), Vector3.ZERO)

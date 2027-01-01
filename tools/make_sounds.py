@@ -78,12 +78,52 @@ def groan(rng):                                               # a colleague back
     return np.sin(np.pi * t / .9) * sum(np.sin(p * k) / k * (1.6 if k in (4, 5, 9) else .6) for k in range(1, 14)) * (.8 + .2 * noise(rng, len(t), 5, 40))
 
 
+def kick(rng):                                                # a trouser leg and a boot through the air
+    out, t = blank(.24); u = t / .24
+    return np.sin(np.pi * u) ** 2 * (noise(rng, len(t), 250, 1500) + .35 * noise(rng, len(t), 2500, 7000) * np.clip(1 - 3 * np.abs(u - .55), 0, 1))
+
+
+def kick_body(rng):                                           # a sole on a cardigan: dull, no bones
+    out, t = blank(.26)
+    return np.sin(2 * np.pi * (105 - 150 * t) * t) * np.exp(-t / .045) + .5 * noise(rng, len(t), 120, 900) * np.exp(-t / .03) + .12 * noise(rng, len(t), 1500, 5000) * np.exp(-t / .05)
+
+
+def kick_thud(rng):                                           # a sole on a cabinet: the panel answers
+    out, t = blank(.55)
+    return 1.1 * np.sin(2 * np.pi * (80 - 50 * t) * t) * np.exp(-t / .07) + .6 * noise(rng, len(t), 200, 2200) * np.exp(-t / .018) + sum(.22 * np.sin(2 * np.pi * f * rng.uniform(.97, 1.03) * t + k) * np.exp(-t / .13) for k, f in enumerate((168, 241, 397, 522)))
+
+
+def bandage(rng):                                             # a zip, then cloth being unrolled three times
+    out, t = blank(1.7); z = np.clip(1 - np.abs(t - .14) / .14, 0, 1)
+    out += .7 * z * noise(rng, len(t), 2500, 9000) * (.5 + .5 * np.sign(np.sin(2 * np.pi * (90 + 300 * t) * t)))
+    for a in (.50, .90, 1.30): out += .55 * np.exp(-((t - a) / .09) ** 2) * noise(rng, len(t), 700, 5200) * (.6 + .4 * noise(rng, len(t), 8, 60))
+    return out
+
+
+def treated(rng):                                             # a clasp, and two quiet notes
+    out, t = blank(.8)
+    out += .5 * noise(rng, len(t), 1500, 6000) * np.exp(-t / .008)
+    for a, f in ((.05, 587), (.20, 880)): s = np.clip(t - a, 0, 9); out += .6 * (t > a) * (np.sin(2 * np.pi * f * s) + .25 * np.sin(4 * np.pi * f * s)) * np.exp(-s / .18) * np.clip(s / .006, 0, 1)
+    return out
+
+
+def dispense(rng):                                            # a relay, rollers, and a heavy box that arrives
+    out, t = blank(1.1)
+    out += .5 * noise(rng, len(t), 800, 5000) * np.exp(-t / .01) + .22 * np.clip(t / .05, 0, 1) * (t < .62) * noise(rng, len(t), 200, 1800) * (.55 + .45 * np.sin(2 * np.pi * 24 * t))
+    s = np.clip(t - .62, 0, 9); return out + (t > .62) * (np.sin(2 * np.pi * (90 - 40 * s) * s) * np.exp(-s / .08) + .6 * noise(rng, len(t), 300, 3500) * np.exp(-s / .03))
+
+
+def ping(rng):                                                # a polite notification
+    out, t = blank(.35)
+    return sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t / d) for f, a, d in ((1318, .6, .09), (1976, .4, .07), (3951, .08, .04))) * np.clip(t / .003, 0, 1)
+
+
 def level(x):
     fade = int(.01 * RATE); x = x.copy(); x[-fade:] *= np.linspace(1, 0, fade)
     return x / np.abs(x).max() * .85
 
 
-OFFICE = {"ring": phone, "soda": soda, "sticky": sticky, "beam": beam, "stamp": stamp, "suck": suck, "rise": groan}
+OFFICE = {"ring": phone, "soda": soda, "sticky": sticky, "beam": beam, "stamp": stamp, "suck": suck, "rise": groan, "kick": kick, "kick_body": kick_body, "kick_thud": kick_thud, "bandage": bandage, "treated": treated, "dispense": dispense, "ping": ping}
 
 
 def save(name, n, *how):
@@ -105,4 +145,4 @@ def hash_of(name): return sum(map(ord, name)) * 100
 
 save("glass_crack", 3, 8, .35, False)
 save("glass_break", 4, 34, 1.3, True)
-for k in OFFICE: save(k, 1 if k in ("ring", "beam") else 3)
+for k in OFFICE: save(k, 1 if k in ("ring", "beam", "treated", "dispense", "ping") else 3)

@@ -25,6 +25,13 @@ const ENDING_SECS := 12.0        # how long the final screen stays before a new 
 const HAUL := 1.2                # how much faster furniture moves than the times in DB.FURN
 const HAUL_MORE := 0.8           # speed left for every further piece shoved along
 
+# ---------- kick, first aid, ammunition ----------
+## reach: to the edge of the target. arc: degrees on each side. hit: when the boot lands. busy: until the foot is back down. far, secs: how far a small one goes, and how fast.
+const KICK := {"reach": 1.2, "arc": 30.0, "cool": 1.0, "hit": 0.15, "busy": 0.55, "far": 2.0, "secs": 0.30, "stagger": 0.25, "walk": 0.35}
+## hp: health given back. walk: pace while treating oneself; whoever treats a colleague stands still.
+const AID := {"hp": 30.0, "secs": 2.5, "reach": 1.5, "arc": 35.0, "walk": 0.5}
+const REFILL: Array[float] = [40.0, 25.0, 18.0, 15.0]      # seconds the ammunition cabinet needs for the next box, with one to four players at the start of the floor
+
 # ---------- horde ----------
 ## A gentle first floor, and 19 arrivals at the start of floor 10. Bots alone clear floor 1 about one time in three; people should do better.
 ## Arrivals every 10 s = (base + per_floor * floor + s * per_sec) * team;  alive together = min(alive * arrivals, MAX_ALIVE).

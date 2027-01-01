@@ -48,16 +48,17 @@ func _initialize() -> void:
 			z.pos = p.pos + Vector2.RIGHT.rotated((k - 2) * 0.12) * 0.9
 			out.append(z)
 		return out
-	w.backpack.put(1, "weapon", bat, 20, [])
+	w.backpack.bags[1] = [Backpack.item("weapon", bat, 20), [], []]
+	var n: int = w.backpack.bags[1][0][3]
 	ring.call(0)
-	w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]))
+	w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]), n)
 	ok(w.horde.list.is_empty(), "bat: one swing floors five walkers on floor 6")
 	w._homers.clear()
 	var brute: Horde.Z = ring.call(3)[2]
 	var hp: Array[float] = [brute.hp]
 	for k in 3:
 		brute.pos = p.pos + Vector2(0.9, 0)
-		w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]))
+		w.sv_fire(bat, p.pos, PackedVector2Array([Vector2.RIGHT]), n)
 		hp.append(brute.hp)
 	ok(is_equal_approx(hp[2] - hp[3], 2.0 * (hp[0] - hp[1])), "bat: the third hit in a row is a home run")
 	print("RESULT: ", "all ok" if fails == 0 else "%d errors" % fails)

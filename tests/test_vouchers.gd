@@ -70,9 +70,10 @@ func _initialize() -> void:
 	print("refill")
 	g.vouchers[1] = 2
 	p.ammo[p.main] = [1, 0]; w.arsenal.kit[1].ammo = [1, 0]
-	var had := p.bag.size()
-	ok(g.buy(1, "refill") and p.left_in(p.main) == 238 and str(p.ammo[p.main]) == str(w.arsenal.kit[1].ammo) and p.bag.size() == had + 1, "ammo to the maximum and something in the backpack")
-	ok(g.buy(1, "refill") and p.bag.size() == 3 and g.late.size() == 1, "with a full backpack it waits upstairs")
+	var had := Backpack.count(p.bag)
+	ok(g.buy(1, "refill") and p.left_in(p.main) == 238 and str(p.ammo[p.main]) == str(w.arsenal.kit[1].ammo) and Backpack.count(p.bag) == had + 1, "ammo to the maximum and something in the backpack")
+	while Backpack.gap(p.bag) >= 0: w.backpack.put(1, "trap", 1)
+	ok(g.buy(1, "refill") and Backpack.count(p.bag) == 3 and g.late.size() == 1, "with a full backpack it waits upstairs")
 	g.vouchers[1] = 3
 	w.sv_barricaded(false)
 	print("going up")

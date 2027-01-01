@@ -17,6 +17,9 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [dir, n, root.size.y], 0.88)
 
+func hold(k: Key, on: bool) -> void:
+	var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = on; Input.parse_input_event(e)
+
 func siege(id: String, more := 4.0) -> void:
 	var i := Balance.STAGES.find_custom(func(g: Dictionary) -> bool: return g.id == id)
 	w.rpc("cl_phase", World.P.SIEGE, Balance.starts_at(i) + more, false)
@@ -38,6 +41,7 @@ func _initialize() -> void:
 	if wants("picker"):
 		m._pick(); await wait(1.5); await shot("picker"); m._unpick(); await wait(0.2)
 	await _more()
+	if wants("training"): await _training()
 	m._solo()
 	await wait(0.8)
 	w = m.world; w.god = true; p = w.me()
@@ -60,6 +64,8 @@ func _initialize() -> void:
 		siege("shift", 20.0); m.get_node("Hud").show_help(true); await wait(0.3); await shot("help"); m.get_node("Hud").show_help(false)
 	if wants("busy"):
 		await _busy()
+	if wants("hands"):
+		await _in_hand()
 	var l := func(s: String) -> int: return Perks.index(s)
 	if wants("cards"):
 		table([l.call("dash"), l.call("tough"), l.call("combo")] as Array[int], 0); await wait(0.4); await shot("cards_down")
@@ -96,8 +102,50 @@ func _busy() -> void:
 			var r := w.room.rect_of(f); p.teleport(w.room.nearest_free((Vector2(r.position) + Vector2(r.size) * 0.5) * Room.CELL)); break
 	await wait(0.5); await shot("gamepad"); Ui.pad = false; w.boss = -1.0; w.new_room(3); await wait(0.3)
 
+## The hints: what is being aimed, held, exchanged, treated, kicked; signals and team status.
+func _in_hand() -> void:
+	w.new_room(1); await wait(0.3); w.horde.hold = true; w.cam.size = 11.0
+	var hud: Hud = m.get_node("Hud")
+	p.teleport(w.room.depot.out + w.room.depot.dir * 1.6); await wait(1.0); await shot("cabinet")
+	p.ammo[p.main] = [1, 0]; w.arsenal.kit[1].ammo = [1, 0]; w.sv_take(w.dispenser.box); w.rpc("cl_phase", World.P.SIEGE, 20.0, false); p.teleport(w.room.depot.out); await wait(2.2); await shot("cabinet_waits")
+	w.rpc("cl_phase", World.P.PREP, 30.0, false)
+	w.backpack.bags[1] = [Backpack.item("trap", 1), Backpack.item("weapon", DB.weapon("bat"), 7), Backpack.item("bomb", 0)]; w.backpack.send(1)
+	for id in w.room.furn.keys():
+		if w.room.area_of(w.room.furn[id]).grow(2.6).has_point(w.room.start): w.cl_furn_gone(id)
+	var o := w.room.nearest_free(w.room.start); p.teleport(o); p.sel = 1
+	w._new_item("med", 0, o + Vector2(0.3, 0), []); await wait(0.8); await shot("exchange")
+	for i in w.items.keys(): w.cl_item_gone(i)
+	w.mouse_active = false; p.aim_yaw = PI / 2; await wait(1.0)
+	for d: Array in [[0, "aim_mine"], [2, "aim_bomb"]]:
+		p.sel = d[0]; Input.action_press("trap"); await wait(0.4); await shot(d[1]); Controls.settle(["trap"]); Input.action_release("trap"); await wait(0.1)
+	w.cl_spawn(2, 2, [], 1, "Sam"); w.players[2].teleport(o + Vector2(0.95, 0)); w._vit[2].hp = 35.0; w._vit[1].hp = 60.0; w._push_vitals()
+	w.backpack.bags[1][1] = Backpack.item("med", 0); w.backpack.send(1); p.sel = 1
+	p.aim_yaw = PI / 2; hold(KEY_G, true); await wait(0.4); await shot("aim_kit"); hold(KEY_G, false); await wait(1.4); await shot("treating"); w.medic.stop_all(); await wait(0.2)
+	hud.status.visible = true; await wait(0.2); await shot("team_status"); hud.fold()
+	w.pings.sv_ping(3, o + Vector2(2, 1)); w.pings.cl_ping(2, 2, o + Vector2(-1.5, 1)); hud.wheel._at = o; hud.wheel._by = "ping"; hud.wheel._t = 0.0; Input.action_press("ping"); await wait(0.6); hud.wheel.pick = 3; await shot("wheel"); hud.wheel.fold(); Input.action_release("ping"); await wait(0.3)
+	w._vit[2].hp = 0.0; w._vit[2].down = true; w._push_vitals(); await wait(1.6); await shot("revive"); w.cl_left(2)
+	var z := w.horde.spawn(0, 0); z.entry = -1; z.pos = o + Vector2(0.9, 0); z.stun = 99.0; z.speed = 0.0; await wait(0.4); p.aim_yaw = PI / 2; await wait(0.2); await shot("kick_small")
+	w.horde.list.clear(); w.hview.clear(); z = w.horde.spawn(3, 0); z.entry = -1; z.pos = o + Vector2(1.0, 0); z.stun = 99.0; z.speed = 0.0; await wait(0.5); await shot("kick_heavy"); w.horde.list.clear(); w.hview.clear()
+	w.cl_furn_new({"id": 900, "type": "cabinet", "c": Room.cell_of(o + Vector2(0.9, 0)) - Vector2i(0, 0), "rot": 0, "toppled": false, "hp": 620.0}); p.teleport(o + Vector2(0.15, 0)); p.aim_yaw = PI / 2; await wait(0.5); await shot("cabinet_near")
+	p._take(900); await wait(0.5); await shot("held"); p.grab = -1; w.cl_furn_gone(900)
+	Ui.pad = true; await wait(0.3); await shot("hints_pad"); Ui.pad = false
+
+func _training() -> void:
+	Save.off = false; Save.use("user://sheet.cfg"); Save.rename("Kim"); m._go("training"); await wait(0.3); await shot("invite"); m._shut()
+	m._invite(true); await wait(0.3); await shot("certificate"); m._shut()
+	for i in 7:
+		m._train(i); await wait(1.6); await shot("training_%d" % (i + 1))
+		if i == 0: m._pause(true); await wait(0.2); await shot("training_pause"); m._pause(false)
+		m._back(""); await wait(0.2)
+	Save.off = true
+	for f in ["user://sheet.cfg", "user://sheet.cfg.bak", "user://sheet_staff.cfg", "user://sheet_staff.cfg.bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+
 ## Screens reached from the menu.
 func _more() -> void:
+	if wants("controls"):
+		m._go("settings"); m.page.tabs[1].pressed.emit(); await wait(0.2); await shot("controls_keys")
+		m.page.tabs[2].pressed.emit(); await wait(0.2); await shot("controls_pad")
+		var b: Bindings = m.page.find_children("*", "Bindings", true, false)[-1]; b.listen("kick", 0); await wait(0.1); await shot("controls_listen"); b.got("joy:0"); await wait(0.1); await shot("controls_taken"); b._new = ""; b._close(); m._shut()
 	if wants("story"):
 		m._go("handbook"); m.page.tabs[2].grab_focus(); await wait(0.2); await shot("story"); m._shut()
 	for n: String in ["team", "handbook", "settings"]:

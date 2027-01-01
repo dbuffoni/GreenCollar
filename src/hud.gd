@@ -10,6 +10,7 @@ var fps := Label.new()
 signal reading(on: bool)           # the controls open or close: alone the game stops with them
 var help := CenterContainer.new()
 var _halt: Label
+var _help_col: VBoxContainer
 var _rim: Gradient
 var mates := {}                    # peer -> {"box", "name", "bar", "hp"}
 var hushed := false                # the pause is open: no big words behind it
@@ -43,8 +44,20 @@ var _team: VBoxContainer
 var _gun: Label
 var _rounds: Label
 var _more: Label
-var _other: Label
-var _other_chip: Label
+var _duty: Control
+var _badge: Label                  # the revolver is standing in for the main weapon
+var _boot_bar: ProgressBar
+var _boot_chip: Label
+var _swap: PanelContainer          # backpack full: what would be left, what would be taken
+var _swap_of := ""
+var _swap_col: VBoxContainer
+var _care: PanelContainer          # a treatment or a revival under way
+var _care_text: Label
+var _care_bar: ProgressBar
+var wheel := Wheel.new()
+var status := TeamStatus.new()
+var marker: Marker
+var _diag := {}                    # developer mode: key -> Label
 var _gear: HBoxContainer
 var _gear_of := ""
 var _skill: HBoxContainer
@@ -118,13 +131,23 @@ func _ready() -> void:
 	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_play.theme = Ui.theme()
 	add_child(_play)
+	marker = Marker.new()
+	marker.w = world
+	world.add_child(marker)
 	_play.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_top()
 	_build_left()
 	_build_gun()
 	_build_middle()
+	status.w = world
+	_play.add_child(status)
+	_place(status, Control.PRESET_CENTER)
+	status.grow_vertical = Control.GROW_DIRECTION_BOTH
 	Ui.ghost(_play)
 	Ui.ghost(_hurt)
+	wheel.w = world
+	add_child(wheel)
+	wheel.status.connect(func() -> void: status.visible = not status.visible)
 	results.w = world
 	add_child(results)
 	var shop := Shop.new()
@@ -189,6 +212,7 @@ func _build_left() -> void:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _pane())
 	v.add_child(box)
+	_duty = box
 	var o := Ui.col(box, 6)
 	var h := Ui.row(o, 8)
 	Ui.label(h, "Objective", 18, Ui.BLUE, true)
@@ -215,14 +239,20 @@ func _build_gun() -> void:
 	_skill_name = Ui.label(s, "", 18, Ui.PAPER, true)
 	_skill_bar = _bar(s, 5, Ui.AMBER)
 	_gear = Ui.row(v, 8)
-	_gun = Ui.label(v, "", 20, Ui.BLUE, true)
+	var top := Ui.row(v, 8)
+	_gun = Ui.label(top, "", 20, Ui.BLUE, true)
+	_gun.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_badge = Ui.chip(top, "RESERVE", 15).get_child(0)
+	(_badge.get_parent().get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Ui.AMBER
 	var h := Ui.row(v, 8)
 	_rounds = Ui.label(h, "", 46, Ui.PAPER, true)
 	_more = Ui.label(h, "", 25, Ui.MUTED)
 	_more.size_flags_vertical = Control.SIZE_SHRINK_END
-	var o := Ui.row(v, 8)
-	_other_chip = Ui.chip(o, "").get_child(0)
-	_other = Ui.label(o, "", 19, Ui.MUTED)
+	var o := Ui.row(v, 10)
+	_boot_chip = Ui.chip(o, "").get_child(0)
+	Ui.label(o, "Kick", 18, Ui.MUTED)
+	_boot_bar = _bar(o, 5, Ui.BLUE)
+	_boot_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bag := Ui.row(v, 8)
 	for i in Backpack.PLACES:
 		var p := PanelContainer.new()
@@ -235,7 +265,10 @@ func _build_gun() -> void:
 		var n := Ui.label(p, "", 17, Ui.PAPER, true)
 		n.size_flags_horizontal = Control.SIZE_SHRINK_END
 		n.size_flags_vertical = Control.SIZE_SHRINK_END
-		_thumbs.append({"box": sb, "pic": t, "n": n})
+		var num := Ui.label(p, " %d" % (i + 1), 16, Ui.MUTED, true)
+		num.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		num.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_thumbs.append({"box": sb, "pic": t, "n": n, "num": num})
 	var g := Ui.row(v, 8)
 	_bag_chip = Ui.chip(g, "").get_child(0)
 	_bag_name = Ui.label(g, "", 19)
@@ -252,6 +285,20 @@ func _build_middle() -> void:
 	_play.add_child(_toast_box)
 	_place(_toast_box, Control.PRESET_CENTER_BOTTOM, 92)
 	_toast = Ui.label(_toast_box, "", 23, Ui.AMBER, true)
+	_care = PanelContainer.new()
+	_care.add_theme_stylebox_override("panel", _pane(Ui.GREEN))
+	_care.custom_minimum_size.x = 380
+	_play.add_child(_care)
+	_place(_care, Control.PRESET_CENTER_BOTTOM, 160)
+	var c := Ui.col(_care, 6)
+	_care_text = Ui.label(c, "", 21, Ui.PAPER, true)
+	_care_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_care_bar = _bar(c, 10)
+	_swap = PanelContainer.new()
+	_swap.add_theme_stylebox_override("panel", _pane(Ui.AMBER))
+	_play.add_child(_swap)
+	_place(_swap, Control.PRESET_CENTER_BOTTOM, 92)
+	_swap_col = Ui.col(_swap, 8)
 	_big = _loud(60)
 	_place(_big, Control.PRESET_CENTER_TOP, 210)
 	_note = _loud(25)
@@ -286,8 +333,12 @@ func _process(dt: float) -> void:
 	if hushed:
 		_big.text = ""
 		_note.text = ""
-	_objective()
-	_memo_sheet(dt)
+	if world.drill:                                       # the training has its own sheet, and nothing counts
+		for c: Control in [_top, _points.get_parent().get_parent(), _boss, _duty]:
+			c.visible = false
+	else:
+		_objective()
+		_memo_sheet(dt)
 	_combo_line(dt)
 	_squad()
 	_weapon(m)
@@ -296,7 +347,11 @@ func _process(dt: float) -> void:
 	_toast.text = m.msg
 	_toast_box.self_modulate.a = clampf(m.msg_t * 2.0, 0.0, 1.0)
 	_toast.modulate.a = _toast_box.self_modulate.a
+	_exchange(m)
+	_caring(m)
+	_toast_box.offset_bottom = -92.0 - (_swap.size.y + 12.0 if _swap.visible else 0.0) - (_care.size.y + 12.0 if _care.visible else 0.0)
 	_hints(m)
+	_diagnose()
 
 
 ## A new phase: what was brought home is counted here, because the world only knows about this floor.
@@ -346,7 +401,7 @@ func _prep(m: Player) -> void:
 	if all > 1 and world.ready_set.has(m.peer):
 		_say("Ready. Waiting for the others: %d of %d" % [n, all], Ui.GREEN)
 	else:
-		_say("Collect ammo and traps, block doors and red entrances" + ("   (%d of %d ready)" % [n, all] if all > 1 else ""), Ui.MUTED)
+		_say("Collect traps and a first aid kit, block doors and red entrances" + ("   (%d of %d ready)" % [n, all] if all > 1 else ""), Ui.MUTED)
 
 
 static func _clock(secs: float) -> String:
@@ -382,7 +437,7 @@ func _siege() -> void:
 	if world.trial != "":
 		_name.text = "Hit test"
 		_time.text = str(world.kills)
-		_say("E swaps weapon, Esc leaves", Ui.MUTED)
+		_say("%s swaps weapon, %s leaves" % [Ui.key("use"), Ui.key("pause")], Ui.MUTED)
 	elif world.leaving >= 0.0:
 		_say("Nobody leaves the square!", Ui.GREEN)
 		_edge(Ui.GREEN)
@@ -534,14 +589,9 @@ func _weapon(m: Player) -> void:
 	_more.text = ("left" if spray else "hits left" if melee else "no limit" if a[1] < 0 else "/ %d" % a[1])
 	var low: bool = m.weapon == m.main and Arsenal.low(m.main, m.left_in(m.main)) or not melee and a[0] == 0
 	_rounds.add_theme_color_override("font_color", Color("ff8c8c") if low else Ui.PAPER)
-	var dry := m.left_in(m.main) <= 0
-	if m.weapon == m.main:
-		_other_chip.text = Ui.key("revolver")
-		_other.text = "Revolver"
-	else:
-		_other_chip.text = Ui.key("main")
-		_other.text = "%s%s" % [DB.WEAPONS[m.main].name, ": no ammo" if dry else "  %d" % m.left_in(m.main)]
-	_other.add_theme_color_override("font_color", Color("ff8c8c") if dry and m.weapon != m.main else Ui.MUTED)
+	_badge.get_parent().visible = m.weapon == 0 and m.main != 0
+	_boot_chip.text = Ui.key("kick")
+	_boot_bar.value = 100.0 * (1.0 - clampf(m._kick_cd / Balance.KICK.cool, 0.0, 1.0))
 
 
 ## Gadgets mounted, with their level, and vouchers put aside.
@@ -566,27 +616,119 @@ func _mounted(m: Player) -> void:
 	Ui.ghost(_gear)
 
 
-## The three places of the backpack; the selected one has a border and its name written underneath.
+## The three places of the backpack, each with its number; the selected one has a border and its name written underneath.
 func _backpack(m: Player) -> void:
 	for i in Backpack.PLACES:
 		var s: Dictionary = _thumbs[i]
-		var full := i < m.bag.size()
-		var e: Array = m.bag[i] if full else []
+		var e: Array = m.bag[i]
+		var full := not e.is_empty()
 		s.pic.put(str(Backpack.data(e).id) if full else "", full and e[0] == "trap")
 		var most: int = DB.WEAPONS[e[1]].mag if full and e[0] == "weapon" else 0
 		s.n.text = "" if most == 0 else "%d%% " % ceili(100.0 * e[2] / most) if most > 60 else "%d " % e[2]
-		s.box.border_color = Ui.GREEN if full and i == m.sel else Ui.LINE
-	var some := not m.bag.is_empty()
-	_bag_chip.get_parent().visible = some
+		s.box.border_color = (Ui.GREEN if full else Ui.MUTED) if i == m.sel else Ui.LINE
+		s.num.add_theme_color_override("font_color", Ui.GREEN if i == m.sel else Ui.MUTED)
+	var it := m.held_item()
+	_bag_chip.get_parent().visible = not it.is_empty()
 	_bag_chip.text = Ui.key("trap")
-	_bag_name.text = Backpack.data(m.bag[mini(m.sel, m.bag.size() - 1)]).name if some else "Empty backpack"
-	_bag_name.add_theme_color_override("font_color", Ui.PAPER if some else Ui.MUTED)
+	_bag_name.text = Backpack.data(it).name if not it.is_empty() else "Slot %d: empty" % (m.sel + 1) if Backpack.count(m.bag) > 0 else "Empty backpack"
+	_bag_name.add_theme_color_override("font_color", Ui.PAPER if not it.is_empty() else Ui.MUTED)
+
+
+## The backpack is full and something lies here: what would be left and what would be taken, side by side.
+func _exchange(m: Player) -> void:
+	var i := m.swap_near() if world.downed_near(m) == null else -1
+	var key := "" if i < 0 else str([i, m.sel, m.bag[m.sel], Ui.pad, Controls.opts.glyphs])
+	_swap.visible = i >= 0
+	if key == _swap_of:
+		return
+	_swap_of = key
+	Ui.empty(_swap_col)
+	if i < 0:
+		return
+	Ui.label(_swap_col, "BACKPACK FULL", 18, Ui.AMBER, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var h := Ui.row(_swap_col, 26)
+	var it: Dictionary = world.items[i]
+	var mine := m.held_item()
+	for d: Array in [["LEAVE", mine, "Slot %d" % (m.sel + 1), Color("f0a0a0")], ["TAKE", [it.kind, it.type, world.uses_of(m.peer, it)], "", Ui.GREEN]]:
+		var c := Ui.col(h, 2)
+		c.custom_minimum_size.x = 190
+		Ui.label(c, d[0] + ("   " + d[2] if d[2] != "" else ""), 17, d[3], true)
+		var t := Thumb.new(Vector2(110, 62))
+		c.add_child(t)
+		t.put(str(Backpack.data(d[1]).id), d[1][0] == "trap")
+		Ui.label(c, Backpack.data(d[1]).name, 20, Ui.PAPER, true)
+		var left := Backpack.left(d[1])
+		Ui.label(c, left if left != "" else "single use", 17, Ui.MUTED)
+	var r := Ui.row(_swap_col, 8)
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	Ui.chip(r, Ui.key("use"), 19)
+	Ui.label(r, "Exchange items", 20, Ui.PAPER, true)
+	Ui.chip(r, Ui.key("next_trap"), 17)
+	Ui.label(r, "Another slot", 18, Ui.MUTED)
+	Ui.ghost(_swap_col)
+	_swap.size = Vector2.ZERO
+
+
+## A treatment, given or received, or a colleague getting back up.
+func _caring(m: Player) -> void:
+	var t := ""
+	var part := 0.0
+	var q := m.peer if world.medic.busy(m.peer) else world.medic.by(m.peer)
+	if q != 0:
+		var j: Dictionary = world.medic.on[q]
+		t = "Treatment in progress" if q == m.peer else "Being treated by %s" % world.players[q].called() if world.players.has(q) else "Treatment in progress"
+		part = Medic.part(j.t)
+	elif m.reviving():
+		t = "Reviving %s" % world.downed_near(m).called()
+		part = world.downed_near(m).revive
+	_care.visible = t != ""
+	_care_text.text = t
+	_care_bar.value = part * 100.0
+	if _care.visible:
+		_care.offset_bottom = -92.0
+
+
+## Whatever was open closes: the pause or the controls take its place.
+func fold() -> void:
+	status.visible = false
+	wheel.fold()
+
+
+func _toggle(k: int) -> void:
+	if k == KEY_F6:
+		marker.grid = not marker.grid
+		return
+	if _diag.has(k):
+		_diag[k].queue_free()
+		_diag.erase(k)
+		return
+	var l := Ui.label(_play, "", 16, Ui.PAPER)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	_place(l, Control.PRESET_CENTER_RIGHT if k == KEY_F4 else Control.PRESET_CENTER_LEFT, 24)
+	l.offset_top += 70
+	_diag[k] = l
+
+
+## Developer mode: F4 network, F5 simulation. Never an address.
+func _diagnose() -> void:
+	if _diag.has(KEY_F4):
+		var out := ["%s, %d peers" % ["host" if world.server else "guest", multiplayer.get_peers().size()]]
+		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+			for id: int in multiplayer.get_peers():
+				var e: ENetPacketPeer = multiplayer.multiplayer_peer.get_peer(id)
+				if e:
+					out.append("peer %d  %d ms  loss %.1f%%" % [id % 1000, e.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), e.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / 655.36])
+		_diag[KEY_F4].text = "\n".join(out)
+	if _diag.has(KEY_F5):
+		_diag[KEY_F5].text = "phase %d  %.1f s\nalive %d  killed %d\nfurniture %d  traps %d  items %d\ncabinet %s %.1f\ntick %.2f ms" % [world.phase, world.phase_t, world.alive_z, world.kills,
+			world.room.furn.size(), world.traps.size(), world.items.size(), Dispenser.S.keys()[world.dispenser.state], world.dispenser.left, world.sim_ms]
 
 
 ## What can be done here and now, with the right keys.
 func _hints(m: Player) -> void:
-	var h := _can(m)
-	var key := str(h) + str(Ui.pad)
+	var h := _can(m).filter(func(d: Array) -> bool: return d[0] == "" or Ui.key(d[0]) != "")      # an action without a key has nothing to suggest
+	var key := str(h) + str(Ui.pad) + str(Controls.opts.glyphs)
 	if key == _hint_of:
 		return
 	_hint_of = key
@@ -602,32 +744,72 @@ func _hints(m: Player) -> void:
 	Ui.ghost(_hint)
 
 
+## One thing first, then at most two more. Downed colleagues come before anything else, then what is being aimed, the furniture in hand, what lies here, the barricade, the fight.
 func _can(m: Player) -> Array:
 	if m.down:
 		return [["", "You are down: a colleague can revive you" if world.players.size() > 1 else "You are down"]]
+	if world.wheel:
+		return []
+	if m.treating():
+		return [["cancel", "Cancel"]] if world.medic.on[m.peer].to != m.peer else [["cancel", "Cancel"], ["move", "Walk slowly"]]
 	if world.downed_near(m):
-		return [["use", "Hold to revive"]]
+		return [["use", "Hold to revive %s" % world.downed_near(m).called()]]
+	if m._aim_trap:
+		return _aiming(m)
+	var tips: bool = Controls.opts.hints
 	if m.grab >= 0:
 		var g: Dictionary = world.room.furn.get(m.grab, {})
-		var out := [["move", "Push or pull"], ["rotate", "Rotate"]]
-		if not g.is_empty() and DB.FURN[g.type].topple and not g.toppled:
-			out.append(["topple", "Topple"])
-		return out + [["use", "Let go"]]
+		if not tips or g.is_empty():
+			return [["use", "Release"]]
+		return [["move", "Push or pull"], ["rotate", "Rotate"], ["use", "Release"]] if not m._can_topple(m.grab) else [["use", "Release"], ["rotate", "Rotate"], ["kick", "Kick to topple"]]
+	if _swap.visible:                                     # the panel says it better
+		return []
 	var i := world.item_near(m.pos)
 	if i >= 0:
 		var it: Dictionary = world.items[i]
 		if it.kind == "ammo" and m.left_in(m.main) >= Arsenal.most(m.main):
-			return [["", "You cannot carry more ammo"]]
+			return [["", "Ammo full"]]
 		if it.kind == "weapon" and Arsenal.is_main(it.type):
 			return [["use", "Take the %s" % DB.WEAPONS[it.type].name]] if it.type != m.main else []
-		if it.kind != "ammo" and m.bag.size() >= Backpack.PLACES:
-			return [["use", "Take the %s and leave the %s" % [Backpack.data([it.kind, it.type]).name, Backpack.data(m.held_item()).name]]]
-	if m.hover >= 0 and world.room.furn.has(m.hover):
-		var f: Dictionary = world.room.furn[m.hover]
-		return [["use", "Grab"]] + ([["topple", "Topple"]] if DB.FURN[f.type].topple and not f.toppled else [])
-	if world.phase == World.P.PREP:
-		return [["ready", "Not ready yet" if world.ready_set.has(m.peer) else "Ready"], ["help", "Controls"]]
-	return []
+	if not world.room.depot.is_empty() and m.pos.distance_to(world.room.depot.out) < 1.3 and world.dispenser.state != Dispenser.S.READY:
+		return [["", "AMMUNITION   " + world.dispenser.text()]]
+	if not tips:
+		return []
+	var k := marker.kickable
+	if m.hover >= 0 and world.room.furn.has(m.hover) and (k.is_empty() or k.has("furn")):
+		return [["use", "Grab"]] + ([["kick", "Kick to topple"]] if k.has("furn") else []) + _prep_keys(m, 2)
+	if not k.is_empty():
+		return [["", "Too heavy to move."]] if k.get("kick", "") == "heavy" else [["kick", "Kick" if not k.has("furn") else "Kick to topple"]]
+	return _prep_keys(m, 3)
+
+
+func _prep_keys(m: Player, most: int) -> Array:
+	if world.phase != World.P.PREP or world.drill:
+		return []
+	return [["ready", "Not ready" if world.ready_set.has(m.peer) else "Ready"], ["help", "Controls"]].slice(0, most - 1)
+
+
+## The item being aimed: what letting go does, and how to call it off.
+func _aiming(m: Player) -> Array:
+	var e := m.held_item()
+	if e.is_empty():
+		return []
+	var off := ["cancel", "Cancel"]
+	match str(e[0]):
+		"bomb": return [["trap", "Release to throw"], off]
+		"trap": return [["trap", "Release to place"], off] if world.trap_ok(e[1], m.trap_cell(e[1]), m.trap_rot()) else [["", "Cannot place here."], off]
+		"med":
+			var to := m.aided
+			if not world.players.has(to):
+				return [off]
+			var what := "Treat yourself" if to == m.peer else "Treat %s" % world.players[to].called()
+			if Medic.well(world, to):
+				return [["", what + ": no treatment needed"], off]
+			var far := world.medic.beyond(m, Vector2(sin(m.aim_yaw), cos(m.aim_yaw))) if to == m.peer else null
+			return [["trap", "Release: " + what.to_lower() if to == m.peer else "Release: treat " + world.players[to].called()], off] + ([["", "Move closer to treat %s" % far.called()]] if far else [])
+	if m.hand_slot() == m.sel:
+		return [["trap", "Release to put away"], off]
+	return [["trap", "Release to %s" % ("spray" if DB.WEAPONS[e[1]].mag > 60 else "swing")], off]
 
 
 ## The words for a career step: the new title, what it opens, and for the last one the coffee on the desk.
@@ -641,18 +823,15 @@ static func promotion(rank: int) -> Array[String]:
 	return out
 
 
-## Controls and house rules, opens and closes with H.
+## Controls and house rules, opens and closes with the same key.
 func _build_help() -> void:
 	help.theme = Ui.theme()
 	add_child(help)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	help.offset_bottom = -46                # a little higher than the middle: the health stays in view
 	var v := Ui.panel(help, "Controls", true)
 	_halt = Ui.label(v, "", 19, Color("4b6472"), true)
-	Handbook.keys(v)
-	v.add_child(HSeparator.new())
-	for r: String in Handbook.RULES:
-		Ui.words(v, r, 18, Ui.INK)
-	Ui.ghost(help)
+	_help_col = Ui.col(v, 8)
 	help.visible = false
 
 
@@ -661,6 +840,17 @@ func show_help(on: bool) -> void:
 	if help.visible == on:
 		return
 	help.visible = on
+	if on:                                                # written now: the keys may have changed
+		fold()
+		Ui.empty(_help_col)
+		var h := Ui.row(_help_col, 34)
+		Handbook.keys(h)
+		var v := Ui.col(h, 7)
+		v.custom_minimum_size.x = 460
+		Ui.label(v, "House rules", 18, Color("4b6472"), true)
+		for r: String in Handbook.RULES:
+			Ui.words(v, r, 16, Ui.INK)
+		Ui.ghost(help)
 	_halt.text = "The game is paused." if world.alone() else "Online, the game goes on: find somewhere safe."
 	reading.emit(on)
 	for c: Control in _play.get_children():
@@ -672,5 +862,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("help") and _play.visible and not hushed or help.visible and (e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel")):
 		show_help(not help.visible)
 		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F3:
-		fps.visible = not fps.visible
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_F3: fps.visible = not fps.visible
+			KEY_F4, KEY_F5, KEY_F6:                       # only for whoever builds the game
+				if "dev" in OS.get_cmdline_user_args():
+					_toggle(e.physical_keycode)

@@ -1069,7 +1069,7 @@ func cl_perks(q: int, owned: Dictionary, act: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func sv_ability(dir: Vector2) -> void:
 	var q := _caller()
-	if not players.has(q) or _vit[q].down or players[q].active < 0 or not dir.is_finite() or not ref.ability(q):
+	if not players.has(q) or _vit[q].down or players[q].active < 0 or not dir.is_finite() or q != 1 and not ref.ability(q):
 		return
 	var p: Vector2 = players[q].pos
 	var id: String = Perks.LIST[players[q].active].id

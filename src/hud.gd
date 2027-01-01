@@ -44,6 +44,7 @@ var _team: VBoxContainer
 var _gun: Label
 var _rounds: Label
 var _more: Label
+var _duty: Control
 var _badge: Label                  # the revolver is standing in for the main weapon
 var _boot_bar: ProgressBar
 var _boot_chip: Label
@@ -211,6 +212,7 @@ func _build_left() -> void:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _pane())
 	v.add_child(box)
+	_duty = box
 	var o := Ui.col(box, 6)
 	var h := Ui.row(o, 8)
 	Ui.label(h, "Objective", 18, Ui.BLUE, true)
@@ -331,8 +333,12 @@ func _process(dt: float) -> void:
 	if hushed:
 		_big.text = ""
 		_note.text = ""
-	_objective()
-	_memo_sheet(dt)
+	if world.drill:                                       # the training has its own sheet, and nothing counts
+		for c: Control in [_top, _points.get_parent().get_parent(), _boss, _duty]:
+			c.visible = false
+	else:
+		_objective()
+		_memo_sheet(dt)
 	_combo_line(dt)
 	_squad()
 	_weapon(m)

@@ -235,6 +235,16 @@ static func _edition(id: String) -> String:
 	return "%s_%d" % [id, EDITION[id]] if EDITION.has(id) else id
 
 
+## The module of the training where this person stopped, and where they go on from.
+static func reached() -> int:
+	return _int(read("seen", "module", 0))
+
+
+static func reach(module: int) -> void:
+	_put("seen", "module", module)
+	write()
+
+
 ## Should it be offered to this person now?
 static func due(id: String) -> bool:
 	return ONCE.has(id) and not off and not seen(id) and (newcomer() or not ONCE[id])

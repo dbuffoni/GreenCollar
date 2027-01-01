@@ -7,6 +7,7 @@ var page: Control              # team, settings, handbook or film: one at a time
 var world: World
 var bot := false
 var bench := 0
+var drill := false               # the next game is the training
 var trial := ""                 # hit test: "-" or the weapon to start with
 var leave := 60.0
 var zoom := 0.0
@@ -115,6 +116,8 @@ func _menu() -> void:
 	pause.visible = false
 	pause.resume.connect(_pause.bind(false))
 	pause.leave.connect(_back.bind(""))
+	pause.again.connect(_again)
+	pause.skip.connect(_skip_training)
 	pause.handbook.connect(_go.bind("handbook"))
 	pause.settings.connect(_go.bind("settings"))
 	_home()
@@ -142,10 +145,14 @@ func _go(where: String) -> void:
 		"handbook":
 			var h := Handbook.new()
 			h.in_game = world != null
+			h.training.connect(func() -> void:
+				_shut()
+				_go("training"))
 			h.film.connect(func() -> void:
 				_shut()
 				_film())
 			_open(h, where)
+		"training": _invite()
 		"directory": _open(Directory.new(), where)
 		"settings":
 			var s := Settings.new()
@@ -192,6 +199,56 @@ func _welcome() -> void:
 func _orient() -> void:
 	if Save.due("story") and Film.there():
 		_film()
+		page.closed.connect(func() -> void: _offer.call_deferred())
+	else:
+		_offer()
+
+
+## Whoever is new is invited to the training; "not now" leaves the invitation for the next time.
+func _offer() -> void:
+	if Save.due("training") and page == null and world == null and register == null:
+		_invite()
+
+
+func _invite(done := false) -> void:
+	var o := Induction.new()
+	o.done = done
+	o.at = Save.reached() if Save.due("training") else 0
+	o.begin.connect(_train)
+	o.skip.connect(func() -> void:
+		Save.mark("training")
+		_shut())
+	_open(o, "training")
+
+
+## The training: a game alone on a floor of its own. Nothing in it touches the career.
+func _train(from: int) -> void:
+	if world:
+		return
+	drill = true
+	_solo()
+	drill = false
+	var t := Training.new()
+	t.name = "Training"
+	t.w = world
+	t.hud = get_node("Hud")
+	t.module = from
+	world.add_child(t)
+	t.finished.connect(func() -> void:
+		Save.mark("training")
+		Save.reach(0)
+		_back("")
+		_invite(true))
+
+
+func _again() -> void:
+	_pause(false)
+	world.get_node("Training").again()
+
+
+func _skip_training() -> void:
+	Save.mark("training")
+	_back("")
 
 
 func _film() -> void:
@@ -363,7 +420,7 @@ func _pause(on: bool) -> void:
 		world.hands_off(on)
 		get_node("Hud").hush(on)
 	if on:
-		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "")
+		pause.show_for(alone, Team.addresses() if not alone and multiplayer.is_server() else "", world != null and world.drill)
 
 
 ## The controls are open (H): the same pause, without its menu.
@@ -431,6 +488,7 @@ func _start() -> void:
 	world.first = first
 	world.god = bench > 0 or trial != ""
 	world.trial = trial
+	world.drill = drill
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	if zoom > 0.0:
@@ -463,7 +521,10 @@ func _back(msg: String) -> void:
 
 ## Time on duty, also for games left halfway. The hit test is not work.
 func _clock_out() -> void:
-	if world and trial == "" and bench == 0:
+	if world and world.drill:
+		if world.has_node("Training") and Save.due("training"):
+			Save.reach(world.get_node("Training").module)
+	elif world and trial == "" and bench == 0:
 		Save.add("seconds", int(clock - _since))
 		Save.write()
 	_since = clock

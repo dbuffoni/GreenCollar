@@ -88,7 +88,7 @@ func cl_cabinet(s: int, secs: float, whole: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if state == S.REFILL and w.phase == World.P.SIEGE:
+	if state == S.REFILL and (w.phase == World.P.SIEGE or w.drill):
 		left = maxf(0.0, left - dt)
 	if w.room:
 		w.view.cabinet_text("OK" if state == S.READY else "!" if state == S.BLOCKED else "%d" % ceili(left))
@@ -99,4 +99,4 @@ func text() -> String:
 	match state:
 		S.READY: return "Ready to collect"
 		S.BLOCKED: return "Collection area blocked"
-	return "Next supply in %ds" % ceili(left) if w.phase == World.P.SIEGE else "Next supply during the siege"
+	return "Next supply in %ds" % ceili(left) if w.phase == World.P.SIEGE or w.drill else "Next supply during the siege"

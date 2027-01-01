@@ -17,7 +17,7 @@ func _ready() -> void:
 	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	badge = Ui.button(v, "", go.emit.bind("register"))
 	record = Ui.label(v, "", 17, Ui.MUTED)
-	for d: Array in [["team", "Start night shift", "Primary"], ["picker", "", ""], ["locker", "", ""], ["profile", "", ""], ["directory", "Employee directory", ""], ["handbook", "Company handbook", ""], ["settings", "Settings", ""], ["dev", "Developer mode", ""], ["quit", "Quit", ""]]:
+	for d: Array in [["team", "Start night shift", "Primary"], ["picker", "", ""], ["locker", "", ""], ["profile", "", ""], ["directory", "Employee directory", ""], ["training", "Employee training", ""], ["handbook", "Company handbook", ""], ["settings", "Settings", ""], ["dev", "Developer mode", ""], ["quit", "Quit", ""]]:
 		buttons[d[0]] = Ui.button(v, d[1], go.emit.bind(d[0]), d[2])
 	buttons.dev.visible = "dev" in OS.get_cmdline_user_args()
 	note = Ui.words(v, "", 19, Ui.AMBER)

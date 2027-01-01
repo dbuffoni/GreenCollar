@@ -294,7 +294,7 @@ func new_room(lvl: int) -> void:
 		v.down = false
 		v["self"] = 0.0
 	coffee = true
-	rpc("cl_room", randi() if bench == 0 else 7, lvl, [])
+	rpc("cl_room", Training.SEED if drill else randi() if bench == 0 else 7, lvl, [])
 	for q: int in backpack.bags:
 		if players.has(q):
 			backpack.send(q)
@@ -328,7 +328,7 @@ func new_room(lvl: int) -> void:
 					_furn_id += 1
 					rpc("cl_furn_new", {"id": _furn_id, "type": type, "c": c, "rot": 0, "toppled": false, "hp": float(DB.FURN[type].hp)})
 					break
-	else:
+	elif not drill:
 		for i in room.items:
 			_new_item(i.kind, i.type, i.pos, [])
 	dispenser.begin(players.size())
@@ -340,7 +340,7 @@ func new_room(lvl: int) -> void:
 			var p := room.nearest_free(Vector2(horde.rng.randf_range(1.0, room.w * Room.CELL - 1.0), horde.rng.randf_range(1.0, room.h * Room.CELL - 1.0)))
 			_supply(p)
 	rpc("cl_phase", P.PREP, 0.0, false)
-	for i in room.entries.size():
+	for i in room.entries.size() if not drill else 0:
 		for k in int(Balance.TUNE.outside):
 			horde.spawn(0, i)
 	_push_vitals()
@@ -369,7 +369,7 @@ func cl_room(s: int, lvl: int, fs: Array) -> void:
 	share = 0
 	promoted = 0
 	_paid = false
-	memo = Shift.memo(s, lvl) if bench == 0 else Shift.MEMOS[0]
+	memo = Shift.memo(s, lvl) if bench == 0 and not drill else Shift.MEMOS[0]
 	roster = Shift.roster(s, lvl)
 	hview.staff = roster
 	hview.level = lvl
@@ -658,7 +658,7 @@ func _hurt(q: int, dmg: float, from := Vector2.INF) -> void:
 		v.revive = 0.0
 		if goal.id == "safe":
 			_goal(0, true)
-		if coffee and players.size() == 1:
+		if coffee and players.size() == 1 and not drill:
 			coffee = false
 			v["self"] = 2.2
 			rpc("cl_ability", q, "coffee")
@@ -1759,7 +1759,7 @@ func _new_item(k: String, type: int, p: Vector2, ammo: Array, from := 0) -> void
 
 ## Now and then a zombie drops something: holding out pays.
 func _loot(p: Vector2) -> void:
-	if horde.rng.randf() < DB.DROP_CHANCE and room.kind_at(p) == Room.FREE:
+	if not drill and horde.rng.randf() < DB.DROP_CHANCE and room.kind_at(p) == Room.FREE:
 		_supply(p)
 
 
